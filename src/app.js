@@ -441,23 +441,24 @@
   function renderCalendar() {
     var y = calState.y, m = calState.m, now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var prefix = y + '-' + (m + 1) + '-';
     var days = new Date(y, m + 1, 0).getDate();
     var lead = (new Date(y, m, 1).getDay() + 6) % 7;
-    var checked = 0, full = 0, monthKills = 0, d, key, c, cls, tip, diff;
+    var start = new Date(y, m, 1 - lead);
+    var checked = 0, full = 0, monthKills = 0, i, d, key, c, cls, tip, diff, cellDate, inMonth;
 
+    // 固定 6 行 × 7 列 = 42 格；前后月份日期补位并置灰，切换月份时尺寸不变化
     var html = '';
-    for (var b = 0; b < lead; b++) html += '<div class="cal-cell empty"></div>';
-    for (d = 1; d <= days; d++) {
-      key = prefix + d;
+    for (i = 0; i < 42; i++) {
+      cellDate = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      inMonth = cellDate.getFullYear() === y && cellDate.getMonth() === m;
+      d = cellDate.getDate();
+      key = cellDate.getFullYear() + '-' + (cellDate.getMonth() + 1) + '-' + d;
       c = P.checkins[key];
-      var cellDate = new Date(y, m, d);
       diff = Math.round((today - cellDate) / DAY_MS);
-      cls = 'cal-cell';
+      if (inMonth && c) { checked++; monthKills += c.kills || 0; if (c.full) full++; }
+      cls = 'cal-cell' + (inMonth ? '' : ' out');
       if (c) {
-        checked++;
-        monthKills += c.kills || 0;
-        if (c.full) { full++; cls += ' full'; }
+        if (c.full) cls += ' full';
         else if (c.makeup) cls += ' makeup';
         else cls += ' done';
       } else if (diff >= 1 && diff <= 30 && (P.makeup || 0) > 0) {

@@ -1057,3 +1057,9 @@
     .lv-src { margin-top: 6px; gap: 4px; }
     .lv-src span:not(.eyebrow) { padding: 2px 6px; font-size: 9px; }
   }
+
+  /* 连续月历：非本月日期置灰补位，固定 6×7 格 */
+  .cal-cell.out { opacity: .34; }
+  .cal-cell.out.can-makeup { opacity: .5; }
+  .cal-cell.out:hover { opacity: .86; }
+  .cal-cell.out.today { opacity: 1; }
