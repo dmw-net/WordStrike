@@ -85,6 +85,7 @@
               </div>
               <div class="stepper">
                 <button class="icon-btn" id="stagePrev" title="上一关">‹</button>
+                <button class="map-btn" id="openMap" title="打开关卡地图">✦ 星图</button>
                 <button class="icon-btn" id="stageNext" title="下一关">›</button>
               </div>
             </div>
@@ -336,6 +337,26 @@
       <div class="review-box hidden" id="rdNew"></div>
       <button class="btn-primary" id="rdNext">继续下一轮</button>
       <button class="btn-ghost" id="rdSettle">提前结算</button>
+    </div>
+  </div>
+
+  <!-- ===== 关卡地图 ===== -->
+  <div class="overlay hidden" id="mapScreen">
+    <div class="sheet map-sheet">
+      <div class="sheet-head">
+        <div>
+          <div class="eyebrow">STAR CHART</div>
+          <h2>航线星图</h2>
+          <p class="sub" style="margin-bottom:0">每 5 关为一个星域，沿航线推进；通关解锁下一关，三星需要正确率 ≥85% 且全程不掉命。</p>
+        </div>
+        <button class="icon-btn" id="mapClose" title="关闭">✕</button>
+      </div>
+      <div class="map-sum" id="mapSum"></div>
+      <div class="map-chapters" id="mapChapters"></div>
+      <div class="map-body">
+        <div class="map-canvas" id="mapCanvas"></div>
+        <div class="map-detail" id="mapDetail"></div>
+      </div>
     </div>
   </div>
 

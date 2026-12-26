@@ -1000,6 +1000,134 @@
     return wrong.length ? wrong : pool;
   }
 
+  /* =====================================================================
+     关卡地图（航线星图）
+     ===================================================================== */
+  var CHAPTERS = [
+    { name: '训练空域', color: '#38bdf8', en: 'TRAINING' },
+    { name: '磁暴带', color: '#a78bfa', en: 'MAGNETIC' },
+    { name: '冰晶星云', color: '#5eead4', en: 'CRYO NEBULA' },
+    { name: '熔核战区', color: '#fbbf24', en: 'MOLTEN CORE' },
+    { name: '深空回廊', color: '#fb7185', en: 'DEEP CORRIDOR' },
+    { name: '星门边界', color: '#818cf8', en: 'STAR GATE' }
+  ];
+  var CHAPTER_SIZE = 5;
+  var mapState = { chapter: 0, stage: 1 };
+
+  function chapterOf(stage) { return Math.floor((stage - 1) / CHAPTER_SIZE); }
+  function chapterInfo(idx) {
+    var c = CHAPTERS[idx % CHAPTERS.length];
+    return { name: c.name, en: c.en, color: c.color,
+      title: idx < CHAPTERS.length ? c.name : c.name + ' ' + (Math.floor(idx / CHAPTERS.length) + 1) };
+  }
+  function maxUnlockedStage() { return Math.min(99, P.cleared + 1); }
+  function mapStarsHtml(st) {
+    var h = '';
+    for (var i = 0; i < 3; i++) h += '<i' + (i < st ? ' class="on"' : '') + '>★</i>';
+    return h;
+  }
+  function mapNodeXY(i, ch) {
+    return [10 + i * 20, 50 + Math.sin((i + ch * 0.75) * 1.15) * 24];
+  }
+  function openMap() {
+    mapState.chapter = chapterOf(P.selStage);
+    mapState.stage = P.selStage;
+    renderMap();
+    show(overlays.map, true);
+    AudioSys.sfx('ui');
+  }
+  function renderMap() {
+    var ms = maxUnlockedStage(), maxCh = chapterOf(ms), i, k;
+    if (mapState.chapter > maxCh) mapState.chapter = maxCh;
+    if (mapState.chapter < 0) mapState.chapter = 0;
+    var ci = chapterInfo(mapState.chapter);
+    var st0 = mapState.chapter * CHAPTER_SIZE + 1, sts = [];
+    for (i = 0; i < CHAPTER_SIZE; i++) { var s = st0 + i; if (s <= 99) sts.push(s); }
+    if (sts.indexOf(mapState.stage) < 0) mapState.stage = sts[0];
+
+    var totalStar = 0, threeN = 0;
+    for (k in P.stageStars) {
+      if (!P.stageStars.hasOwnProperty(k)) continue;
+      var v = P.stageStars[k] || 0;
+      totalStar += v; if (v === 3) threeN++;
+    }
+    $('mapSum').innerHTML =
+      '<span class="ms">已通关 <b>' + Math.min(99, P.cleared) + '</b> / 99</span>' +
+      '<span class="ms gold">累计星数 <b>★ ' + totalStar + '</b></span>' +
+      '<span class="ms">三星关卡 <b>' + threeN + '</b></span>' +
+      '<span class="ms">当前进度 <b>第 ' + P.selStage + ' 关</b></span>';
+
+    var chHtml = '';
+    for (i = 0; i <= maxCh; i++) {
+      var c = chapterInfo(i);
+      chHtml += '<button class="ch-tab' + (i === mapState.chapter ? ' on' : '') + '" data-ch="' + i +
+        '" style="--ch:' + c.color + '"><span class="cn">CH ' + (i + 1) + '</span>' + c.title + '</button>';
+    }
+    $('mapChapters').innerHTML = chHtml;
+
+    var canvas = $('mapCanvas');
+    canvas.style.setProperty('--ch', ci.color);
+    var pts = [], path = '', lit = '', litDone = true;
+    for (i = 0; i < sts.length; i++) {
+      var p = mapNodeXY(i, mapState.chapter);
+      pts.push(p);
+      path += (i ? ' L ' : 'M ') + p[0] + ' ' + p[1];
+      if (i > 0) {
+        if (sts[i - 1] <= P.cleared && litDone) lit += ' L ' + p[0] + ' ' + p[1];
+        else litDone = false;
+      }
+    }
+    var svg = '<svg class="map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="r-base" d="' + path + '"/>' +
+      (lit ? '<path class="r-lit" d="M ' + pts[0][0] + ' ' + pts[0][1] + lit + '"/>' : '') + '</svg>';
+    var nodes = '<div class="map-ch-label"><span class="dot"></span><b>' + ci.title + '</b><span>' + ci.en + '</span></div>';
+    for (i = 0; i < sts.length; i++) {
+      var sn = sts[i], p2 = pts[i], st = P.stageStars[sn] || 0;
+      var lock = sn > ms;
+      var cls = 'map-node' + (lock ? ' lock' : (sn <= P.cleared ? ' done' : ' cur')) + (sn === mapState.stage ? ' sel' : '');
+      nodes += '<button class="' + cls + '" data-stage="' + sn + '"' + (lock ? ' disabled' : '') +
+        ' style="left:' + p2[0] + '%;top:' + p2[1] + '%" title="第 ' + sn + ' 关' + (lock ? '（未解锁）' : '') + '">' +
+        sn + '<small>' + (lock ? 'LOCK' : (sn <= P.cleared ? 'CLEAR' : 'READY')) + '</small>' +
+        (st ? '<span class="nstars">' + mapStarsHtml(st) + '</span>' : '') + '</button>';
+    }
+    canvas.innerHTML = svg + nodes;
+
+    var sel = mapState.stage, goal = stageGoal(sel), maxLen = Math.min(12, 4 + sel);
+    var speed = Math.round(CFG.baseSpeed + (sel - 1) * CFG.speedPerStage);
+    var best = P.stageStars[sel] || 0, locked = sel > ms;
+    var detail = $('mapDetail');
+    detail.style.setProperty('--ch', ci.color);
+    detail.innerHTML =
+      '<div class="md-eyebrow">STAGE ' + sel + '</div>' +
+      '<div class="md-stage">第 ' + sel + ' 关</div>' +
+      '<div class="md-diff">' + starStr(stageDiffStars(sel)) + '</div>' +
+      '<div class="md-ch">' + chapterInfo(chapterOf(sel)).title +
+        (sel === ms ? ' · 当前关卡' : (sel <= P.cleared ? ' · 已通关' : '')) + '</div>' +
+      '<div class="md-grid">' +
+        '<div class="md-cell"><span class="k">目标词数</span><span class="v">' + goal + ' 次</span></div>' +
+        '<div class="md-cell"><span class="k">独立词数</span><span class="v">' + Math.ceil(goal / 2) + ' 词</span></div>' +
+        '<div class="md-cell"><span class="k">词长上限</span><span class="v">≤ ' + maxLen + '</span></div>' +
+        '<div class="md-cell"><span class="k">敌机速度</span><span class="v">' + speed + '</span></div>' +
+      '</div>' +
+      '<div class="md-best">本关最佳 <span class="bstars">' + mapStarsHtml(best) + '</span></div>' +
+      '<button class="btn-primary" id="mapGo"' + (locked ? ' disabled' : '') + '>' +
+        (locked ? '尚未解锁' : (sel <= P.cleared ? '重打第 ' + sel + ' 关' : '出击第 ' + sel + ' 关')) + '</button>';
+  }
+  function mapLaunch(stage) {
+    if (stage > maxUnlockedStage()) return;
+    P.selStage = stage; persist();
+    show(overlays.map, false);
+    renderHome();
+    startStage(stage);
+  }
+  function mapStep(dir) {
+    var ms = maxUnlockedStage(), sts = [], i;
+    for (i = 0; i < CHAPTER_SIZE; i++) { var s = mapState.chapter * CHAPTER_SIZE + 1 + i; if (s <= 99) sts.push(s); }
+    var idx = sts.indexOf(mapState.stage);
+    var next = sts[clamp(idx + dir, 0, sts.length - 1)];
+    if (next !== undefined && next <= ms) { mapState.stage = next; AudioSys.sfx('ui'); renderMap(); }
+  }
+
   function renderHome() {
     var maxStage = Math.min(99, P.cleared + 1);
     if (P.selStage < 1) P.selStage = 1;
@@ -2929,10 +3057,17 @@
     if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
 
     if (k === 'Escape') {
+      if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
       if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
       if (!overlays.ach.classList.contains('hidden')) { show(overlays.ach, false); return; }
       if (!overlays.how.classList.contains('hidden')) { show(overlays.how, false); return; }
       if (G.state === 'playing' || G.state === 'paused') { ev.preventDefault(); togglePause(); }
+      return;
+    }
+    if (G.state === 'menu' && !overlays.map.classList.contains('hidden')) {
+      if (k === 'ArrowLeft') { ev.preventDefault(); mapStep(-1); }
+      else if (k === 'ArrowRight') { ev.preventDefault(); mapStep(1); }
+      else if (k === 'Enter') { ev.preventDefault(); mapLaunch(mapState.stage); }
       return;
     }
     if (G.state === 'menu') {
@@ -2988,6 +3123,25 @@
   $('startBtn').addEventListener('click', function () { startStage(P.selStage); });
   $('stagePrev').addEventListener('click', function () { if (P.selStage > 1) { P.selStage--; persist(); AudioSys.sfx('ui'); renderHome(); } });
   $('stageNext').addEventListener('click', function () { if (P.selStage < P.cleared + 1) { P.selStage++; persist(); AudioSys.sfx('ui'); renderHome(); } });
+  $('openMap').addEventListener('click', openMap);
+  $('mapClose').addEventListener('click', function () { show(overlays.map, false); AudioSys.sfx('ui'); });
+  $('mapChapters').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.ch-tab') : null;
+    if (!b) return;
+    mapState.chapter = +b.getAttribute('data-ch');
+    mapState.stage = mapState.chapter * CHAPTER_SIZE + 1;
+    AudioSys.sfx('ui'); renderMap();
+  });
+  $('mapCanvas').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.map-node') : null;
+    if (!b || b.disabled) return;
+    var s = +b.getAttribute('data-stage');
+    if (s === mapState.stage) mapLaunch(s);
+    else { mapState.stage = s; AudioSys.sfx('ui'); renderMap(); }
+  });
+  $('mapDetail').addEventListener('click', function (ev) {
+    if (ev.target && ev.target.id === 'mapGo') mapLaunch(mapState.stage);
+  });
 
   $('bankChips').addEventListener('click', function (ev) {
     var el = ev.target.closest ? ev.target.closest('.chip') : null;
@@ -3266,7 +3420,7 @@
   });
 
   // 点击遮罩空白处关闭弹窗
-  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen'].forEach(function (id) {
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) {
       if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); }
     });
@@ -3284,7 +3438,7 @@
      ===================================================================== */
   overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
-    round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen') };
+    round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'), map: $('mapScreen') };
 
   loadProfile();
   G.voiceOn = P.settings.voiceOn; G.sfxOn = P.settings.sfxOn; G.musicOn = P.settings.musicOn;
