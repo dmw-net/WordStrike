@@ -1694,6 +1694,14 @@
     $('dailyBox').innerHTML = '<div class="daily-head"><span class="daily-title"><i></i>每日挑战</span>' +
       '<span class="daily-count">' + doneN + ' / ' + DAILY_TASKS.length + ' 完成 · 0 点刷新</span></div>' + dh;
 
+    // v4.0 Launchpad：主视觉与两条摘要入口（设置收进出击配置弹层）
+    var bk = campaignBook(), bkName = (BANKS[bk] && BANKS[bk].name) || '当前词书';
+    var playName = { stage: '闯关', loop: '循环精学', god: '上帝模式', endless: '无尽模式', weekly: '周挑战' }[P.settings.playMode] || '闯关';
+    var modeName = { word: '显示单词', listen: '听力挑战', meaning: '看义拼词' }[P.settings.mode] || '显示单词';
+    $('heroBookLabel').textContent = bkName;
+    $('configSummary').textContent = bkName + ' · ' + playName + ' · ' + modeName;
+    $('dailyTeaser').textContent = doneN + ' / ' + DAILY_TASKS.length + ' 已完成';
+
     var poolN = enabledPool().length;
     $('startBtn').disabled = poolN === 0;
     $('launchSub').textContent = 'STAGE ' + st;
@@ -3625,6 +3633,7 @@
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
     show(overlays.map, false); show(overlays.cal, false); show(overlays.lv, false); stopPreviewRead(); show(overlays.preview, false);
+    show(overlays.config, false); show(overlays.daily, false);
     show($('godPanel'), G.god);
     show(elHud, true);
     G.state = 'playing';
@@ -3900,6 +3909,8 @@
     if (k === 'Escape') {
       if (!overlays.lv.classList.contains('hidden')) { show(overlays.lv, false); return; }
       if (!overlays.cal.classList.contains('hidden')) { show(overlays.cal, false); return; }
+      if (!overlays.config.classList.contains('hidden')) { show(overlays.config, false); return; }
+      if (!overlays.daily.classList.contains('hidden')) { show(overlays.daily, false); return; }
       if (!overlays.preview.classList.contains('hidden')) { stopPreviewRead(); show(overlays.preview, false); return; }
       if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
       if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
@@ -3976,6 +3987,13 @@
   var voiceBtn = $('voiceBtn'), sfxBtn = $('sfxBtn'), musicBtn = $('musicBtn');
 
   $('startBtn').addEventListener('click', function () { startStage(P.selStage); });
+  // v4.0 Launchpad 轻量入口 ↔ 配置/每日弹层
+  $('openConfig').addEventListener('click', function () { AudioSys.sfx('ui'); show(overlays.config, true); });
+  $('configClose').addEventListener('click', function () { show(overlays.config, false); AudioSys.sfx('ui'); });
+  $('configDone').addEventListener('click', function () { show(overlays.config, false); AudioSys.sfx('ui'); });
+  $('heroMapBtn').addEventListener('click', openMap);
+  $('openDaily').addEventListener('click', function () { AudioSys.sfx('ui'); show(overlays.daily, true); });
+  $('dailyClose').addEventListener('click', function () { show(overlays.daily, false); AudioSys.sfx('ui'); });
   $('stagePrev').addEventListener('click', function () { if (P.selStage > 1) { P.selStage--; persist(); AudioSys.sfx('ui'); renderHome(); } });
   $('stageNext').addEventListener('click', function () { if (P.selStage < P.cleared + 1) { P.selStage++; persist(); AudioSys.sfx('ui'); renderHome(); } });
   $('campaignBook').addEventListener('change', function () {
@@ -4426,7 +4444,8 @@
   overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
-    map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen'), lv: $('levelScreen') };
+    map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen'), lv: $('levelScreen'),
+    config: $('configScreen'), daily: $('dailyScreen') };
 
   loadProfile();
   syncCampaign();

@@ -61,118 +61,113 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <!-- ===== 首页 · 移动优先 / 出击栏吸底 ===== -->
-  <div class="overlay" id="homeScreen">
-    <div class="sheet home">
+  <!-- ===== 首页 · Launchpad（主视觉优先，设置收敛） ===== -->
+  <div class="overlay launch-overlay" id="homeScreen">
+    <div class="home-app">
       <div class="home-scroll">
-      <header class="brand">
-        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-          <defs>
-            <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/>
-            </linearGradient>
-          </defs>
-          <rect x="5" y="5" width="38" height="38" rx="12" fill="rgba(56,189,248,.07)" stroke="url(#lg1)" stroke-width="1.2"/>
-          <path d="M37 24 L20 16.5 L23.5 24 L20 31.5 Z" fill="url(#lg1)"/>
-          <path d="M15 24 L10 24" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity=".55"/>
-          <path d="M27.5 24 L17 24" stroke="#0b1224" stroke-width="1.2" opacity=".5"/>
-        </svg>
-        <div class="brand-id">
-          <h1>拼词战机</h1>
-          <p class="tagline">WORD STRIKE · 听音拼写射击</p>
-        </div>
-        <div class="brand-right">
-          <div class="streak off" id="streakBox" title="连续游玩天数 · 点击查看打卡日历"><b id="streakN">0</b><span>连续天数</span></div>
-          <div class="pilot" id="pilotBox" title="点击查看等级档案与经验来源">
-            <span class="lv" id="lvBadge">Lv.1</span>
-            <div class="pilot-info">
-              <span class="rank-name" id="rankName">见习飞行员</span>
-              <div class="bar xs"><i id="xpFill"></i></div>
-              <span class="xp-txt" id="xpText">0 / 100 EXP</span>
+        <header class="topbar">
+          <div class="topbar-brand">
+            <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+              <defs>
+                <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/>
+                </linearGradient>
+              </defs>
+              <rect x="5" y="5" width="38" height="38" rx="12" fill="rgba(56,189,248,.07)" stroke="url(#lg1)" stroke-width="1.2"/>
+              <path d="M37 24 L20 16.5 L23.5 24 L20 31.5 Z" fill="url(#lg1)"/>
+              <path d="M15 24 L10 24" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+              <path d="M27.5 24 L17 24" stroke="#0b1224" stroke-width="1.2" opacity=".5"/>
+            </svg>
+            <div class="tb-titles"><h1>拼词战机</h1><p>WORD STRIKE</p></div>
+          </div>
+          <div class="topbar-status">
+            <div class="streak off" id="streakBox" title="连续游玩天数 · 点击查看打卡日历"><b id="streakN">0</b><span>连续天数</span></div>
+            <div class="pilot" id="pilotBox" title="点击查看等级档案与经验来源">
+              <span class="lv" id="lvBadge">Lv.1</span>
+              <div class="pilot-info">
+                <span class="rank-name" id="rankName">见习飞行员</span>
+                <div class="bar xs"><i id="xpFill"></i></div>
+                <span class="xp-txt" id="xpText">0 / 100 EXP</span>
+              </div>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <div class="home-grid">
-        <div class="home-main">
-          <section class="stage-card">
-            <div class="stage-head">
-              <div class="stage-summary">
-                <div class="eyebrow">MISSION BRIEF</div>
-                <div class="stage-title">第 <b id="selStage">1</b> 关<span class="diff-label">难度</span><span class="diff" id="stageDiff">★☆☆☆☆</span></div>
-                <div class="stage-goal" id="stageGoalText">击毁 8 个单词，并击落关卡旗舰（长单词）</div>
-                <div class="stage-best" id="stageBest"></div>
-              </div>
-              <div class="stepper" aria-label="关卡导航">
-                <button class="icon-btn" id="stagePrev" title="上一关">‹</button>
-                <button class="map-btn" id="openMap" title="打开关卡地图">
-                  <svg viewBox="0 0 18 18" aria-hidden="true">
-                    <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2.4" opacity=".75"/>
-                    <circle cx="4.5" cy="6.2" r="1.6" fill="currentColor"/>
-                    <circle cx="13.2" cy="5.4" r="1.3" fill="currentColor" opacity=".7"/>
-                    <circle cx="12.4" cy="12.6" r="1.8" fill="currentColor"/>
-                    <path d="M4.5 6.2 L13.2 5.4 L12.4 12.6" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".7"/>
-                  </svg>
-                  <span>关卡地图</span>
-                </button>
-                <button class="icon-btn" id="stageNext" title="下一关">›</button>
-              </div>
+        <section class="hero" aria-label="当前任务">
+          <svg class="hero-art" viewBox="0 0 600 340" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+            <defs>
+              <radialGradient id="heroGlow" cx="74%" cy="42%" r="62%">
+                <stop offset="0" stop-color="#38bdf8" stop-opacity=".26"/>
+                <stop offset=".55" stop-color="#6366f1" stop-opacity=".1"/>
+                <stop offset="1" stop-color="#0b1224" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="heroShip" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#7dd3fc"/>
+              </linearGradient>
+            </defs>
+            <rect width="600" height="340" fill="url(#heroGlow)"/>
+            <g fill="none" stroke="#bae6fd">
+              <circle cx="440" cy="150" r="128" stroke-opacity=".1"/>
+              <circle cx="440" cy="150" r="94" stroke-opacity=".17" stroke-dasharray="3 9"/>
+              <circle cx="440" cy="150" r="60" stroke-opacity=".12"/>
+              <path d="M440 22 v256 M312 150 h256" stroke-opacity=".06"/>
+            </g>
+            <g opacity=".9">
+              <path d="M510 150 L430 112 L450 150 L430 188 Z" fill="url(#heroShip)"/>
+              <path d="M480 150 L443 132 L454 150 L443 168 Z" fill="#fff" opacity=".45"/>
+              <path d="M418 150 L392 150 M412 139 L390 139 M412 161 L390 161" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <div class="hero-content">
+            <div class="hero-eyebrow"><span class="eyebrow">CURRENT MISSION</span><span class="hero-book" id="heroBookLabel">四级词汇</span></div>
+            <div class="hero-stage">
+              <span class="hs-kicker">STAGE</span>
+              <b id="selStage">1</b>
+              <span class="hs-diff" id="stageDiff">★☆☆☆☆</span>
             </div>
-            <div class="config-list">
-              <div class="mode-row book-row">
-                <span class="eyebrow">词书</span>
-                <select id="campaignBook" class="select"></select>
-                <button class="icon-btn" id="openLibFromHome" title="词书管理、导入与错词本">＋</button>
-              </div>
-              <div class="mode-row">
-                <span class="eyebrow">玩法</span>
-                <div class="seg" id="playSeg">
-                  <button data-play="stage" class="on">闯关</button>
-                  <button data-play="loop">循环精学</button>
-                  <button data-play="god">上帝模式</button>
-                  <button data-play="endless">无尽模式</button>
-                  <button data-play="weekly">周挑战</button>
-                </div>
-              </div>
-              <div class="mode-row">
-                <span class="eyebrow">模式</span>
-                <div class="seg" id="modeSeg">
-                  <button data-mode="word" class="on">显示单词</button>
-                  <button data-mode="listen">听力挑战</button>
-                  <button data-mode="meaning">看义拼词</button>
-                </div>
-              </div>
+            <p class="hero-goal" id="stageGoalText">按词频排序 · 本关 20 词各出现 2 遍，并击落本关最长词旗舰</p>
+            <div class="hero-foot">
+              <div class="stage-best" id="stageBest"></div>
+              <button class="hero-icon-btn" id="heroMapBtn" title="打开关卡地图">
+                <svg viewBox="0 0 18 18" aria-hidden="true">
+                  <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2.4" opacity=".75"/>
+                  <circle cx="4.5" cy="6.2" r="1.6" fill="currentColor"/>
+                  <circle cx="13.2" cy="5.4" r="1.3" fill="currentColor" opacity=".7"/>
+                  <circle cx="12.4" cy="12.6" r="1.8" fill="currentColor"/>
+                  <path d="M4.5 6.2 L13.2 5.4 L12.4 12.6" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".7"/>
+                </svg>
+                <span>星图</span>
+              </button>
             </div>
-          </section>
-          <div class="daily" id="dailyBox"></div>
+          </div>
+        </section>
+
+        <button class="summary-row" id="openConfig" aria-label="修改出击配置">
+          <span class="sr-ico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="5" r="2" fill="#0d1529" stroke="currentColor" stroke-width="1.5"/><circle cx="13" cy="10" r="2" fill="#0d1529" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="15" r="2" fill="#0d1529" stroke="currentColor" stroke-width="1.5"/></svg></span>
+          <span class="sr-txt"><small>出击配置</small><b id="configSummary">四级词汇 · 闯关 · 显示单词</b></span>
+          <span class="sr-arrow">›</span>
+        </button>
+
+        <button class="summary-row" id="openDaily" aria-label="查看每日挑战">
+          <span class="sr-ico gold"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 2.5 L5 11h4l-1 6.5 7-9h-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+          <span class="sr-txt"><small>每日挑战</small><b id="dailyTeaser">0 / 3 已完成</b></span>
+          <span class="sr-arrow">›</span>
+        </button>
+
+        <div class="home-meta">
+          <span>最高 <b id="hBestStage">第 1 关</b></span>
+          <span>总积分 <b id="hTotal">0</b></span>
+          <span>击毁 <b id="hKills">0</b></span>
         </div>
 
-        <aside class="home-side">
-          <div class="deck-help" aria-label="键位速查">
-            <div class="dh-head"><span class="eyebrow">QUICK CONTROLS</span><span>键位速查</span></div>
-            <div class="dh-row"><span>切换航道</span><span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>1</kbd>–<kbd>5</kbd></span></div>
-            <div class="dh-row"><span>重听单词</span><span><kbd>Space</kbd></span></div>
-            <div class="dh-row"><span>暂停 / 出击</span><span><kbd>Esc</kbd> / <kbd>Enter</kbd></span></div>
-          </div>
-          <div class="side-bottom">
-            <div class="mini-grid">
-              <div class="mini"><span class="k">最高关卡</span><span class="v" id="hBestStage">第 1 关</span></div>
-              <div class="mini"><span class="k">总积分</span><span class="v" id="hTotal">0</span></div>
-              <div class="mini"><span class="k">累计击毁</span><span class="v" id="hKills">0</span></div>
-            </div>
-            <nav class="home-links" aria-label="快捷入口">
-              <button class="btn-ghost" id="openLib">词库</button>
-              <button class="btn-ghost" id="openWords">单词本</button>
-              <button class="btn-ghost" id="openAch">成就 <span class="link-cnt" id="hAch">0/13</span></button>
-              <button class="btn-ghost" id="openHow">说明</button>
-              <button class="btn-ghost" id="openSet">设置</button>
-            </nav>
-          </div>
-        </aside>
-      </div>
-      <p class="rot-tip">竖屏可直接游玩，横屏视野更宽</p>
-      <p class="foot" id="voiceNote">发音使用浏览器语音合成，建议用 Chrome / Edge 打开。</p>
+        <nav class="home-links" aria-label="快捷入口">
+          <button class="btn-ghost" id="openLib">词库</button>
+          <button class="btn-ghost" id="openWords">单词本</button>
+          <button class="btn-ghost" id="openAch">成就 <span class="link-cnt" id="hAch">0/13</span></button>
+          <button class="btn-ghost" id="openHow">说明</button>
+          <button class="btn-ghost" id="openSet">设置</button>
+        </nav>
+        <p class="foot" id="voiceNote">发音使用浏览器语音合成，建议用 Chrome / Edge 打开。</p>
       </div>
 
       <button class="btn-primary launch" id="startBtn">
@@ -186,7 +181,7 @@
         <span class="launch-copy">
           <span class="l-sub" id="launchSub">STAGE 1</span>
           <span class="l-main" id="launchMain">开始战斗</span>
-          <span class="l-desc">锁定航道 · 听音拼写 · 击落词舰</span>
+          <span class="l-desc">听音拼写 · 击落词舰</span>
         </span>
         <span class="launch-action">
           <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
@@ -199,6 +194,77 @@
           <span class="l-key">Enter</span>
         </span>
       </button>
+    </div>
+  </div>
+
+  <!-- ===== 出击配置（设置集中收纳） ===== -->
+  <div class="overlay hidden" id="configScreen">
+    <div class="sheet config-sheet">
+      <div class="sheet-head">
+        <div>
+          <div class="eyebrow">MISSION SETUP</div>
+          <h2>出击配置</h2>
+          <p class="sub" style="margin-bottom:0">选好词书、关卡与玩法，返回即可出击。</p>
+        </div>
+        <button class="icon-btn" id="configClose" title="关闭">✕</button>
+      </div>
+      <div class="stage-head cfg-stage-head">
+        <div class="stage-summary">
+          <div class="eyebrow">STAGE</div>
+          <div class="stage-title">第 <b id="selStage">1</b> 关<span class="diff-label">难度</span><span class="diff" id="stageDiff">★☆☆☆☆</span></div>
+        </div>
+        <div class="stepper" aria-label="关卡导航">
+          <button class="icon-btn" id="stagePrev" title="上一关">‹</button>
+          <button class="map-btn" id="openMap" title="打开关卡地图">
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2.4" opacity=".75"/>
+              <circle cx="4.5" cy="6.2" r="1.6" fill="currentColor"/>
+              <circle cx="13.2" cy="5.4" r="1.3" fill="currentColor" opacity=".7"/>
+              <circle cx="12.4" cy="12.6" r="1.8" fill="currentColor"/>
+              <path d="M4.5 6.2 L13.2 5.4 L12.4 12.6" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".7"/>
+            </svg>
+            <span>关卡地图</span>
+          </button>
+          <button class="icon-btn" id="stageNext" title="下一关">›</button>
+        </div>
+      </div>
+      <div class="config-list">
+        <div class="mode-row book-row">
+          <span class="eyebrow">词书</span>
+          <select id="campaignBook" class="select"></select>
+          <button class="icon-btn" id="openLibFromHome" title="词书管理、导入与错词本">＋</button>
+        </div>
+        <div class="mode-row">
+          <span class="eyebrow">玩法</span>
+          <div class="seg" id="playSeg">
+            <button data-play="stage" class="on">闯关</button>
+            <button data-play="loop">循环精学</button>
+            <button data-play="god">上帝模式</button>
+            <button data-play="endless">无尽模式</button>
+            <button data-play="weekly">周挑战</button>
+          </div>
+        </div>
+        <div class="mode-row">
+          <span class="eyebrow">模式</span>
+          <div class="seg" id="modeSeg">
+            <button data-mode="word" class="on">显示单词</button>
+            <button data-mode="listen">听力挑战</button>
+            <button data-mode="meaning">看义拼词</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary" id="configDone">完成配置</button>
+    </div>
+  </div>
+
+  <!-- ===== 每日挑战 ===== -->
+  <div class="overlay hidden" id="dailyScreen">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div><div class="eyebrow">DAILY MISSIONS</div><h2>每日挑战</h2></div>
+        <button class="icon-btn" id="dailyClose" title="关闭">✕</button>
+      </div>
+      <div class="daily" id="dailyBox"></div>
     </div>
   </div>
 
