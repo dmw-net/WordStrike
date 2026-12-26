@@ -2038,7 +2038,7 @@
       word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 34,
       w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
       errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
-      speed: (G.endless ? stageSpeed(1) * (1 + G.time * 0.012)
+      speed: (G.endless ? stageSpeed(1) * (1 + 1.625 * (1 - Math.exp(-G.time / 120)))
         : (G.god ? stageSpeed(1) : stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1))) *
         G.godSpeed * (0.92 + Math.random() * 0.16)
     };
@@ -2342,7 +2342,7 @@
     G.spawnTimer -= dt;
     if (G.spawnTimer <= 0) {
       spawnEnemy();
-      var base = G.endless ? Math.max(0.55, 2.6 - G.time * 0.022)
+      var base = G.endless ? (0.8 + 1.8 * Math.exp(-G.time / 70))
         : (G.god ? Math.max(0.8, 2.6 / G.godSpeed)
           : Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4)));
       if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
