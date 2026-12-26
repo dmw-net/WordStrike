@@ -164,8 +164,8 @@
      ===================================================================== */
   function defaultProfile() {
     return {
-      dataVer: 5,
-      campaignBook: 'cet4', campaign: {},
+      dataVer: 6,
+      campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0,
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
@@ -227,10 +227,15 @@
             claimed: Array.isArray(o.daily.claimed) ? [!!o.daily.claimed[0], !!o.daily.claimed[1], !!o.daily.claimed[2]] : [false, false, false] };
         }
         if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
-        if (o.dataVer !== 5) {
-          if (o.dataVer !== 3) migrateBankData();
-          migrateWordStats();
-          migrateCampaign();
+        if (o.checkins && typeof o.checkins === 'object') P.checkins = o.checkins;
+        P.makeup = Math.max(0, Number(o.makeup) || 0);
+        var dv = Number(o.dataVer) || 0;
+        if (dv < 6) {
+          if (dv < 3) migrateBankData();
+          if (dv < 4) migrateWordStats();
+          if (dv < 5) migrateCampaign();
+          P.dataVer = 6;
+          persist();
         }
         return;
       } catch (e) {}
@@ -351,6 +356,7 @@
       if (P.daily.claimed[i]) continue;
       if (DAILY_TASKS[i].get() >= DAILY_TASKS[i].goal) {
         P.daily.claimed[i] = true;
+        if (P.daily.claimed[0] && P.daily.claimed[1] && P.daily.claimed[2]) recordCheckin('full', true);
         var r = addXP(DAILY_TASKS[i].xp);
         toast('每日挑战完成 · <b>' + DAILY_TASKS[i].name + '</b> +' + DAILY_TASKS[i].xp + ' EXP');
         if (r.leveled) toast('等级提升 · Lv.' + r.to + ' ' + rankName(r.to));
@@ -360,11 +366,131 @@
   }
   function touchStreak() {
     var today = dateStr();
-    if (P.streak.last === today) return;
+    if (!P.checkins[today]) {
+      P.checkins[today] = { kills: 0, clears: 0, full: false };
+    }
+    if (P.streak.last === today) { persist(); return; }
     var y = new Date(); y.setDate(y.getDate() - 1);
     P.streak.n = (P.streak.last === dateStr(y)) ? (P.streak.n || 0) + 1 : 1;
     P.streak.last = today;
+    if (P.streak.n % 3 === 0) {
+      P.makeup = (P.makeup || 0) + 1;
+      toast('连续打卡 ' + P.streak.n + ' 天 · 奖励 <b>补签卡 ×1</b>');
+    }
     persist();
+  }
+  function recordCheckin(field, val) {
+    var today = dateStr();
+    if (!P.checkins[today]) P.checkins[today] = { kills: 0, clears: 0, full: false };
+    var c = P.checkins[today];
+    if (field === 'full') c.full = true;
+    else c[field] = Math.max(c[field] || 0, val);
+  }
+  function recalcStreak() {
+    var d = new Date(), today = dateStr(d), n = 0, last = '';
+    if (!P.checkins[today]) d.setDate(d.getDate() - 1);
+    while (P.checkins[dateStr(d)]) {
+      last = dateStr(d); n++;
+      d.setDate(d.getDate() - 1);
+    }
+    P.streak.n = n;
+    P.streak.last = last || P.streak.last;
+    persist();
+  }
+  function makeupCheckin(key) {
+    if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(key)) return false;
+    var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var p = key.split('-'), target = new Date(+p[0], +p[1] - 1, +p[2]);
+    var diff = Math.round((today - target) / DAY_MS);
+    if (diff < 1 || diff > 30 || P.checkins[key]) return false;
+    if ((P.makeup || 0) < 1) { toast('没有补签卡，连续打卡 3 天可获得 1 张'); return false; }
+    P.makeup--;
+    P.checkins[key] = { kills: 0, clears: 0, full: false, makeup: true };
+    recalcStreak();
+    renderCalendar();
+    AudioSys.sfx('star');
+    toast('已补签 <b>' + key + '</b>');
+    return true;
+  }
+  function dueStats() {
+    var now = Date.now(), end = now + 7 * DAY_MS, byDay = [0, 0, 0, 0, 0, 0, 0];
+    var today = 0, week7 = 0, total = 0, w, st, dd;
+    for (w in P.words) {
+      if (!P.words.hasOwnProperty(w)) continue;
+      st = P.words[w];
+      if (!isMastered(st) || !st.due) continue;
+      total++;
+      if (st.due <= now) today++;
+      if (st.due <= end) {
+        week7++;
+        dd = Math.max(0, Math.floor((st.due - now) / DAY_MS));
+        byDay[Math.min(6, dd)]++;
+      }
+    }
+    return { today: today, week7: week7, total: total, byDay: byDay };
+  }
+
+  var calState = { y: 0, m: 0 };
+  function openCalendar() {
+    var now = new Date();
+    calState.y = now.getFullYear(); calState.m = now.getMonth();
+    renderCalendar();
+    show(overlays.cal, true);
+    AudioSys.sfx('ui');
+  }
+  function renderCalendar() {
+    var y = calState.y, m = calState.m, now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var prefix = y + '-' + (m + 1) + '-';
+    var days = new Date(y, m + 1, 0).getDate();
+    var lead = (new Date(y, m, 1).getDay() + 6) % 7;
+    var checked = 0, full = 0, monthKills = 0, d, key, c, cls, tip, diff;
+
+    var html = '';
+    for (var b = 0; b < lead; b++) html += '<div class="cal-cell empty"></div>';
+    for (d = 1; d <= days; d++) {
+      key = prefix + d;
+      c = P.checkins[key];
+      var cellDate = new Date(y, m, d);
+      diff = Math.round((today - cellDate) / DAY_MS);
+      cls = 'cal-cell';
+      if (c) {
+        checked++;
+        monthKills += c.kills || 0;
+        if (c.full) { full++; cls += ' full'; }
+        else if (c.makeup) cls += ' makeup';
+        else cls += ' done';
+      } else if (diff >= 1 && diff <= 30 && (P.makeup || 0) > 0) {
+        cls += ' can-makeup';
+      }
+      if (key === dateStr(now)) cls += ' today';
+      tip = c ? (key + ' · 击毁 ' + (c.kills || 0) + ' 词' + (c.full ? ' · 满勤' : '')) :
+        (diff >= 1 && diff <= 30 ? (P.makeup > 0 ? key + ' · 点击补签' : key + ' · 未打卡') : key);
+      html += '<div class="' + cls + '" data-key="' + key + '" title="' + esc(tip) + '">' +
+        '<span class="d">' + d + '</span>' +
+        (c ? '<span class="m">' + (c.full ? '★ 满勤' : ((c.kills || 0) + ' 词')) + '</span>' : '') +
+        (c && c.makeup ? '<span class="mk">补</span>' : '') + '</div>';
+    }
+    $('calMonth').textContent = y + '-' + (m + 1);
+    $('calGrid').innerHTML = html;
+    $('calBadges').innerHTML =
+      '<span class="ms hot">连续 <b>' + (P.streak.n || 0) + '</b> 天</span>' +
+      '<span class="ms teal">补签卡 <b>' + (P.makeup || 0) + '</b></span>' +
+      '<span class="ms">本月出勤 <b>' + checked + '/' + days + '</b></span>' +
+      '<span class="ms">满勤 <b>' + full + '</b> 天 · 击毁 <b>' + monthKills + '</b> 词</span>';
+    $('calNext').disabled = (y === now.getFullYear() && m === now.getMonth());
+
+    var ds = dueStats(), mx = Math.max.apply(null, ds.byDay), bars = '';
+    var labels = ['今', '明', '+2', '+3', '+4', '+5', '+6'];
+    for (d = 0; d < 7; d++) {
+      var h = mx ? Math.max(4, Math.round(ds.byDay[d] / mx * 44)) : 4;
+      bars += '<div class="cr-col' + (d === 0 ? ' now' : '') + '">' +
+        '<span class="cr-n">' + (ds.byDay[d] || '') + '</span>' +
+        '<i class="cr-bar" style="height:' + h + 'px"></i>' +
+        '<span class="cr-l">' + labels[d] + '</span></div>';
+    }
+    $('crBars').innerHTML = bars;
+    $('crStat').textContent = '今日 ' + ds.today + ' 词 · 7 天内 ' + ds.week7 + ' 词 · 总计 ' + ds.total + ' 词';
   }
 
   var ACHS = [
@@ -671,8 +797,28 @@
 
   // 掌握判定：连续击毁 3 次且期间没有漏线才算掌握
   var MASTERY_NEED = 3;
-  // 间隔复习：掌握后隔 1 / 3 / 7 / 15 / 30 天以"复习机"回归
+  // 自适应遗忘曲线（简化 SM-2）：按回忆质量 q(0-5) 调整间隔与难度系数 ease
   var SRS_DAYS = [1, 3, 7, 15, 30], DAY_MS = 86400000;
+  var SRS_BASE = 2.5, SRS_MIN = 1.3, SRS_MAX = 3.0;
+  function srsUpdate(st, q) {
+    var now = Date.now();
+    st.ease = clamp(Number(st.ease) || SRS_BASE, SRS_MIN, SRS_MAX);
+    if (q >= 3) {
+      st.reps = (st.reps || 0) + 1;
+      st.iv = st.reps === 1 ? 1 : (st.reps === 2 ? 3 : Math.max(1, Math.round((st.iv || 3) * st.ease)));
+      st.ease = clamp(st.ease + (q === 5 ? 0.1 : (q === 4 ? 0 : -0.15)), SRS_MIN, SRS_MAX);
+      st.srs = (st.srs || 0) + 1;
+      st.s = MASTERY_NEED;
+      st.due = now + st.iv * DAY_MS;
+    } else {
+      srsReset(st);
+    }
+  }
+  function srsReset(st) {
+    st.lapses = (st.lapses || 0) + 1;
+    st.ease = Math.max(SRS_MIN, clamp(Number(st.ease) || SRS_BASE, SRS_MIN, SRS_MAX) - 0.2);
+    st.reps = 0; st.iv = 0; st.srs = 0; st.s = 0; st.due = 0;
+  }
   function isMastered(st) { return !!st && (st.s || 0) >= MASTERY_NEED; }
   function wordWeight(st) {
     if (!st) return 1;
@@ -734,8 +880,12 @@
       if (w.length < 2 || w.length > maxLen) continue;
       due.push(pool[i]);
     }
-    due.sort(function (a, b) { return (P.words[a[0]].due || 0) - (P.words[b[0]].due || 0); });
-    if (due.length > 2) due = due.slice(0, 2);
+    due.sort(function (a, b) {
+      var sa = P.words[a[0]], sb = P.words[b[0]];
+      return ((sb.due ? (now - sb.due) / DAY_MS : 0) + (sb.lapses || 0) * 2) -
+        ((sa.due ? (now - sa.due) / DAY_MS : 0) + (sa.lapses || 0) * 2);
+    });
+    if (due.length > 4) due = due.slice(0, 4);
     for (i = 0; i < due.length; i++) { seen[due[i][0]] = 1; out.push(due[i]); G.reviewSet[due[i][0]] = 1; }
     return out;
   }
@@ -1311,6 +1461,7 @@
     sBox.classList.toggle('off', P.streak.last !== today);
     sBox.classList.toggle('hot', P.streak.last === today && P.streak.n >= 3);
     $('streakN').textContent = P.streak.n;
+    sBox.title = '连续 ' + (P.streak.n || 0) + ' 天 · 今日待复习 ' + dueStats().today + ' 词 · 点击查看打卡日历';
 
     $('hBestStage').textContent = '第 ' + Math.min(totalSt, P.cleared) + ' / ' + totalSt + ' 关';
     $('hTotal').textContent = fmtNum(P.totalScore);
@@ -1462,7 +1613,9 @@
     if (isMastered(st) && st.due) {
       var dd = Math.ceil((st.due - Date.now()) / DAY_MS);
       dueTxt = dd > 0 ? ' · 下次复习 ' + dd + ' 天后' : ' · 待复习';
+      if (st.iv) dueTxt += '（间隔 ' + st.iv + ' 天 · 系数 ' + (st.ease || SRS_BASE).toFixed(2) + '）';
     }
+    if (st && st.lapses) dueTxt += ' · 遗忘 ' + st.lapses + ' 次';
     $('wdStats').innerHTML =
       '<span>击毁<b>' + (st ? st.k || 0 : 0) + '</b>次</span>' +
       '<span>漏线<b>' + (st ? st.m || 0 : 0) + '</b>次</span>' +
@@ -1475,12 +1628,14 @@
     word = String(word).toLowerCase();
     var st = P.words[word] || (P.words[word] = { k: 0, m: 0, s: 0 });
     if (known) {
-      st.s = MASTERY_NEED;
-      st.srs = Math.max(1, st.srs || 0);
-      st.due = Date.now() + SRS_DAYS[Math.min(st.srs - 1, SRS_DAYS.length - 1)] * DAY_MS;
+      if (st.s >= MASTERY_NEED && st.iv) srsUpdate(st, 5);
+      else {
+        st.s = MASTERY_NEED; st.ease = SRS_BASE; st.iv = 1;
+        st.reps = 1; st.srs = 1; st.due = Date.now() + DAY_MS;
+      }
     } else {
       st.s = Math.min(st.s || 0, 1);
-      st.srs = 0; st.due = 0;
+      st.srs = 0; st.iv = 0; st.reps = 0; st.due = 0;
     }
     persist();
     AudioSys.sfx(known ? 'star' : 'ui');
@@ -1823,7 +1978,7 @@
     var e = {
       word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 34,
       w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
-      popT: 0, popIdx: -1, wob: Math.random() * 6.28,
+      errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
       speed: stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1) * (0.92 + Math.random() * 0.16)
     };
     G.enemies.push(e);
@@ -1845,7 +2000,7 @@
       boss: true, word: pk[0], meaning: pk[1], lane: lane, x: W + 46,
       w: enemyWidth(pk[0], pk[1], true), h: 78, typed: 0, slow: 0, hitFlash: 0,
       shield: CFG.bossShield, shieldFlash: 0,
-      popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul
+      errs: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul
     };
     G.enemies.push(e);
     G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 先破 ' + CFG.bossShield + ' 层护盾 · 击毁即通关', t: 0, kind: 'boss' };
@@ -1953,6 +2108,7 @@
       updateHUD(true);
     } else {
       G.lettersWrong++;
+      e.errs = (e.errs || 0) + 1;
       G.combo = 0;
       if (!G.reduceMotion) G.shake = Math.max(G.shake, 5);
       G.wrongFlash = 0.25;
@@ -1981,13 +2137,20 @@
     if (idx >= 0) G.enemies.splice(idx, 1);
     G.destroyed++;
     var cx = e.x + e.w / 2, cy = laneY(e.lane);
-    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
+    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0, ease: SRS_BASE, iv: 0, reps: 0, lapses: 0 });
     var wasMastered = (st.s || 0) >= MASTERY_NEED;
     st.k++;
-    st.s = Math.min(MASTERY_NEED, (st.s || 0) + 1);
-    if (st.s >= MASTERY_NEED) {
-      st.srs = (st.srs || 0) + 1;
-      st.due = Date.now() + SRS_DAYS[Math.min(st.srs - 1, SRS_DAYS.length - 1)] * DAY_MS;
+    var q = Math.max(1, 5 - Math.min(4, e.errs || 0));
+    if (wasMastered && st.due && st.due <= Date.now()) {
+      srsUpdate(st, q);  // 到期复习：按本次回忆质量自适应
+    } else {
+      st.s = Math.min(MASTERY_NEED, (st.s || 0) + 1);
+      if (st.s >= MASTERY_NEED) {
+        st.ease = clamp(clamp(Number(st.ease) || SRS_BASE, SRS_MIN, SRS_MAX) +
+          (q === 5 ? 0.1 : (q === 4 ? 0 : -0.15)), SRS_MIN, SRS_MAX);
+        st.reps = 1; st.iv = 1; st.srs = 1;
+        st.due = Date.now() + DAY_MS;
+      }
     }
     G.stageTouched[e.word] = e.meaning || '';
     if (!wasMastered && st.s >= MASTERY_NEED && !e.boss) {
@@ -2030,6 +2193,7 @@
     AudioSys.sfx('boom');
     ensureDaily();
     P.daily.kills++;
+    recordCheckin('kills', P.daily.kills);
     dailyCheck();
     if (!G.loop && G.kills >= G.goal && G.bossPhase === 'none') {
       G.bossPhase = 'pending';
@@ -2047,9 +2211,7 @@
     if (idx >= 0) G.enemies.splice(idx, 1);
     var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
     st.m++;
-    st.s = 0;
-    st.srs = 0;
-    st.due = 0;
+    srsReset(st);
     G.stageTouched[e.word] = e.meaning || '';
     G.stageMiss[e.word] = (G.stageMiss[e.word] || 0) + 1;
     if (e.boss) G.stageBoss[e.word] = 1;
@@ -2238,7 +2400,7 @@
         if (pk) {
           G.enemies.push({ word: pk[0], meaning: pk[1], lane: lane, x: W + 34,
             w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
-            popT: 0, popIdx: -1, wob: Math.random() * 6.28, speed: (58 + Math.random() * 36) * SPD });
+            errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28, speed: (58 + Math.random() * 36) * SPD });
         }
       }
     }
@@ -2989,7 +3151,7 @@
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
-    show(overlays.map, false); stopPreviewRead(); show(overlays.preview, false);
+    show(overlays.map, false); show(overlays.cal, false); stopPreviewRead(); show(overlays.preview, false);
     show(elHud, true);
     G.state = 'playing';
     dispScore = 0; elScore.textContent = '0';
@@ -3091,7 +3253,7 @@
     if (G.listenMode) P.listenClears++;
     if (!isLoop) { if (stars === 3) P.threeStars++; }
     ensureDaily();
-    if (!isLoop || allMastered) P.daily.clears++;
+    if (!isLoop || allMastered) { P.daily.clears++; recordCheckin('clears', P.daily.clears); }
     dailyCheck();
     persist();
     checkAch();
@@ -3231,6 +3393,7 @@
     if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
 
     if (k === 'Escape') {
+      if (!overlays.cal.classList.contains('hidden')) { show(overlays.cal, false); return; }
       if (!overlays.preview.classList.contains('hidden')) { stopPreviewRead(); show(overlays.preview, false); return; }
       if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
       if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
@@ -3321,6 +3484,20 @@
     toast('已切换战役词书：' + BANKS[bk].name + ' · 共 ' + campaignTotalStages(bk) + ' 关');
   });
   $('openMap').addEventListener('click', openMap);
+  $('streakBox').addEventListener('click', openCalendar);
+  $('calClose').addEventListener('click', function () { show(overlays.cal, false); AudioSys.sfx('ui'); });
+  $('calPrev').addEventListener('click', function () {
+    calState.m--; if (calState.m < 0) { calState.m = 11; calState.y--; }
+    renderCalendar(); AudioSys.sfx('ui');
+  });
+  $('calNext').addEventListener('click', function () {
+    calState.m++; if (calState.m > 11) { calState.m = 0; calState.y++; }
+    renderCalendar(); AudioSys.sfx('ui');
+  });
+  $('calGrid').addEventListener('click', function (ev) {
+    var cell = ev.target.closest ? ev.target.closest('.cal-cell.can-makeup') : null;
+    if (cell) makeupCheckin(cell.getAttribute('data-key'));
+  });
   $('mapClose').addEventListener('click', function () { show(overlays.map, false); AudioSys.sfx('ui'); });
   $('mapChapters').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('.ch-tab') : null;
@@ -3653,7 +3830,7 @@
   });
 
   // 点击遮罩空白处关闭弹窗
-  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen'].forEach(function (id) {
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen', 'calScreen'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) {
       if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); if (id === 'previewScreen') stopPreviewRead(); }
     });
@@ -3672,7 +3849,7 @@
   overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
-    map: $('mapScreen'), preview: $('previewScreen') };
+    map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen') };
 
   loadProfile();
   syncCampaign();
