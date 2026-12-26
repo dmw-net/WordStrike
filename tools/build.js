@@ -18,12 +18,14 @@ const OUT = path.join(ROOT, 'dist');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(SRC, 'style.css'), 'utf8');
 const books = fs.readFileSync(path.join(SRC, 'books.js'), 'utf8');
+const order = fs.readFileSync(path.join(SRC, 'order.js'), 'utf8');
 const dict = fs.readFileSync(path.join(SRC, 'dict.js'), 'utf8');
 const app = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8');
 
 const TAGS = {
   css: /<link rel="stylesheet" href="src\/style\.css">/,
   books: /<script src="src\/books\.js"><\/script>/,
+  order: /<script src="src\/order\.js"><\/script>/,
   dict: /<script src="src\/dict\.js"><\/script>/,
   app: /<script src="src\/app\.js"><\/script>/
 };
@@ -37,6 +39,7 @@ const wrap = (code, indent) =>
 let out = html
   .replace(TAGS.css, () => '<style>\n' + css.replace(/\n$/, '') + '\n</style>')
   .replace(TAGS.books, () => wrap(books, true) + '\n')
+  .replace(TAGS.order, () => wrap(order, true) + '\n')
   .replace(TAGS.dict, () => wrap(dict, true) + '\n')
   .replace(TAGS.app, () => wrap(app, false));
 

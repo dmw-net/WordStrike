@@ -164,7 +164,8 @@
      ===================================================================== */
   function defaultProfile() {
     return {
-      dataVer: 4,
+      dataVer: 5,
+      campaignBook: 'cet4', campaign: {},
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
@@ -217,6 +218,8 @@
           P.settings.voiceVol = isFinite(vv) ? clamp(vv, 0, 1) : 1;
         }
         if (o.stageStars) P.stageStars = o.stageStars;
+        if (o.campaignBook && BOOK_STOCK[o.campaignBook]) P.campaignBook = o.campaignBook;
+        if (o.campaign && typeof o.campaign === 'object') P.campaign = o.campaign;
         if (o.ach) P.ach = o.ach;
         if (o.words) P.words = o.words;
         if (o.daily && typeof o.daily === 'object') {
@@ -224,7 +227,11 @@
             claimed: Array.isArray(o.daily.claimed) ? [!!o.daily.claimed[0], !!o.daily.claimed[1], !!o.daily.claimed[2]] : [false, false, false] };
         }
         if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
-        if (o.dataVer !== 4) { if (o.dataVer !== 3) migrateBankData(); migrateWordStats(); }
+        if (o.dataVer !== 5) {
+          if (o.dataVer !== 3) migrateBankData();
+          migrateWordStats();
+          migrateCampaign();
+        }
         return;
       } catch (e) {}
     }
@@ -709,22 +716,27 @@
   // 本关词表：每关 goal/2 个不重复词，每个出现 2 次（第二遍漏过的词优先回来）
   // 另外把到期复习的已掌握词（最多 2 个）插到本关，标为"复习机"
   function buildStageWords(pool, goal, maxLen) {
-    var need = Math.max(2, Math.ceil(goal / 2));
     var now = Date.now(), due = [], i, w, st, seen = {}, out = [];
     G.reviewSet = {};
+    // 战役固定词表：本词书按词频排序后的第 (stage-1)*20 .. stage*20 个词
+    var base = campaignStageWords(campaignBook(), G.stage);
+    for (i = 0; i < base.length; i++) { seen[base[i][0]] = 1; out.push(base[i]); }
+    if (!out.length) {
+      var need = Math.max(2, Math.ceil(goal / 2));
+      var picked = pickWeighted(pool, need, maxLen);
+      for (i = 0; i < picked.length; i++) { seen[picked[i][0]] = 1; out.push(picked[i]); }
+    }
+    // SRS 到期词额外插入（最多 2 个），不挤占本关词表
     for (i = 0; i < pool.length; i++) {
       w = pool[i][0]; st = P.words[w];
       if (!st || !(st.s >= MASTERY_NEED) || !st.due || st.due > now) continue;
+      if (seen[w]) continue;
       if (w.length < 2 || w.length > maxLen) continue;
       due.push(pool[i]);
     }
     due.sort(function (a, b) { return (P.words[a[0]].due || 0) - (P.words[b[0]].due || 0); });
     if (due.length > 2) due = due.slice(0, 2);
     for (i = 0; i < due.length; i++) { seen[due[i][0]] = 1; out.push(due[i]); G.reviewSet[due[i][0]] = 1; }
-    var picked = pickWeighted(pool, Math.max(0, need - out.length), maxLen);
-    for (i = 0; i < picked.length; i++) {
-      if (!seen[picked[i][0]]) { seen[picked[i][0]] = 1; out.push(picked[i]); }
-    }
     return out;
   }
 
@@ -806,7 +818,16 @@
   }
 
   function pickBossWord(pool) {
-    var cands = [], i, j, w, on;
+    var i, best;
+    // 战役旗舰 = 本关 20 词里最长的词（本关最难词复习）
+    if (G.stageList.length) {
+      best = G.stageList[0];
+      for (i = 1; i < G.stageList.length; i++) {
+        if (G.stageList[i][0].length > best[0].length) best = G.stageList[i];
+      }
+      return best;
+    }
+    var cands = [], j, w, on;
     for (i = 0; i < pool.length; i++) {
       w = pool[i][0];
       if (w.length < 9 || w.length > 12) continue;
@@ -936,6 +957,7 @@
       bank.words = (bank.words || []).concat(added);
       bank.enabled = true;
       rep.ok = added.length;
+      campaignCache.custom = null;
       persist();
     }
     return rep;
@@ -968,8 +990,70 @@
   var overlays = {};
   function show(el, on) { el.classList.toggle('hidden', !on); }
 
-  function stageGoal(stage) { return 8 + Math.min(12, (stage - 1) * 2); }
-  function stageDiffStars(stage) { return Math.min(5, 1 + Math.floor((stage - 1) / 2)); }
+  /* =====================================================================
+     词书战役：按词频升序切 20 词/关，每本词书独立进度
+     ===================================================================== */
+  var CAMPAIGN_SIZE = 20;
+  var campaignCache = {};
+  var CAMPAIGN_BOOKS = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat', 'custom'];
+
+  function campaignBook() {
+    return (P.campaignBook && (BOOK_STOCK[P.campaignBook] || P.campaignBook === 'custom'))
+      ? P.campaignBook : 'cet4';
+  }
+  function campaignOrder(book) {
+    book = book || campaignBook();
+    if (campaignCache[book]) return campaignCache[book];
+    var arr = book === 'custom' ? (P.banks.custom.words || []) : (BOOK_STOCK[book] || []);
+    var ranks = (window.__RANK && window.__RANK[book]) || [];
+    var idx = [], i;
+    for (i = 0; i < arr.length; i++) idx.push(i);
+    idx.sort(function (a, b) {
+      var ra = ranks[a] || 999999, rb = ranks[b] || 999999;
+      return (ra - rb) || arr[a][0].localeCompare(arr[b][0]);
+    });
+    var out = [];
+    for (i = 0; i < idx.length; i++) out.push(arr[idx[i]]);
+    campaignCache[book] = out;
+    return out;
+  }
+  function campaignTotalStages(book) {
+    return Math.max(1, Math.ceil(campaignOrder(book).length / CAMPAIGN_SIZE));
+  }
+  function campaignStageWords(book, stage) {
+    var arr = campaignOrder(book);
+    return arr.slice((stage - 1) * CAMPAIGN_SIZE, stage * CAMPAIGN_SIZE);
+  }
+  function campaignState(book) {
+    book = book || campaignBook();
+    if (!P.campaign[book]) P.campaign[book] = { stage: 0, stars: {} };
+    if (!P.campaign[book].stars) P.campaign[book].stars = {};
+    return P.campaign[book];
+  }
+  function syncCampaign() {
+    var cp = campaignState();
+    P.cleared = cp.stage;
+    P.stageStars = cp.stars;
+    var maxS = campaignTotalStages();
+    if (P.selStage < 1) P.selStage = 1;
+    if (P.selStage > maxS) P.selStage = Math.min(maxS, cp.stage + 1);
+  }
+  function migrateCampaign() {
+    // 旧档的全局 cleared / stageStars 迁移到默认战役词书（四级），保留原有进度
+    if (!P.campaign || !Object.keys(P.campaign).length) {
+      P.campaign = {};
+      P.campaign.cet4 = { stage: Math.min(99, P.cleared || 0), stars: P.stageStars || {} };
+    }
+    if (!P.campaignBook) P.campaignBook = 'cet4';
+    syncCampaign();
+    P.dataVer = 5;
+    persist();
+  }
+
+  function stageGoal(stage) { return campaignStageWords(campaignBook(), stage).length * 2; }
+  function stageDiffStars(stage) {
+    return Math.min(5, 1 + Math.floor((stage - 1) / Math.max(1, campaignTotalStages()) * 4.99));
+  }
   function starStr(n) {
     var s = '', i;
     for (i = 0; i < 5; i++) s += i < n ? '★' : '☆';
@@ -1020,7 +1104,7 @@
     return { name: c.name, en: c.en, color: c.color,
       title: idx < CHAPTERS.length ? c.name : c.name + ' ' + (Math.floor(idx / CHAPTERS.length) + 1) };
   }
-  function maxUnlockedStage() { return Math.min(99, P.cleared + 1); }
+  function maxUnlockedStage() { return Math.min(campaignTotalStages(), P.cleared + 1); }
   function mapStarsHtml(st) {
     var h = '';
     for (var i = 0; i < 3; i++) h += '<i' + (i < st ? ' class="on"' : '') + '>★</i>';
@@ -1041,8 +1125,9 @@
     if (mapState.chapter > maxCh) mapState.chapter = maxCh;
     if (mapState.chapter < 0) mapState.chapter = 0;
     var ci = chapterInfo(mapState.chapter);
+    var totalSt = campaignTotalStages();
     var st0 = mapState.chapter * CHAPTER_SIZE + 1, sts = [];
-    for (i = 0; i < CHAPTER_SIZE; i++) { var s = st0 + i; if (s <= 99) sts.push(s); }
+    for (i = 0; i < CHAPTER_SIZE; i++) { var s = st0 + i; if (s <= totalSt) sts.push(s); }
     if (sts.indexOf(mapState.stage) < 0) mapState.stage = sts[0];
 
     var totalStar = 0, threeN = 0;
@@ -1052,7 +1137,7 @@
       totalStar += v; if (v === 3) threeN++;
     }
     $('mapSum').innerHTML =
-      '<span class="ms">已通关 <b>' + Math.min(99, P.cleared) + '</b> / 99</span>' +
+      '<span class="ms">已通关 <b>' + Math.min(totalSt, P.cleared) + '</b> / ' + totalSt + '</span>' +
       '<span class="ms gold">累计星数 <b>★ ' + totalStar + '</b></span>' +
       '<span class="ms">三星关卡 <b>' + threeN + '</b></span>' +
       '<span class="ms">当前进度 <b>第 ' + P.selStage + ' 关</b></span>';
@@ -1092,8 +1177,11 @@
     }
     canvas.innerHTML = svg + nodes;
 
-    var sel = mapState.stage, goal = stageGoal(sel), maxLen = Math.min(12, 4 + sel);
-    var speed = Math.round(CFG.baseSpeed + (sel - 1) * CFG.speedPerStage);
+    var sel = mapState.stage, own = campaignStageWords(campaignBook(), sel);
+    var indep = own.length, goal = indep * 2;
+    var maxLen = 0;
+    for (i = 0; i < own.length; i++) if (own[i][0].length > maxLen) maxLen = own[i][0].length;
+    var speed = Math.round(CFG.baseSpeed + 26 * Math.log(1 + (sel - 1) / 4));
     var best = P.stageStars[sel] || 0, locked = sel > ms;
     var detail = $('mapDetail');
     detail.style.setProperty('--ch', ci.color);
@@ -1104,8 +1192,8 @@
       '<div class="md-ch">' + chapterInfo(chapterOf(sel)).title +
         (sel === ms ? ' · 当前关卡' : (sel <= P.cleared ? ' · 已通关' : '')) + '</div>' +
       '<div class="md-grid">' +
-        '<div class="md-cell"><span class="k">目标词数</span><span class="v">' + goal + ' 次</span></div>' +
-        '<div class="md-cell"><span class="k">独立词数</span><span class="v">' + Math.ceil(goal / 2) + ' 词</span></div>' +
+        '<div class="md-cell"><span class="k">击毁次数</span><span class="v">' + goal + ' 次</span></div>' +
+        '<div class="md-cell"><span class="k">本关词数</span><span class="v">' + indep + ' 词</span></div>' +
         '<div class="md-cell"><span class="k">词长上限</span><span class="v">≤ ' + maxLen + '</span></div>' +
         '<div class="md-cell"><span class="k">敌机速度</span><span class="v">' + speed + '</span></div>' +
       '</div>' +
@@ -1122,17 +1210,27 @@
   }
   function mapStep(dir) {
     var ms = maxUnlockedStage(), sts = [], i;
-    for (i = 0; i < CHAPTER_SIZE; i++) { var s = mapState.chapter * CHAPTER_SIZE + 1 + i; if (s <= 99) sts.push(s); }
+    var totalSt = campaignTotalStages();
+    for (i = 0; i < CHAPTER_SIZE; i++) { var s = mapState.chapter * CHAPTER_SIZE + 1 + i; if (s <= totalSt) sts.push(s); }
     var idx = sts.indexOf(mapState.stage);
     var next = sts[clamp(idx + dir, 0, sts.length - 1)];
     if (next !== undefined && next <= ms) { mapState.stage = next; AudioSys.sfx('ui'); renderMap(); }
   }
 
   function renderHome() {
-    var maxStage = Math.min(99, P.cleared + 1);
+    var totalSt = campaignTotalStages(), maxStage = Math.min(totalSt, P.cleared + 1);
     if (P.selStage < 1) P.selStage = 1;
     if (P.selStage > maxStage) P.selStage = maxStage;
     ensureDaily();
+
+    var bkSel = $('campaignBook'), bkHtml = '', bi;
+    for (bi = 0; bi < CAMPAIGN_BOOKS.length; bi++) {
+      var bk = CAMPAIGN_BOOKS[bi];
+      if (bk === 'custom' && !campaignOrder('custom').length) continue;
+      bkHtml += '<option value="' + bk + '">' + BANKS[bk].name + ' · ' + campaignTotalStages(bk) + ' 关</option>';
+    }
+    bkSel.innerHTML = bkHtml;
+    bkSel.value = campaignBook();
 
     $('lvBadge').textContent = 'Lv.' + P.level;
     $('rankName').textContent = rankName(P.level);
@@ -1145,7 +1243,7 @@
     sBox.classList.toggle('hot', P.streak.last === today && P.streak.n >= 3);
     $('streakN').textContent = P.streak.n;
 
-    $('hBestStage').textContent = '第 ' + maxStage + ' 关';
+    $('hBestStage').textContent = '第 ' + Math.min(totalSt, P.cleared) + ' / ' + totalSt + ' 关';
     $('hTotal').textContent = fmtNum(P.totalScore);
     $('hKills').textContent = fmtNum(P.kills);
     var unlocked = 0, i;
@@ -1156,10 +1254,11 @@
     var wrongN = countWrong();
     $('selStage').textContent = st;
     $('stageDiff').textContent = starStr(stageDiffStars(st));
+    var indepN = campaignStageWords(campaignBook(), st).length;
     $('stageGoalText').textContent = P.settings.playMode === 'loop'
-      ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把 ' + Math.ceil(stageGoal(st) / 2) + ' 个词全部掌握（每个词连续答对 ' + MASTERY_NEED + ' 次）'
-      : (P.review && wrongN ? '错词复习 · 只出漏过且未掌握的单词 · ' : '') +
-        '击毁 ' + stageGoal(st) + ' 个单词（' + Math.ceil(stageGoal(st) / 2) + ' 个词各出现 2 遍），并击落关卡旗舰';
+      ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把本关 ' + indepN + ' 个词全部掌握（连对 ' + MASTERY_NEED + ' 次）'
+      : (P.review && wrongN ? '错词复习 · ' : '') +
+        '按词频排序 · 本关 ' + indepN + ' 词各出现 2 遍，并击落本关最长词旗舰';
     // 本关最佳星级 + 全账号累计星数
     var best = P.stageStars[st] || 0, totalStars = 0, starK;
     for (starK in P.stageStars) { if (P.stageStars.hasOwnProperty(starK)) totalStars += P.stageStars[starK] || 0; }
@@ -1542,12 +1641,12 @@
 
   function resetGame(stage, pool) {
     G.stage = stage || 1;
-    G.goal = stageGoal(G.stage);
     G.kills = 0;
-    G.maxLen = Math.min(12, 4 + G.stage);
+    G.maxLen = 12;
     G.pool = pool || enabledPool();
-    // 本关词表：goal/2 个不重复词，每个出现 2 次
-    G.stageList = buildStageWords(G.pool, G.goal, G.maxLen);
+    // 词书战役：本关固定 20 词（按词频排序切片），每个出现 2 遍；到期复习词额外插入
+    G.stageList = buildStageWords(G.pool, 0, G.maxLen);
+    G.goal = Math.max(2, G.stageList.length * 2);
     G.queue = buildQueue(G.stageList);
     G.stageTouched = {}; G.stageMiss = {}; G.stageBoss = {};
     G.loop = false; G.round = 1; G.roundMastered = []; G.loopEarly = false;
@@ -1556,7 +1655,7 @@
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
     G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
     G.noTargetT = 0;
-    G.banner = { text: 'STAGE ' + G.stage, sub: '击毁 ' + G.goal + ' 个单词（' + Math.ceil(G.goal / 2) + ' 词 × 2 遍）· 击落关卡旗舰', t: 0, kind: 'stage' };
+    G.banner = { text: 'STAGE ' + G.stage, sub: '本关 ' + G.stageList.length + ' 词 × 2 遍 · 击落本关最长词旗舰', t: 0, kind: 'stage' };
     G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0;
     G.floats.length = 0; G.used.length = 0;
     G.target = null; G.wrongFloat = null;
@@ -1605,7 +1704,8 @@
     } catch (e) {}
   }
 
-  function stageSpeed(stage) { return (CFG.baseSpeed + (stage - 1) * CFG.speedPerStage) * SPD; }
+  // 词频战役可能长达 200+ 关，速度用对数曲线缓慢爬升，避免后期数值失控
+  function stageSpeed(stage) { return (CFG.baseSpeed + 26 * Math.log(1 + (stage - 1) / 4)) * SPD; }
 
   var POS_TOKEN = /^[a-z]{1,5}\.$/;
   // 绘制"词性 + 释义"行：词性青色，其余灰色，整体居中
@@ -1931,7 +2031,7 @@
     G.spawnTimer -= dt;
     if (G.spawnTimer <= 0) {
       spawnEnemy();
-      var base = Math.max(CFG.minSpawn, CFG.baseSpawn - CFG.spawnDecay * (G.stage - 1));
+      var base = Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4));
       if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
       G.spawnTimer = base * (0.85 + Math.random() * 0.3);
     }
@@ -2807,7 +2907,9 @@
 
   function startStage(stage) {
     var pool = buildPool();
-    if (!pool.length) { toast('请先在「词库与导入」中启用至少一个词库'); return; }
+    if (!campaignStageWords(campaignBook(), stage).length && !pool.length) {
+      toast('请先在「词库与导入」中启用至少一个词库'); return;
+    }
     AudioSys.sfx('ui');
     touchStreak();
     ensureDaily();
@@ -2822,7 +2924,7 @@
     dispScore = 0; elScore.textContent = '0';
     lastCombo = -1; lastMult = -1; lastLives = -1; lastKills = -1; lastStage = -1; lastBoss = null; lastGoal = -1;
     AudioSys.init();
-    AudioSys.musicTempo(104 + Math.min(40, (G.stage - 1) * 4));
+    AudioSys.musicTempo(104 + Math.round(Math.min(40, 26 * Math.log(1 + (G.stage - 1) / 4))));
     if (G.musicOn) AudioSys.musicStart();
     focusKbd();
     updateHUD(true);
@@ -2903,8 +3005,12 @@
     addXP(xpGain);
 
     if (!isLoop) {
-      if (G.stage > P.cleared) P.cleared = G.stage;
-      P.selStage = Math.min(99, G.stage + 1);
+      var cp = campaignState();
+      if (G.stage > cp.stage) cp.stage = G.stage;
+      if (stars > (cp.stars[G.stage] || 0)) cp.stars[G.stage] = stars;
+      P.cleared = cp.stage;
+      P.stageStars = cp.stars;
+      P.selStage = Math.min(campaignTotalStages(), G.stage + 1);
     }
     P.totalScore += G.score;
     P.plays++;
@@ -2912,10 +3018,7 @@
     if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
     if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
     if (G.listenMode) P.listenClears++;
-    if (!isLoop) {
-      if (stars === 3) P.threeStars++;
-      if (stars > (P.stageStars[G.stage] || 0)) P.stageStars[G.stage] = stars;
-    }
+    if (!isLoop) { if (stars === 3) P.threeStars++; }
     ensureDaily();
     if (!isLoop || allMastered) P.daily.clears++;
     dailyCheck();
@@ -3123,6 +3226,17 @@
   $('startBtn').addEventListener('click', function () { startStage(P.selStage); });
   $('stagePrev').addEventListener('click', function () { if (P.selStage > 1) { P.selStage--; persist(); AudioSys.sfx('ui'); renderHome(); } });
   $('stageNext').addEventListener('click', function () { if (P.selStage < P.cleared + 1) { P.selStage++; persist(); AudioSys.sfx('ui'); renderHome(); } });
+  $('campaignBook').addEventListener('change', function () {
+    var bk = this.value;
+    if (!BOOK_STOCK[bk] && bk !== 'custom') return;
+    P.campaignBook = bk;
+    syncCampaign();
+    persist();
+    AudioSys.sfx('ui');
+    renderHome();
+    if (!overlays.map.classList.contains('hidden')) renderMap();
+    toast('已切换战役词书：' + BANKS[bk].name + ' · 共 ' + campaignTotalStages(bk) + ' 关');
+  });
   $('openMap').addEventListener('click', openMap);
   $('mapClose').addEventListener('click', function () { show(overlays.map, false); AudioSys.sfx('ui'); });
   $('mapChapters').addEventListener('click', function (ev) {
@@ -3307,6 +3421,7 @@
       var key = cl.getAttribute('data-clear');
       if (pendingClear.key === key) {
         P.banks[key].words = [];
+        if (key === 'custom') campaignCache.custom = null;
         pendingClear.key = null;
         clearTimeout(pendingClear.timer);
         persist();
@@ -3441,6 +3556,7 @@
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'), map: $('mapScreen') };
 
   loadProfile();
+  syncCampaign();
   G.voiceOn = P.settings.voiceOn; G.sfxOn = P.settings.sfxOn; G.musicOn = P.settings.musicOn;
   G.meaningMode = P.settings.mode === 'meaning';
   G.listenMode = G.meaningMode || (P.settings.mode === 'listen' && SPEECH_OK);

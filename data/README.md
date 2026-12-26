@@ -57,3 +57,9 @@ node build_books.js --apply    # 同时写回 ../src/books.js（替换 window.__
   - 词形变化保留 s 复数 / p 过去式 / d 过去分词 / i 现在分词 / 3 三单 / r 比较级 / t 最高级，最多 4 项、总长 ≤40
 - 覆盖率（33,266 条词条）：音标 32,947（99.0%）、标签 29,840（89.7%）、词形 25,646（77.1%）；仅 166 条无词典数据
 - 用法：`node build_dict.js`（统计） / `node build_dict.js --apply`（写回 src/dict.js）；随后可运行 `node tools/build.js` 生成单文件发布版 `dist/index.html`
+
+## 词频排序（战役数据）
+
+- `build_rank.js`：扫描 `kb/_ecdict.csv`，取 `bnc`（BNC 语料库排名）优先、缺失时用 `frq`（COCA 排名）补位，生成 `src/order.js`（`window.__RANK`，与 `window.__BOOKS` 平行数组，数字越小越常用）。
+- 覆盖率：初中 97.1% / 高中 96.9% / 四级 98.4% / 六级 99.4% / 考研 99.2% / 托福 94.6% / SAT 95.4%；无词频的词按字母序排在该书末尾。
+- 用法：`node build_rank.js`（统计） / `node build_rank.js --apply`（写回 `src/order.js`）。
