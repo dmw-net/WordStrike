@@ -2,7 +2,7 @@
  * 零依赖局域网静态服务：让同 Wi-Fi 下的手机 / 平板 / 电脑直接打开游戏
  *
  * 用法：
- *   node tools/serve.js          # 默认 8080 端口
+ *   node tools/serve.js          # 默认 37621 端口（避开常见服务端口）
  *   node tools/serve.js 9000     # 指定端口
  *   PORT=9000 node tools/serve.js
  *
@@ -15,7 +15,7 @@ const path = require('path');
 const os = require('os');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = Number(process.argv[2] || process.env.PORT) || 8080;
+const PORT = Number(process.argv[2] || process.env.PORT) || 37621;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
@@ -59,6 +59,10 @@ http.createServer((req, res) => {
     });
     fs.createReadStream(target).pipe(res);
   });
+}).on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error('端口 ' + PORT + ' 已被占用，请换一个：node tools/serve.js 37622');
+  else console.error('服务启动失败：', err.message);
+  process.exit(1);
 }).listen(PORT, '0.0.0.0', () => {
   const ips = lanIPs();
   console.log('拼词战机 局域网服务已启动');
