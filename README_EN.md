@@ -1,6 +1,6 @@
 # Word Strike · 拼词战机
 
-![logo](docs/images/logo.svg) English | [简体中文](README.md)
+![logo](docs/images/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
 
 [![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#changelog)
 

@@ -1,6 +1,6 @@
 # 拼词战机 · Word Strike
 
-![logo](docs/images/logo.svg) **简体中文** | [English](README_EN.md)
+![logo](docs/images/logo.svg) **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
 
 [![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#版本航迹)
 
