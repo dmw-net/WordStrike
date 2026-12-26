@@ -235,6 +235,7 @@
         <div class="how-card"><div class="t"><i class="rose"></i>战役与星级</div><p>每关 20 个词各出现 2 遍，再击落旗舰。正确率 ≥85%、全程不掉命各加 1 星。</p></div>
         <div class="how-card"><div class="t"><i></i>经验与等级</div><p>得分转化为经验，通关另有星级奖励；升级提升称号，并解锁更高关卡。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>词书战役</div><p>首页「词书」可选初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT：每本词书按<b>词频从高到低</b>排序，每 20 词切一关，先学最常用；各词书进度独立，星图可查看航线。</p></div>
+        <div class="how-card"><div class="t"><i class="gold"></i>关卡预习</div><p>首页「预习本关」或星图「预习本关词表」可提前看 20 词：逐个或连续听发音、开「遮词自测」看义回忆、点 ✓ 标记已掌握（会降低该词在关内出现频率），也可直接出击。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>关内复现</div><p>本关 20 词<b>每个出现 2 次</b>（至少隔开 4 个位置）；漏过的词第二遍会更早回来。结算页会列出本关「待巩固」的词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>怎样才算掌握</div><p>一个词<b>连续击毁 3 次且期间不漏线</b>才算掌握；漏线会把连续计数清零。已掌握的词出现频率大幅降低。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>循环精学</div><p>首页「玩法」切到<b>循环精学</b>：本关词表反复刷，每轮只出未掌握的词，轮次越快；全部掌握才算完成，轮间可提前结算。</p></div>
@@ -342,6 +343,32 @@
       <div class="review-box hidden" id="rdNew"></div>
       <button class="btn-primary" id="rdNext">继续下一轮</button>
       <button class="btn-ghost" id="rdSettle">提前结算</button>
+    </div>
+  </div>
+
+  <!-- ===== 关卡预习 ===== -->
+  <div class="overlay hidden" id="previewScreen">
+    <div class="sheet pv-sheet">
+      <div class="sheet-head">
+        <div>
+          <div class="eyebrow">PREVIEW · STAGE <span id="pvStage">1</span></div>
+          <h2>本关预习</h2>
+          <p class="sub" id="pvSub" style="margin-bottom:0">按词频排序，先熟悉再出击，预习时标记「已掌握」可降低该词在关内出现频率。</p>
+        </div>
+        <button class="icon-btn" id="pvClose" title="关闭">✕</button>
+      </div>
+      <div class="pv-tools">
+        <div class="pv-stat" id="pvStat"></div>
+        <div class="pv-btns">
+          <button class="btn-ghost sm" id="pvPlayAll">▶ 连续朗读</button>
+          <button class="btn-ghost sm" id="pvHide">遮词自测</button>
+        </div>
+      </div>
+      <div class="pv-list" id="pvList"></div>
+      <div class="pv-foot">
+        <span class="foot" style="margin:0;text-align:left">点单词看详情 · 点 🔊 听发音 · 点 ✓ 标记已掌握</span>
+        <button class="btn-primary" id="pvGo">出击第 1 关</button>
+      </div>
     </div>
   </div>
 

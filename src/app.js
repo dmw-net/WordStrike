@@ -1198,6 +1198,7 @@
         '<div class="md-cell"><span class="k">敌机速度</span><span class="v">' + speed + '</span></div>' +
       '</div>' +
       '<div class="md-best">本关最佳 <span class="bstars">' + mapStarsHtml(best) + '</span></div>' +
+      '<button class="btn-ghost sm" id="pvFromMap">预习本关词表</button>' +
       '<button class="btn-primary" id="mapGo"' + (locked ? ' disabled' : '') + '>' +
         (locked ? '尚未解锁' : (sel <= P.cleared ? '重打第 ' + sel + ' 关' : '出击第 ' + sel + ' 关')) + '</button>';
   }
@@ -1215,6 +1216,74 @@
     var idx = sts.indexOf(mapState.stage);
     var next = sts[clamp(idx + dir, 0, sts.length - 1)];
     if (next !== undefined && next <= ms) { mapState.stage = next; AudioSys.sfx('ui'); renderMap(); }
+  }
+
+  /* =====================================================================
+     关卡预习：词表预览 / 发音 / 遮词自测 / 掌握标记
+     ===================================================================== */
+  var previewState = { stage: 1, hide: false, timer: 0, idx: -1, reading: false };
+
+  function speakPreview(word) {
+    if (!SPEECH_OK || !G.voiceOn) { toast('请先在 HUD 打开「发音」'); return; }
+    try {
+      var u = new SpeechSynthesisUtterance(word);
+      u.lang = 'en-US'; u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
+      var v = pickVoice(); if (v) u.voice = v;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function stopPreviewRead() {
+    clearTimeout(previewState.timer);
+    previewState.reading = false; previewState.idx = -1;
+    var btn = $('pvPlayAll');
+    if (btn) { btn.textContent = '▶ 连续朗读'; btn.classList.remove('on'); }
+    try { if (SPEECH_OK) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function openPreview(stage) {
+    previewState.stage = Math.max(1, stage || P.selStage);
+    previewState.hide = false;
+    stopPreviewRead();
+    renderPreview();
+    show(overlays.preview, true);
+    AudioSys.sfx('ui');
+  }
+  function renderPreview() {
+    var st = previewState.stage, words = campaignStageWords(campaignBook(), st);
+    var d, w, mean, stat, doneN = 0, wrongN = 0, i, html = '';
+    $('pvStage').textContent = st;
+    $('pvGo').textContent = '出击第 ' + st + ' 关';
+    $('pvHide').classList.toggle('on', previewState.hide);
+    $('pvHide').textContent = previewState.hide ? '显示单词' : '遮词自测';
+    for (i = 0; i < words.length; i++) {
+      w = words[i][0]; mean = words[i][1]; stat = P.words[w];
+      if (isMastered(stat)) doneN++;
+      if (stat && stat.m > 0 && !isMastered(stat)) wrongN++;
+      d = dictOf(w);
+      html += '<div class="pv-row' + (isMastered(stat) ? ' done' : '') +
+        (stat && stat.m > 0 && !isMastered(stat) ? ' wrong' : '') + (previewState.hide ? ' hid' : '') +
+        '" data-w="' + esc(w) + '">' +
+        '<button class="pv-say" data-act="say" title="朗读">🔊</button>' +
+        '<span class="pv-w" data-act="reveal" title="点击查看单词详情">' + esc(w) + '</span>' +
+        '<span class="pv-phon">' + (d && d.p ? '/' + esc(d.p) + '/' : '') + '</span>' +
+        '<span class="pv-m">' + meaningHtml(mean) + '</span>' +
+        '<button class="pv-know" data-act="know" title="标记已掌握 / 取消掌握">✓</button></div>';
+    }
+    $('pvList').innerHTML = html || '<p class="sub">本关暂无词表</p>';
+    $('pvStat').innerHTML = '<span>共 <b>' + words.length + '</b> 词</span>' +
+      '<span class="ok">已掌握 <b>' + doneN + '</b></span>' +
+      '<span class="bad">待巩固 <b>' + wrongN + '</b></span>';
+  }
+  function previewReadNext() {
+    var rows = $('pvList').querySelectorAll('.pv-row'), p = previewState;
+    if (!p.reading) return;
+    if (p.idx >= 0 && rows[p.idx]) rows[p.idx].classList.remove('playing');
+    p.idx++;
+    if (p.idx >= rows.length) { stopPreviewRead(); return; }
+    rows[p.idx].classList.add('playing');
+    speakPreview(rows[p.idx].getAttribute('data-w'));
+    try { rows[p.idx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    p.timer = setTimeout(previewReadNext, 1000);
   }
 
   function renderHome() {
@@ -1265,7 +1334,8 @@
     var bsHtml = '';
     for (i = 0; i < 3; i++) bsHtml += '<i' + (i < best ? ' class="on"' : '') + '>★</i>';
     $('stageBest').innerHTML = '<span class="eyebrow">本关最佳</span><span class="bstars">' + bsHtml + '</span>' +
-      '<span class="sep">·</span><span class="eyebrow">累计</span><b>★ ' + totalStars + '</b>';
+      '<span class="sep">·</span><span class="eyebrow">累计</span><b>★ ' + totalStars + '</b>' +
+      '<button class="pv-link" id="openPreview">预习本关 ' + indepN + ' 词 ▸</button>';
     $('stagePrev').disabled = st <= 1;
     $('stageNext').disabled = st >= maxStage;
 
@@ -2919,6 +2989,7 @@
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
+    show(overlays.map, false); stopPreviewRead(); show(overlays.preview, false);
     show(elHud, true);
     G.state = 'playing';
     dispScore = 0; elScore.textContent = '0';
@@ -3160,11 +3231,23 @@
     if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
 
     if (k === 'Escape') {
+      if (!overlays.preview.classList.contains('hidden')) { stopPreviewRead(); show(overlays.preview, false); return; }
       if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
       if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
       if (!overlays.ach.classList.contains('hidden')) { show(overlays.ach, false); return; }
       if (!overlays.how.classList.contains('hidden')) { show(overlays.how, false); return; }
       if (G.state === 'playing' || G.state === 'paused') { ev.preventDefault(); togglePause(); }
+      return;
+    }
+    if (G.state === 'menu' && !overlays.preview.classList.contains('hidden')) {
+      if (k === 'Enter') { ev.preventDefault(); $('pvGo').click(); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        ev.preventDefault();
+        var ns = previewState.stage + (k === 'ArrowRight' ? 1 : -1);
+        if (ns >= 1 && ns <= maxUnlockedStage()) {
+          stopPreviewRead(); previewState.stage = ns; renderPreview(); AudioSys.sfx('ui');
+        }
+      }
       return;
     }
     if (G.state === 'menu' && !overlays.map.classList.contains('hidden')) {
@@ -3254,7 +3337,42 @@
     else { mapState.stage = s; AudioSys.sfx('ui'); renderMap(); }
   });
   $('mapDetail').addEventListener('click', function (ev) {
-    if (ev.target && ev.target.id === 'mapGo') mapLaunch(mapState.stage);
+    if (!ev.target) return;
+    if (ev.target.id === 'mapGo') mapLaunch(mapState.stage);
+    if (ev.target.id === 'pvFromMap') openPreview(mapState.stage);
+  });
+  $('stageBest').addEventListener('click', function (ev) {
+    if (ev.target && ev.target.id === 'openPreview') openPreview(P.selStage);
+  });
+  $('pvClose').addEventListener('click', function () { stopPreviewRead(); show(overlays.preview, false); AudioSys.sfx('ui'); });
+  $('pvPlayAll').addEventListener('click', function () {
+    if (previewState.reading) { stopPreviewRead(); return; }
+    if (!SPEECH_OK || !G.voiceOn) { toast('请先在 HUD 打开「发音」'); return; }
+    previewState.reading = true; previewState.idx = -1;
+    this.textContent = '■ 停止朗读'; this.classList.add('on');
+    previewReadNext();
+  });
+  $('pvHide').addEventListener('click', function () {
+    previewState.hide = !previewState.hide; renderPreview(); AudioSys.sfx('ui');
+  });
+  $('pvGo').addEventListener('click', function () {
+    var st = previewState.stage;
+    stopPreviewRead(); show(overlays.preview, false);
+    P.selStage = st; persist();
+    startStage(st);
+  });
+  $('pvList').addEventListener('click', function (ev) {
+    var row = ev.target.closest ? ev.target.closest('.pv-row') : null;
+    if (!row) return;
+    var w = row.getAttribute('data-w');
+    var actEl = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    var act = actEl && actEl.getAttribute('data-act');
+    if (act === 'say') { speakPreview(w); return; }
+    if (act === 'know') { markWord(w, !isMastered(P.words[w])); renderPreview(); return; }
+    if (act === 'reveal' && previewState.hide) { row.classList.toggle('reveal'); return; }
+    var list = campaignStageWords(campaignBook(), previewState.stage), i;
+    for (i = 0; i < list.length; i++) if (list[i][0] === w) { openWordDetail(w, list[i][1]); return; }
+    openWordDetail(w, '');
   });
 
   $('bankChips').addEventListener('click', function (ev) {
@@ -3535,9 +3653,9 @@
   });
 
   // 点击遮罩空白处关闭弹窗
-  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen'].forEach(function (id) {
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) {
-      if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); }
+      if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); if (id === 'previewScreen') stopPreviewRead(); }
     });
   });
 
@@ -3553,7 +3671,8 @@
      ===================================================================== */
   overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
-    round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'), map: $('mapScreen') };
+    round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
+    map: $('mapScreen'), preview: $('previewScreen') };
 
   loadProfile();
   syncCampaign();
