@@ -11,3 +11,7 @@ data/kb/_ecdict.csv
 
 # 打包生成物（由 node tools/build.js 生成）
 dist/
+
+# WorkBuddy 平台应用标记与本地清单（不纳入项目版本库）
+.wbapp_*.genie
+.workbuddy/
