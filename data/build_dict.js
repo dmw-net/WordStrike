@@ -2,13 +2,13 @@
  * 从 ECDICT（MIT，skywind3000/ECDICT）抽取音标 / 考试标签 / 词形变化，内嵌为 window.__DICT
  * 数据：data/kb/_ecdict.csv（约 58MB，需先下载，不纳入 git）
  * 用法：node build_dict.js          只统计并写出 data/dict_summary.json
- *       node build_dict.js --apply  同时写回 ../index.html（window.__DICT）
+ *       node build_dict.js --apply  同时写回 ../src/dict.js（window.__DICT）
  * 输出结构与 window.__BOOKS 平行：每本书一个等长数组，值为 "音标|标签|词形"（缺省为 ""）
  */
 const fs = require('fs');
 const path = require('path');
 const HERE = __dirname;
-const INDEX = path.join(HERE, '..', 'index.html');
+const DICT_JS = path.join(HERE, '..', 'src', 'dict.js');
 const CSV = path.join(HERE, 'kb', '_ecdict.csv');
 
 const BOOKS = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'];
@@ -104,15 +104,7 @@ console.log(JSON.stringify({ total, withPhon, withTag, withEx, books: Object.fro
 fs.writeFileSync(path.join(HERE, 'dict_summary.json'), JSON.stringify({ total, withPhon, withTag, withEx }, null, 2), 'utf8');
 
 if (process.argv.includes('--apply')) {
-  let html = fs.readFileSync(INDEX, 'utf8');
-  const data = '<script>\n  window.__DICT = ' + JSON.stringify(out) + ';\n</script>\n\n';
-  if (/<script>\n  window\.__DICT = [\s\S]*?<\/script>\n\n/.test(html)) {
-    html = html.replace(/<script>\n  window\.__DICT = [\s\S]*?<\/script>\n\n/, data);
-  } else {
-    const anchor = /(<script>\n  window\.__BOOKS = [\s\S]*?<\/script>\n\n)/;
-    if (!anchor.test(html)) throw new Error('BOOKS anchor not found');
-    html = html.replace(anchor, '$1' + data);
-  }
-  fs.writeFileSync(INDEX, html, 'utf8');
-  console.log('index.html patched, size', html.length);
+  const code = 'window.__DICT = ' + JSON.stringify(out) + ';\n';
+  fs.writeFileSync(DICT_JS, code, 'utf8');
+  console.log('src/dict.js written, size', code.length);
 }

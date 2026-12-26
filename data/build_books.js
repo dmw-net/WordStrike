@@ -5,12 +5,12 @@
  *   data/kb/5_kaoyan.txt 考研 / 6_toefl.txt 托福 / 7_sat.txt SAT
  * 用法：
  *   node build_books.js            清洗并写出 data/books/*.txt 与 summary.json
- *   node build_books.js --apply    同时把 7 本词书内嵌进 ../index.html（window.__BOOKS）
+ *   node build_books.js --apply    同时把 7 本词书写进 ../src/books.js（window.__BOOKS）
  */
 const fs = require('fs');
 const path = require('path');
 const HERE = __dirname;
-const INDEX = path.join(HERE, '..', 'index.html');
+const BOOKS_JS = path.join(HERE, '..', 'src', 'books.js');
 
 const BOOKS = [
   { key: 'junior', file: '1_junior.txt', name: '初中词汇' },
@@ -153,17 +153,9 @@ fs.writeFileSync(path.join(HERE, 'summary.json'), JSON.stringify(summary, null, 
 console.log('written data/books/*.txt + summary.json');
 
 if (process.argv.includes('--apply')) {
-  let html = fs.readFileSync(INDEX, 'utf8');
   const obj = {};
   for (const b of BOOKS) obj[b.key] = result[b.key].map(([w, m]) => w + ' ' + m).join('|');
-  const data = '<script>\n  window.__BOOKS = ' + JSON.stringify(obj) + ';\n</script>\n\n';
-  if (/<script>\n  window\.__(?:BOOKS|CET4) = [\s\S]*?<\/script>\n\n/.test(html)) {
-    html = html.replace(/<script>\n  window\.__(?:BOOKS|CET4) = [\s\S]*?<\/script>\n\n/, data);
-  } else {
-    const anchor = '<script>\n(function () {';
-    if (html.indexOf(anchor) < 0) throw new Error('anchor not found');
-    html = html.replace(anchor, data + anchor);
-  }
-  fs.writeFileSync(INDEX, html, 'utf8');
-  console.log('index.html patched, size', html.length);
+  const code = 'window.__BOOKS = ' + JSON.stringify(obj) + ';\n';
+  fs.writeFileSync(BOOKS_JS, code, 'utf8');
+  console.log('src/books.js written, size', code.length);
 }

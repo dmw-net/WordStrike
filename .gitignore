@@ -6,5 +6,8 @@
 Thumbs.db
 *.log
 
-# 大体积原始词典（58MB，可由 data/build_dict.js 重新下载）
+# 大体积原始词典（66MB，可由 data/build_dict.js 重新下载）
 data/kb/_ecdict.csv
+
+# 打包生成物（由 node tools/build.js 生成）
+dist/

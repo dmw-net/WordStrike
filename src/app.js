@@ -1,0 +1,3380 @@
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     常量与工具
+     ===================================================================== */
+  var W = 1000, H = 640, LANES = 5, TOP = 78, BOT = 628, LANE_H = (BOT - TOP) / LANES;
+  var PLAYER_X = 118, BREACH_X = 142;
+  var CFG = { odTime: 4.0, odEvery: 12, lives: 5, baseSpeed: 80, speedPerStage: 6,
+    baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2,
+    // 压制场：拼对字母时，除锁定目标外的其余敌机短暂弱减速
+    fieldSlow: 0.78, fieldSlowHi: 0.70, fieldComboAt: 12, fieldTime: 0.7,
+    // 关卡旗舰：护盾层数、速度倍率、旗舰战期间普通敌机的刷新放宽倍率
+    bossShield: 2, bossSpeedMul: 0.62, bossSpawnMul: 1.6 };
+  var FONT_WORD = '700 24px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
+  var FONT_BOSS = '700 27px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
+  var FONT_UI = '"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif';
+  var FONT_NUM = '"Bahnschrift","DIN Alternate","Segoe UI",Roboto,Arial,sans-serif';
+  var SAVE_KEY = 'wordstrike.v2';
+  var OLD_KEY = 'wordstrike.v1';
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function laneY(i) { return TOP + LANE_H * (i + 0.5); }
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+  function fmtNum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (m) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]; }); }
+
+  /* =====================================================================
+     词库数据
+     ===================================================================== */
+  var BUILTIN = [
+    ['cat', '猫'], ['dog', '狗'], ['sun', '太阳'], ['cup', '杯子'], ['box', '盒子'], ['key', '钥匙'],
+    ['map', '地图'], ['pen', '钢笔'], ['bus', '公共汽车'], ['hat', '帽子'], ['red', '红色'], ['egg', '鸡蛋'],
+    ['ant', '蚂蚁'], ['bag', '包'], ['ice', '冰'], ['joy', '快乐'], ['oak', '橡树'], ['sky', '天空'],
+    ['book', '书'], ['tree', '树'], ['fish', '鱼'], ['milk', '牛奶'], ['rain', '雨'], ['bird', '鸟'],
+    ['moon', '月亮'], ['door', '门'], ['blue', '蓝色'], ['star', '星星'], ['wind', '风'], ['cake', '蛋糕'],
+    ['ship', '船'], ['gold', '黄金'], ['frog', '青蛙'], ['lamp', '台灯'], ['leaf', '叶子'], ['nose', '鼻子'],
+    ['rose', '玫瑰'], ['snow', '雪'], ['song', '歌'], ['wall', '墙'], ['wolf', '狼'], ['hand', '手'],
+    ['apple', '苹果'], ['water', '水'], ['house', '房子'], ['green', '绿色'], ['train', '火车'], ['cloud', '云'],
+    ['music', '音乐'], ['tiger', '老虎'], ['bread', '面包'], ['dream', '梦想'], ['light', '光'], ['river', '河流'],
+    ['happy', '快乐的'], ['smile', '微笑'], ['plant', '植物'], ['stone', '石头'], ['sugar', '糖'], ['table', '桌子'],
+    ['beach', '海滩'], ['candy', '糖果'], ['chair', '椅子'], ['clock', '时钟'], ['dance', '跳舞'], ['earth', '地球'],
+    ['grape', '葡萄'], ['heart', '心'], ['honey', '蜂蜜'], ['lemon', '柠檬'], ['night', '夜晚'], ['ocean', '海洋'],
+    ['piano', '钢琴'], ['queen', '女王'], ['snake', '蛇'], ['space', '太空'], ['storm', '风暴'], ['sweet', '甜的'],
+    ['tower', '塔'], ['whale', '鲸鱼'],
+    ['orange', '橙子'], ['school', '学校'], ['garden', '花园'], ['friend', '朋友'], ['summer', '夏天'],
+    ['winter', '冬天'], ['yellow', '黄色'], ['monkey', '猴子'], ['flower', '花'], ['silver', '银色的'],
+    ['planet', '行星'], ['bridge', '桥'], ['market', '市场'], ['pocket', '口袋'], ['animal', '动物'],
+    ['banana', '香蕉'], ['camera', '相机'], ['candle', '蜡烛'], ['castle', '城堡'], ['coffee', '咖啡'],
+    ['dragon', '龙'], ['forest', '森林'], ['island', '岛屿'], ['jacket', '夹克'], ['kitten', '小猫'],
+    ['mirror', '镜子'], ['pencil', '铅笔'], ['rabbit', '兔子'], ['rocket', '火箭'], ['singer', '歌手'],
+    ['spring', '春天'], ['sunset', '日落'], ['target', '目标'], ['turtle', '乌龟'],
+    ['rainbow', '彩虹'], ['morning', '早晨'], ['freedom', '自由'], ['holiday', '假日'], ['library', '图书馆'],
+    ['picture', '图片'], ['machine', '机器'], ['journey', '旅程'], ['thunder', '雷声'], ['silence', '寂静'],
+    ['teacher', '老师'], ['village', '村庄'], ['airport', '机场'], ['balance', '平衡'], ['captain', '船长'],
+    ['crystal', '水晶'], ['diamond', '钻石'], ['evening', '傍晚'], ['feather', '羽毛'], ['giraffe', '长颈鹿'],
+    ['harvest', '收获'], ['iceberg', '冰山'], ['lantern', '灯笼'], ['mystery', '谜'], ['octopus', '章鱼'],
+    ['painter', '画家'], ['penguin', '企鹅'], ['pyramid', '金字塔'], ['sunrise', '日出'], ['whisper', '低语'],
+    ['mountain', '山'], ['birthday', '生日'], ['sunshine', '阳光'], ['elephant', '大象'], ['hospital', '医院'],
+    ['painting', '绘画'], ['treasure', '宝藏'], ['notebook', '笔记本'], ['umbrella', '雨伞'], ['sandwich', '三明治'],
+    ['airplane', '飞机'], ['calendar', '日历'], ['computer', '电脑'], ['daughter', '女儿'], ['delicious', '美味的'],
+    ['festival', '节日'], ['football', '足球'], ['keyboard', '键盘'], ['language', '语言'], ['november', '十一月'],
+    ['password', '密码'], ['princess', '公主'], ['question', '问题'], ['snowball', '雪球'], ['starfish', '海星'],
+    ['tomorrow', '明天'], ['vacation', '假期'],
+    ['adventure', '冒险'], ['beautiful', '美丽的'], ['wonderful', '精彩的'], ['chocolate', '巧克力'],
+    ['knowledge', '知识'], ['butterfly', '蝴蝶'], ['education', '教育'], ['vegetable', '蔬菜'], ['yesterday', '昨天'],
+    ['breakfast', '早餐'], ['classroom', '教室'], ['dangerous', '危险的'], ['different', '不同的'], ['direction', '方向'],
+    ['furniture', '家具'], ['happiness', '幸福'], ['important', '重要的'], ['landscape', '风景'], ['newspaper', '报纸'],
+    ['passenger', '乘客'], ['telephone', '电话'],
+    ['strawberry', '草莓'], ['dictionary', '词典'], ['university', '大学'], ['experience', '经验'],
+    ['technology', '科技'], ['restaurant', '餐馆'], ['basketball', '篮球'], ['government', '政府'],
+    ['background', '背景'], ['playground', '操场'], ['instrument', '乐器'], ['watermelon', '西瓜'],
+    ['temperature', '温度'], ['environment', '环境'], ['imagination', '想象力'], ['celebration', '庆祝'],
+    ['information', '信息'], ['electricity', '电']
+  ];
+
+  function parseEmbedded(str) {
+    var out = [];
+    if (!str) return out;
+    var parts = String(str).split('|');
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i], sp = s.indexOf(' ');
+      if (sp > 0) out.push([s.slice(0, sp), s.slice(sp + 1)]);
+    }
+    return out;
+  }
+  // 7 本内嵌词书（来源 KyleBing/english-vocabulary，BSD-3-Clause）：初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT
+  var EMB_BOOKS = window.__BOOKS || {};
+  var BOOK_STOCK = {
+    junior: parseEmbedded(EMB_BOOKS.junior),
+    senior: parseEmbedded(EMB_BOOKS.senior),
+    cet4: parseEmbedded(EMB_BOOKS.cet4),
+    cet6: parseEmbedded(EMB_BOOKS.cet6),
+    kaoyan: parseEmbedded(EMB_BOOKS.kaoyan),
+    toefl: parseEmbedded(EMB_BOOKS.toefl),
+    sat: parseEmbedded(EMB_BOOKS.sat)
+  };
+
+  // 词典数据（ECDICT，MIT）：与 BOOK_STOCK 平行的数组，值为 "音标|标签|词形"
+  var EMB_DICT = window.__DICT || {};
+  var DICT = {};
+  (function () {
+    var k, i, arr, darr, v, p;
+    for (k in BOOK_STOCK) {
+      if (!BOOK_STOCK.hasOwnProperty(k)) continue;
+      arr = BOOK_STOCK[k]; darr = EMB_DICT[k] || [];
+      for (i = 0; i < arr.length; i++) {
+        v = darr[i];
+        if (!v) continue;
+        p = v.split('|');
+        DICT[arr[i][0]] = { p: p[0] || '', t: p[1] || '', x: p[2] || '' };
+      }
+    }
+  })();
+  var TAG_NAME = { z: '中考', g: '高考', '4': '四级', '6': '六级', k: '考研', t: '托福', i: '雅思', e: 'GRE' };
+  var EX_NAME = { s: '复数', p: '过去式', d: '过去分词', i: '现在分词', '3': '三单', r: '比较级', t: '最高级' };
+  function dictOf(word) { return DICT[String(word).toLowerCase()] || null; }
+  function tagHtml(word) {
+    var d = dictOf(word), out = '', i;
+    if (!d || !d.t) return out;
+    for (i = 0; i < d.t.length; i++) {
+      var n = TAG_NAME[d.t.charAt(i)];
+      if (n) out += '<span class="tag-chip">' + n + '</span>';
+    }
+    return out;
+  }
+  function exHtml(word) {
+    var d = dictOf(word), out = '';
+    if (!d || !d.x) return out;
+    d.x.split('/').forEach(function (seg) {
+      var i = seg.indexOf(':');
+      if (i < 0) return;
+      var k = seg.slice(0, i), v = seg.slice(i + 1);
+      out += '<span class="ex-item"><i>' + (EX_NAME[k] || k) + '</i>' + esc(v) + '</span>';
+    });
+    return out;
+  }
+
+  var BANKS = {
+    builtin: { name: '内置精选', badge: 'CORE', desc: '常用基础词，适合热身', group: '基础' },
+    junior: { name: '初中词汇', badge: 'JUNIOR', desc: '初中英语词汇', group: '升学' },
+    senior: { name: '高中词汇', badge: 'SENIOR', desc: '高中 / 高考词汇', group: '升学' },
+    cet4: { name: '四级词汇', badge: 'CET-4', desc: '大学英语四级词汇', group: '考试' },
+    cet6: { name: '六级词汇', badge: 'CET-6', desc: '大学英语六级词汇', group: '考试' },
+    kaoyan: { name: '考研词汇', badge: 'KAOYAN', desc: '考研英语大纲词汇', group: '考试' },
+    toefl: { name: '托福词汇', badge: 'TOEFL', desc: '托福核心词汇', group: '考试' },
+    sat: { name: 'SAT 词汇', badge: 'SAT', desc: 'SAT 高频词汇', group: '考试' },
+    custom: { name: '自定义词库', badge: 'CUSTOM', desc: '导入你自己的单词表', group: '自定义' }
+  };
+  var BANK_ORDER = ['builtin', 'junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat', 'custom'];
+
+  /* =====================================================================
+     存档与档案
+     ===================================================================== */
+  function defaultProfile() {
+    return {
+      dataVer: 4,
+      xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
+      bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
+      review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
+      streak: { n: 0, last: '' },
+      stageStars: {}, ach: {}, words: {},
+      banks: {
+        builtin: { enabled: true, words: [] },
+        junior: { enabled: false, words: [] },
+        senior: { enabled: false, words: [] },
+        cet4: { enabled: true, words: [] },
+        cet6: { enabled: false, words: [] },
+        kaoyan: { enabled: false, words: [] },
+        toefl: { enabled: false, words: [] },
+        sat: { enabled: false, words: [] },
+        custom: { enabled: false, words: [] }
+      },
+      settings: { voiceOn: true, sfxOn: true, musicOn: true, mode: 'word', playMode: 'stage', reduceMotion: false,
+        musicVol: 0.5, sfxVol: 0.9, voiceVol: 1, rate: 0.78, accent: 'auto' }
+    };
+  }
+  var P = defaultProfile();
+
+  function loadProfile() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(SAVE_KEY); } catch (e) {}
+    if (raw) {
+      try {
+        var o = JSON.parse(raw);
+        var d = defaultProfile();
+        var k;
+        for (k in d) { if (typeof d[k] !== 'object' && o[k] !== undefined && typeof o[k] === typeof d[k]) P[k] = o[k]; }
+        if (o.banks) { for (k in d.banks) { if (o.banks[k]) { P.banks[k].enabled = !!o.banks[k].enabled; if (Array.isArray(o.banks[k].words)) P.banks[k].words = o.banks[k].words; } } }
+        if (o.settings) {
+          var sd = d.settings, so = o.settings, sk, dv;
+          for (sk in sd) {
+            if (so[sk] === undefined) continue;
+            dv = sd[sk];
+            if (typeof dv === 'boolean') P.settings[sk] = !!so[sk];
+            else if (typeof dv === 'number') { var num = Number(so[sk]); if (isFinite(num)) P.settings[sk] = num; }
+            else if (typeof dv === 'string') P.settings[sk] = String(so[sk]);
+          }
+          if (so.mode === undefined && so.listenMode) P.settings.mode = 'listen';
+          if (['word', 'listen', 'meaning'].indexOf(P.settings.mode) < 0) P.settings.mode = 'word';
+          if (['stage', 'loop'].indexOf(P.settings.playMode) < 0) P.settings.playMode = 'stage';
+          if (['auto', 'us', 'uk'].indexOf(P.settings.accent) < 0) P.settings.accent = 'auto';
+          P.settings.rate = clamp(Number(P.settings.rate) || 0.78, 0.6, 1.15);
+          var mv = Number(P.settings.musicVol), sv = Number(P.settings.sfxVol), vv = Number(P.settings.voiceVol);
+          P.settings.musicVol = isFinite(mv) ? clamp(mv, 0, 1) : 0.5;
+          P.settings.sfxVol = isFinite(sv) ? clamp(sv, 0, 1) : 0.9;
+          P.settings.voiceVol = isFinite(vv) ? clamp(vv, 0, 1) : 1;
+        }
+        if (o.stageStars) P.stageStars = o.stageStars;
+        if (o.ach) P.ach = o.ach;
+        if (o.words) P.words = o.words;
+        if (o.daily && typeof o.daily === 'object') {
+          P.daily = { date: o.daily.date || '', kills: o.daily.kills || 0, clears: o.daily.clears || 0, combo: o.daily.combo || 0,
+            claimed: Array.isArray(o.daily.claimed) ? [!!o.daily.claimed[0], !!o.daily.claimed[1], !!o.daily.claimed[2]] : [false, false, false] };
+        }
+        if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
+        if (o.dataVer !== 4) { if (o.dataVer !== 3) migrateBankData(); migrateWordStats(); }
+        return;
+      } catch (e) {}
+    }
+    // 从 v1 迁移战绩
+    try {
+      var old = window.localStorage.getItem(OLD_KEY);
+      if (old) {
+        var v1 = JSON.parse(old);
+        if (v1.best) P.bestScore = v1.best;
+        if (v1.kills) P.kills = v1.kills;
+        if (v1.bestCombo) P.bestCombo = v1.bestCombo;
+        if (v1.bestWave) P.cleared = Math.max(0, v1.bestWave - 1);
+        if (v1.voiceOn === false || v1.sfxOn === false) {
+          P.settings.voiceOn = v1.voiceOn !== false;
+          P.settings.sfxOn = v1.sfxOn !== false;
+        }
+        P.cleared = Math.min(P.cleared, 12);
+        P.selStage = Math.min(P.cleared + 1, 99);
+      }
+    } catch (e) {}
+  }
+  function persist() {
+    try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(P)); } catch (e) {}
+  }
+
+  // 旧存档升级：v2 及更早把整本词库的副本写进了存档；现在词书已内嵌，存档只保留用户自行导入的补充词
+  function migrateBankData() {
+    var k, key, arr, stock, set, i, out;
+    for (k = 0; k < BANK_ORDER.length; k++) {
+      key = BANK_ORDER[k];
+      if (key === 'builtin' || key === 'custom') continue;
+      stock = BOOK_STOCK[key];
+      if (!stock) continue;
+      set = {};
+      for (i = 0; i < stock.length; i++) set[stock[i][0]] = 1;
+      arr = P.banks[key].words || [];
+      out = [];
+      for (i = 0; i < arr.length; i++) if (arr[i] && arr[i][0] && !set[arr[i][0]]) out.push(arr[i]);
+      P.banks[key].words = out;
+    }
+    P.dataVer = 3;
+    persist();
+  }
+
+  // 旧存档升级（dataVer 4）：掌握从"击毁 1 次"改为"连续击毁 3 次且不漏线"
+  function migrateWordStats() {
+    var w, st, k, m;
+    for (w in P.words) {
+      if (!P.words.hasOwnProperty(w)) continue;
+      st = P.words[w];
+      if (!st || typeof st !== 'object') continue;
+      k = st.k || 0; m = st.m || 0;
+      if (typeof st.s !== 'number') {
+        st.s = Math.min(MASTERY_NEED, k);
+        if (m > 0) st.s = Math.min(st.s, MASTERY_NEED - 1);
+      }
+    }
+    P.dataVer = 4;
+    persist();
+  }
+
+  function bankWords(key) {
+    if (key === 'builtin') return BUILTIN;
+    var stock = BOOK_STOCK[key], extra = P.banks[key].words || [];
+    if (!stock) return extra;
+    if (!extra.length) return stock;
+    return stock.concat(extra);
+  }
+  function bankCount(key) { return bankWords(key).length; }
+  function bankMastered(key) {
+    var arr = bankWords(key), n = 0, i, st;
+    for (i = 0; i < arr.length; i++) {
+      st = P.words[arr[i][0].toLowerCase()];
+      if (isMastered(st)) n++;
+    }
+    return n;
+  }
+
+  /* =====================================================================
+     等级 / 经验 / 成就
+     ===================================================================== */
+  function xpNeed(level) { return 100 + (level - 1) * 60; }
+  function rankName(level) {
+    if (level >= 15) return '王牌飞行员';
+    if (level >= 10) return '高级飞行员';
+    if (level >= 6) return '中级飞行员';
+    if (level >= 3) return '初级飞行员';
+    return '见习飞行员';
+  }
+  function addXP(amount) {
+    var res = { gain: amount, from: P.level, to: P.level, leveled: false };
+    P.xp += amount;
+    while (P.xp >= xpNeed(P.level) && P.level < 99) { P.xp -= xpNeed(P.level); P.level++; res.leveled = true; }
+    res.to = P.level;
+    return res;
+  }
+
+  /* ---------- 每日挑战 / 连续天数 ---------- */
+  function dateStr(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  var DAILY_TASKS = [
+    { name: '击毁 10 个单词', goal: 10, xp: 30, get: function () { return P.daily.kills; } },
+    { name: '通关 1 个关卡', goal: 1, xp: 40, get: function () { return P.daily.clears; } },
+    { name: '达成 15 连击', goal: 15, xp: 30, get: function () { return P.daily.combo; } }
+  ];
+  function ensureDaily() {
+    var today = dateStr();
+    if (!P.daily || P.daily.date !== today) {
+      P.daily = { date: today, kills: 0, clears: 0, combo: 0, claimed: [false, false, false] };
+    }
+  }
+  function dailyCheck() {
+    ensureDaily();
+    for (var i = 0; i < DAILY_TASKS.length; i++) {
+      if (P.daily.claimed[i]) continue;
+      if (DAILY_TASKS[i].get() >= DAILY_TASKS[i].goal) {
+        P.daily.claimed[i] = true;
+        var r = addXP(DAILY_TASKS[i].xp);
+        toast('每日挑战完成 · <b>' + DAILY_TASKS[i].name + '</b> +' + DAILY_TASKS[i].xp + ' EXP');
+        if (r.leveled) toast('等级提升 · Lv.' + r.to + ' ' + rankName(r.to));
+        persist();
+      }
+    }
+  }
+  function touchStreak() {
+    var today = dateStr();
+    if (P.streak.last === today) return;
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    P.streak.n = (P.streak.last === dateStr(y)) ? (P.streak.n || 0) + 1 : 1;
+    P.streak.last = today;
+    persist();
+  }
+
+  var ACHS = [
+    { id: 'first', name: '首次击毁', desc: '击毁第一个单词敌机', xp: 20, test: function () { return P.kills >= 1; }, prog: function () { return [Math.min(P.kills, 1), 1]; } },
+    { id: 'k10', name: '小试牛刀', desc: '累计击毁 10 个单词', xp: 30, test: function () { return P.kills >= 10; }, prog: function () { return [Math.min(P.kills, 10), 10]; } },
+    { id: 'k50', name: '词汇猎手', desc: '累计击毁 50 个单词', xp: 60, test: function () { return P.kills >= 50; }, prog: function () { return [Math.min(P.kills, 50), 50]; } },
+    { id: 'k200', name: '词海遨游', desc: '累计击毁 200 个单词', xp: 150, test: function () { return P.kills >= 200; }, prog: function () { return [Math.min(P.kills, 200), 200]; } },
+    { id: 'c20', name: '连击达人', desc: '单局最高连击达到 20', xp: 40, test: function () { return P.bestCombo >= 20; }, prog: function () { return [Math.min(P.bestCombo, 20), 20]; } },
+    { id: 'c50', name: '节奏大师', desc: '单局最高连击达到 50', xp: 100, test: function () { return P.bestCombo >= 50; }, prog: function () { return [Math.min(P.bestCombo, 50), 50]; } },
+    { id: 's3', name: '突破防线', desc: '通关第 3 关', xp: 60, test: function () { return P.cleared >= 3; }, prog: function () { return [Math.min(P.cleared, 3), 3]; } },
+    { id: 's5', name: '深空巡航', desc: '通关第 5 关', xp: 100, test: function () { return P.cleared >= 5; }, prog: function () { return [Math.min(P.cleared, 5), 5]; } },
+    { id: 'boss1', name: '旗舰猎手', desc: '击毁 1 艘重型词舰', xp: 50, test: function () { return P.bosses >= 1; }, prog: function () { return [Math.min(P.bosses, 1), 1]; } },
+    { id: 'acc95', name: '神枪手', desc: '单局正确率达到 95%（击毁 ≥8 词）', xp: 80, test: function () { return P.bestAcc >= 95; }, prog: function () { return [Math.min(P.bestAcc, 95), 95]; } },
+    { id: 'star3', name: '满星通关', desc: '以三星评价通关任意一关', xp: 80, test: function () { return P.threeStars >= 1; }, prog: function () { return [Math.min(P.threeStars, 1), 1]; } },
+    { id: 'listen1', name: '闭眼也能打', desc: '在听力挑战模式下通关 1 关', xp: 100, test: function () { return P.listenClears >= 1; }, prog: function () { return [Math.min(P.listenClears, 1), 1]; } },
+    { id: 'lv5', name: '渐入佳境', desc: '飞行员等级达到 Lv.5', xp: 60, test: function () { return P.level >= 5; }, prog: function () { return [Math.min(P.level, 5), 5]; } }
+  ];
+  function achUnlocked(id) { return !!P.ach[id]; }
+  function checkAch() {
+    var unlocked = [];
+    for (var i = 0; i < ACHS.length; i++) {
+      var a = ACHS[i];
+      if (P.ach[a.id]) continue;
+      var ok = false;
+      try { ok = !!a.test(); } catch (e) {}
+      if (ok) {
+        P.ach[a.id] = true;
+        var r = addXP(a.xp);
+        unlocked.push({ name: a.name, xp: a.xp, leveled: r.leveled, to: r.to });
+      }
+    }
+    if (unlocked.length) {
+      persist();
+      for (var j = 0; j < unlocked.length; j++) {
+        toast('成就解锁 · <b>' + unlocked[j].name + '</b> +' + unlocked[j].xp + ' EXP');
+      }
+    }
+    return unlocked;
+  }
+
+  /* =====================================================================
+     音频系统
+     ===================================================================== */
+  var AudioSys = (function () {
+    var actx = null, master = null, musicGain = null, sfxGain = null, noiseBuf = null;
+    var music = { on: false, timer: 0, step: 0, next: 0, bpm: 104 };
+
+    function makeNoise() {
+      var len = Math.floor(actx.sampleRate * 1.0);
+      var buf = actx.createBuffer(1, len, actx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
+    }
+    function init() {
+      if (actx) { if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} } return; }
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        actx = new AC();
+        master = actx.createDynamicsCompressor();
+        master.threshold.value = -16; master.knee.value = 18; master.ratio.value = 6;
+        master.attack.value = 0.003; master.release.value = 0.2;
+        master.connect(actx.destination);
+        musicGain = actx.createGain(); musicGain.gain.value = P.settings.musicVol; musicGain.connect(master);
+        sfxGain = actx.createGain(); sfxGain.gain.value = P.settings.sfxVol; sfxGain.connect(master);
+        noiseBuf = makeNoise();
+      } catch (e) { actx = null; }
+    }
+    function osc(f1, f2, dur, type, vol, dest, t0, attack) {
+      if (!actx) return;
+      var t = t0 || actx.currentTime;
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(Math.max(20, f1), t);
+      if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + (attack || 0.008));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(dest || sfxGain);
+      o.start(t); o.stop(t + dur + 0.03);
+    }
+    function noiseBurst(dur, vol, filterType, freq, dest, t0) {
+      if (!actx || !noiseBuf) return;
+      var t = t0 || actx.currentTime;
+      var src = actx.createBufferSource(); src.buffer = noiseBuf;
+      var f = actx.createBiquadFilter(); f.type = filterType || 'lowpass'; f.frequency.setValueAtTime(freq || 1200, t);
+      var g = actx.createGain();
+      g.gain.setValueAtTime(Math.max(0.0002, vol), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(dest || sfxGain);
+      src.start(t); src.stop(t + dur + 0.03);
+    }
+    var PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+    function sfx(name, p) {
+      if (!actx || !G.sfxOn) return;
+      var t = actx.currentTime, i, ns;
+      if (name === 'tick') {
+        var semi = PENTA[(p || 1) % PENTA.length];
+        var f = 620 * Math.pow(2, semi / 12);
+        osc(f, f * 1.02, 0.07, 'triangle', 0.085, sfxGain, t);
+        osc(f * 2, f * 2.02, 0.04, 'square', 0.022, sfxGain, t);
+      } else if (name === 'err') {
+        osc(190, 95, 0.16, 'sawtooth', 0.07, sfxGain, t);
+        noiseBurst(0.08, 0.04, 'lowpass', 600, sfxGain, t);
+      } else if (name === 'boom') {
+        noiseBurst(0.32, 0.20, 'lowpass', 2200, sfxGain, t);
+        osc(240, 45, 0.30, 'sine', 0.20, sfxGain, t);
+      } else if (name === 'bigboom') {
+        noiseBurst(0.6, 0.28, 'lowpass', 1800, sfxGain, t);
+        osc(200, 32, 0.6, 'sine', 0.26, sfxGain, t);
+        osc(420, 60, 0.35, 'sawtooth', 0.08, sfxGain, t);
+        noiseBurst(0.5, 0.10, 'highpass', 4200, sfxGain, t + 0.05);
+      } else if (name === 'breach') {
+        osc(520, 520, 0.12, 'square', 0.06, sfxGain, t);
+        osc(380, 380, 0.16, 'square', 0.06, sfxGain, t + 0.14);
+        noiseBurst(0.3, 0.16, 'lowpass', 900, sfxGain, t);
+      } else if (name === 'move') {
+        osc(480, 760, 0.07, 'sine', 0.05, sfxGain, t);
+      } else if (name === 'waveup') {
+        osc(220, 660, 0.32, 'sawtooth', 0.05, sfxGain, t);
+        osc(880, 880, 0.16, 'triangle', 0.05, sfxGain, t + 0.3);
+        osc(1318, 1318, 0.22, 'triangle', 0.05, sfxGain, t + 0.42);
+      } else if (name === 'alarm') {
+        osc(660, 660, 0.14, 'square', 0.05, sfxGain, t);
+        osc(520, 520, 0.14, 'square', 0.05, sfxGain, t + 0.16);
+        osc(660, 660, 0.14, 'square', 0.05, sfxGain, t + 0.32);
+        osc(520, 520, 0.22, 'square', 0.05, sfxGain, t + 0.48);
+      } else if (name === 'overdrive') {
+        ns = [523.25, 659.25, 783.99, 1046.5];
+        for (i = 0; i < ns.length; i++) osc(ns[i], ns[i], 0.14, 'triangle', 0.07, sfxGain, t + i * 0.055);
+        osc(261.6, 523.2, 0.5, 'sawtooth', 0.04, sfxGain, t);
+      } else if (name === 'combo') {
+        osc(783.99, 783.99, 0.1, 'triangle', 0.06, sfxGain, t);
+        osc(1174.66, 1174.66, 0.16, 'triangle', 0.05, sfxGain, t + 0.06);
+      } else if (name === 'star') {
+        osc(880, 880, 0.18, 'triangle', 0.07, sfxGain, t);
+        osc(1318.5, 1318.5, 0.24, 'triangle', 0.06, sfxGain, t + 0.07);
+      } else if (name === 'levelup') {
+        ns = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        for (i = 0; i < ns.length; i++) osc(ns[i], ns[i], 0.2, 'triangle', 0.07, sfxGain, t + i * 0.07);
+      } else if (name === 'ui') {
+        osc(660, 880, 0.045, 'sine', 0.04, sfxGain, t);
+      } else if (name === 'shield') {
+        osc(1240, 980, 0.10, 'triangle', 0.055, sfxGain, t);
+        noiseBurst(0.09, 0.05, 'highpass', 3000, sfxGain, t);
+      } else if (name === 'shieldbreak') {
+        osc(1400, 560, 0.2, 'triangle', 0.065, sfxGain, t);
+        noiseBurst(0.24, 0.11, 'highpass', 2400, sfxGain, t);
+      } else if (name === 'gameover') {
+        ns = [392, 329.6, 261.6, 196];
+        for (i = 0; i < ns.length; i++) osc(ns[i], ns[i] * 0.98, 0.34, 'triangle', 0.08, sfxGain, t + i * 0.16);
+      }
+    }
+    function kick(t) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.20, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + 0.2);
+    }
+    function hat(t) { noiseBurst(0.035, 0.035, 'highpass', 7800, musicGain, t); }
+    function bass(t, f, dur) {
+      var o = actx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      var fl = actx.createBiquadFilter(); fl.type = 'lowpass';
+      fl.frequency.setValueAtTime(560, t);
+      fl.frequency.exponentialRampToValueAtTime(170, t + dur);
+      fl.Q.value = 5;
+      var g = actx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.085, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(fl); fl.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function pluck(t, f, dur) {
+      var o = actx.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(f, t);
+      var fl = actx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1900;
+      var g = actx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.024, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(fl); fl.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.02);
+    }
+    var BASS_NOTES = [55, 55, 65.41, 55, 82.41, 55, 73.42, 65.41];
+    var ARP_NOTES = [220, 261.63, 329.63, 392, 329.63, 261.63, 440, 329.63, 220, 261.63, 329.63, 523.25, 392, 329.63, 261.63, 196];
+    function schedule(i, t, spb) {
+      var s = i % 16, bar = (i / 16) | 0;
+      if (s % 4 === 0) kick(t);
+      if (s % 4 === 2) hat(t);
+      if (s % 2 === 0) bass(t, BASS_NOTES[(s / 2) | 0], spb * 1.7);
+      if (s % 2 === 0) pluck(t, ARP_NOTES[s] * (bar % 2 ? 2 : 1), 0.085);
+      if (bar % 4 === 3 && s === 14) pluck(t, ARP_NOTES[11] * 2, 0.14);
+    }
+    function tick() {
+      if (!music.on || !actx) return;
+      if (music.next < actx.currentTime - 0.4) music.next = actx.currentTime + 0.06;
+      var spb = 60 / music.bpm / 4;
+      while (music.next < actx.currentTime + 0.12) {
+        schedule(music.step, music.next, spb);
+        music.step = (music.step + 1) % 32;
+        music.next += spb;
+      }
+    }
+    function musicStart() {
+      if (!actx || !G.musicOn || music.on) return;
+      music.on = true; music.step = 0; music.next = actx.currentTime + 0.08;
+      clearInterval(music.timer);
+      music.timer = setInterval(tick, 25);
+    }
+    function musicStop() { music.on = false; clearInterval(music.timer); }
+    function musicTempo(bpm) { music.bpm = clamp(bpm, 80, 160); }
+    function applyVolumes() {
+      if (!actx) return;
+      try {
+        if (musicGain) musicGain.gain.value = P.settings.musicVol;
+        if (sfxGain) sfxGain.gain.value = P.settings.sfxVol;
+      } catch (e) {}
+    }
+    return { init: init, sfx: sfx, musicStart: musicStart, musicStop: musicStop, musicTempo: musicTempo, applyVolumes: applyVolumes };
+  })();
+
+  /* =====================================================================
+     语音合成：循环朗读当前锁定单词
+     ===================================================================== */
+  var SPEECH_OK = ('speechSynthesis' in window) && (typeof SpeechSynthesisUtterance !== 'undefined');
+  var speechGen = 0, speechTimer = 0, speechWatch = 0;
+
+  function pickVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [], i;
+      var acc = (P && P.settings && P.settings.accent) || 'auto';
+      if (acc === 'uk') { for (i = 0; i < vs.length; i++) { if (/^en[-_]GB/i.test(vs[i].lang)) return vs[i]; } }
+      if (acc === 'us') { for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang)) return vs[i]; } }
+      for (i = 0; i < vs.length; i++) {
+        if (/^en[-_]US/i.test(vs[i].lang) && /Google US|Aria|Jenny|Samantha|Natural|Zira|Guy/i.test(vs[i].name)) return vs[i];
+      }
+      for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang)) return vs[i]; }
+      for (i = 0; i < vs.length; i++) { if (/^en/i.test(vs[i].lang)) return vs[i]; }
+    } catch (e) {}
+    return null;
+  }
+  function stopSpeech() {
+    speechGen++;
+    clearTimeout(speechTimer);
+    clearTimeout(speechWatch);
+    try { if (SPEECH_OK) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function speakOnce(word, gen) {
+    if (gen !== speechGen || G.state !== 'playing' || !G.voiceOn) return;
+    if (!G.target || G.target.word !== word) return;
+    var u = new SpeechSynthesisUtterance(word);
+    u.lang = 'en-US'; u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
+    var v = pickVoice();
+    if (v) u.voice = v;
+    var retry = function (delay) {
+      if (gen !== speechGen) return;
+      speechTimer = setTimeout(function () { speakOnce(word, gen); }, delay);
+    };
+    u.onend = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(420); };
+    u.onerror = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(900); };
+    clearTimeout(speechWatch);
+    speechWatch = setTimeout(function () {
+      if (gen !== speechGen) return;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      retry(220);
+    }, Math.max(3200, word.length * 450 + 2400));
+    try { window.speechSynthesis.speak(u); } catch (e) {}
+  }
+  function startSpeechLoop(word) {
+    if (!SPEECH_OK || !G.voiceOn) return;
+    stopSpeech();
+    var gen = speechGen;
+    speechTimer = setTimeout(function () { speakOnce(word, gen); }, 70);
+  }
+  function restartSpeech() {
+    stopSpeech();
+    if (G.target && G.voiceOn && !G.meaningMode) startSpeechLoop(G.target.word);
+  }
+
+  /* =====================================================================
+     词池构建与加权选词
+     ===================================================================== */
+  function enabledPool() {
+    var seen = {}, out = [], i, j, key, arr, w, m;
+    for (i = 0; i < BANK_ORDER.length; i++) {
+      key = BANK_ORDER[i];
+      if (!P.banks[key].enabled) continue;
+      arr = bankWords(key);
+      for (j = 0; j < arr.length; j++) {
+        w = String(arr[j][0] || '').toLowerCase();
+        m = arr[j][1] || '';
+        if (!w || seen[w]) continue;
+        seen[w] = 1;
+        out.push([w, m, key]);
+      }
+    }
+    return out;
+  }
+
+  // 掌握判定：连续击毁 3 次且期间没有漏线才算掌握
+  var MASTERY_NEED = 3;
+  // 间隔复习：掌握后隔 1 / 3 / 7 / 15 / 30 天以"复习机"回归
+  var SRS_DAYS = [1, 3, 7, 15, 30], DAY_MS = 86400000;
+  function isMastered(st) { return !!st && (st.s || 0) >= MASTERY_NEED; }
+  function wordWeight(st) {
+    if (!st) return 1;
+    if (isMastered(st)) return 0.3;                 // 已掌握：少出
+    if (st.m > 0) return (st.s || 0) === 0 ? 4 : 2.2; // 漏过：优先
+    if ((st.s || 0) > 0) return 0.8;
+    return 1;
+  }
+
+  // 按权重无放回抽 n 个词（用于"本关词表"）
+  function pickWeighted(pool, n, maxLen) {
+    var cands = [], weights = [], i, w, total = 0, picked = [], used = {}, st;
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i][0];
+      if (w.length < 2 || w.length > maxLen) continue;
+      st = P.words[w];
+      cands.push(pool[i]); weights.push(wordWeight(st)); total += weights[weights.length - 1];
+    }
+    if (!cands.length) {
+      // 回退：放宽词长上限，避免词库全是长词时无词可出
+      for (i = 0; i < pool.length; i++) {
+        w = pool[i][0];
+        if (w.length >= 2 && w.length <= 12) { cands.push(pool[i]); weights.push(wordWeight(P.words[w])); total += weights[weights.length - 1]; }
+      }
+    }
+    while (picked.length < n && picked.length < cands.length) {
+      var r = Math.random() * total, acc = 0, idx = -1;
+      for (i = 0; i < cands.length; i++) {
+        if (used[i]) continue;
+        acc += weights[i];
+        if (r <= acc) { idx = i; break; }
+      }
+      if (idx < 0) { for (i = 0; i < cands.length; i++) if (!used[i]) { idx = i; break; } }
+      if (idx < 0) break;
+      used[idx] = 1; total -= weights[idx];
+      picked.push(cands[idx]);
+    }
+    return picked;
+  }
+
+  // 本关词表：每关 goal/2 个不重复词，每个出现 2 次（第二遍漏过的词优先回来）
+  // 另外把到期复习的已掌握词（最多 2 个）插到本关，标为"复习机"
+  function buildStageWords(pool, goal, maxLen) {
+    var need = Math.max(2, Math.ceil(goal / 2));
+    var now = Date.now(), due = [], i, w, st, seen = {}, out = [];
+    G.reviewSet = {};
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i][0]; st = P.words[w];
+      if (!st || !(st.s >= MASTERY_NEED) || !st.due || st.due > now) continue;
+      if (w.length < 2 || w.length > maxLen) continue;
+      due.push(pool[i]);
+    }
+    due.sort(function (a, b) { return (P.words[a[0]].due || 0) - (P.words[b[0]].due || 0); });
+    if (due.length > 2) due = due.slice(0, 2);
+    for (i = 0; i < due.length; i++) { seen[due[i][0]] = 1; out.push(due[i]); G.reviewSet[due[i][0]] = 1; }
+    var picked = pickWeighted(pool, Math.max(0, need - out.length), maxLen);
+    for (i = 0; i < picked.length; i++) {
+      if (!seen[picked[i][0]]) { seen[picked[i][0]] = 1; out.push(picked[i]); }
+    }
+    return out;
+  }
+
+  function buildQueue(list) {
+    var n = list.length, q = [], i, k, j, t;
+    for (i = 0; i < n; i++) q.push(list[i]);
+    var second = list.slice().sort(function (a, b) {
+      var sa = P.words[a[0]], sb = P.words[b[0]];
+      var ma = (sa && sa.m > 0 && !isMastered(sa)) ? 0 : 1, mb = (sb && sb.m > 0 && !isMastered(sb)) ? 0 : 1;
+      if (ma !== mb) return ma - mb;
+      return Math.random() - 0.5;
+    });
+    for (i = 0; i < n; i++) q.push(second[i]);
+    // 同一词至少隔开 min(4, n-1) 个位置
+    var win = Math.min(4, Math.max(1, n - 1));
+    for (i = 0; i < q.length; i++) {
+      for (k = 1; k <= win && i - k >= 0; k++) {
+        if (q[i][0] === q[i - k][0]) {
+          for (j = i + 1; j < q.length; j++) {
+            if (q[j][0] !== q[i][0] && q[j][0] !== q[i - k][0]) { t = q[j]; q[j] = q[i]; q[i] = t; break; }
+          }
+          break;
+        }
+      }
+    }
+    return q;
+  }
+
+  // 按本关队列出词；队列空了就循环本关词表
+  function nextStageWord() {
+    var i, tries = 0, pk;
+    while (G.queue.length && tries < G.queue.length + 1) {
+      pk = G.queue.shift();
+      var on = false;
+      for (i = 0; i < G.enemies.length; i++) { if (G.enemies[i].word === pk[0]) { on = true; break; } }
+      if (!on) return pk;
+      G.queue.push(pk); tries++;
+    }
+    if (G.stageList.length) {
+      if (G.loop) return null;           // 循环模式：本轮词出完就等轮次结算
+      G.queue = buildQueue(G.stageList);
+      return G.queue.shift();
+    }
+    return pickFromPool(G.pool);
+  }
+
+  function pickFromPool(pool) {
+    var cands = [], i, j, w, st, wt, on;
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i][0];
+      if (w.length < 2 || w.length > 12) continue;
+      if (G.used.indexOf(w) >= 0) continue;
+      on = false;
+      for (j = 0; j < G.enemies.length; j++) { if (G.enemies[j].word === w) { on = true; break; } }
+      if (on) continue;
+      if (w.length > G.maxLen) continue;
+      cands.push(pool[i]);
+    }
+    if (!cands.length) {
+      // 回退：放宽词长上限，避免词库全是长词时（如只启用六级/自定义）无词可出导致不刷怪
+      for (i = 0; i < pool.length; i++) {
+        w = pool[i][0];
+        if (w.length >= 2 && w.length <= 12) cands.push(pool[i]);
+      }
+    }
+    if (!cands.length) return null;
+    var total = 0, weights = [];
+    for (i = 0; i < cands.length; i++) {
+      st = P.words[cands[i][0]];
+      wt = wordWeight(st);
+      weights.push(wt); total += wt;
+    }
+    var r = Math.random() * total, acc = 0, idx = cands.length - 1;
+    for (i = 0; i < cands.length; i++) { acc += weights[i]; if (r <= acc) { idx = i; break; } }
+    var pk = cands[idx];
+    G.used.push(pk[0]);
+    if (G.used.length > 10) G.used.shift();
+    return pk;
+  }
+
+  function pickBossWord(pool) {
+    var cands = [], i, j, w, on;
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i][0];
+      if (w.length < 9 || w.length > 12) continue;
+      // 不与本关词表重复（避免刚打过的词立刻当旗舰）
+      var inStage = false;
+      for (j = 0; j < G.stageList.length; j++) { if (G.stageList[j][0] === w) { inStage = true; break; } }
+      if (inStage) continue;
+      on = false;
+      for (j = 0; j < G.enemies.length; j++) { if (G.enemies[j].word === w) { on = true; break; } }
+      if (!on) cands.push(pool[i]);
+    }
+    if (!cands.length) {
+      for (i = 0; i < pool.length; i++) {
+        w = pool[i][0];
+        if (w.length < 9 || w.length > 12) continue;
+        on = false;
+        for (j = 0; j < G.enemies.length; j++) { if (G.enemies[j].word === w) { on = true; break; } }
+        if (!on) cands.push(pool[i]);
+      }
+    }
+    if (!cands.length) {
+      for (i = 0; i < pool.length; i++) if (pool[i][0].length >= 7) cands.push(pool[i]);
+    }
+    if (!cands.length) return null;
+    return cands[(Math.random() * cands.length) | 0];
+  }
+
+  /* =====================================================================
+     批量导入：解析 / 校验 / 去重 / 报告
+     ===================================================================== */
+  function parseLine(line, ln) {
+    var s = String(line).trim();
+    if (!s) return { word: '', meaning: '', line: ln };
+    // 先取行首英文单词，其余部分作为释义原文（避免释义里的逗号/分号被当成列分隔符）
+    var m = s.match(/^([A-Za-z][A-Za-z'\-]*)([\s\S]*)$/);
+    if (!m) return { word: s, meaning: '', line: ln };
+    var word = m[1], rest = m[2];
+    // 单词后面必须紧跟分隔符（空白或标点）；否则整行视为单个无效 token（如 ab12、hello）
+    if (rest && !/^[\s\t,，;；:：\-—–]/.test(rest)) return { word: s, meaning: '', line: ln };
+    rest = rest.replace(/^[\s\t,，;；:：\-—–]+/, '').trim();
+    // 兼容 word,meaning,level 三列：末尾为等级标签时忽略
+    rest = rest.replace(/[,，\t]\s*(cet[-_ ]?[46]|四级|六级|level(\s*\d+)?|lv\.?\s*\d+)\s*$/i, '').trim();
+    return { word: word, meaning: rest, line: ln };
+  }
+
+  function validateItem(it) {
+    var w = String(it.word == null ? '' : it.word).trim().replace(/^["']|["']$/g, '');
+    var m = String(it.meaning == null ? '' : it.meaning).trim().replace(/^["']|["']$/g, '');
+    if (!w) return { ok: false, reason: '缺少单词' };
+    if (!/^[A-Za-z]+$/.test(w)) return { ok: false, reason: '仅支持英文字母' };
+    if (w.length < 2) return { ok: false, reason: '单词少于 2 位' };
+    if (w.length > 12) return { ok: false, reason: '单词超过 12 位' };
+    if (!m) return { ok: false, reason: '缺少释义' };
+    if (m.length > 20) m = m.slice(0, 20);
+    return { ok: true, word: w.toLowerCase(), meaning: m };
+  }
+
+  function existingWordSet() {
+    var set = {}, i, j, key, arr;
+    for (i = 0; i < BANK_ORDER.length; i++) {
+      key = BANK_ORDER[i];
+      arr = bankWords(key);
+      for (j = 0; j < arr.length; j++) set[String(arr[j][0]).toLowerCase()] = key;
+    }
+    return set;
+  }
+
+  function importInto(bankKey, text) {
+    var rep = { ok: 0, dup: 0, bad: 0, total: 0, dups: [], badList: [], bankKey: bankKey, empty: false, fatal: '' };
+    var raw = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim();
+    if (!raw) { rep.empty = true; return rep; }
+    var items = [], i, arr, it;
+
+    if (raw.charAt(0) === '[' || raw.charAt(0) === '{') {
+      var data;
+      try { data = JSON.parse(raw); }
+      catch (e) { rep.fatal = 'JSON 解析失败，请检查括号与引号'; return rep; }
+      if (Array.isArray(data)) arr = data;
+      else if (data && Array.isArray(data.words)) arr = data.words;
+      else if (data && typeof data === 'object') {
+        arr = [];
+        for (var k in data) if (typeof data[k] === 'string') arr.push({ word: k, meaning: data[k] });
+      } else arr = [];
+      for (i = 0; i < arr.length; i++) {
+        it = arr[i];
+        if (typeof it === 'string') items.push(parseLine(it, i + 1));
+        else if (it && typeof it === 'object') {
+          items.push({ word: it.word != null ? it.word : (it.w != null ? it.w : (it.en != null ? it.en : '')),
+            meaning: it.meaning != null ? it.meaning : (it.m != null ? it.m : (it.cn != null ? it.cn : (it.zh != null ? it.zh : ''))),
+            line: i + 1 });
+        }
+      }
+    } else {
+      var lines = raw.split(/\r?\n/);
+      for (i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line || line.charAt(0) === '#' || line.indexOf('//') === 0) continue;
+        items.push(parseLine(line, i + 1));
+      }
+    }
+
+    // 跳过 CSV 表头
+    if (items.length && /^word$/i.test(String(items[0].word).trim()) && /^meaning$/i.test(String(items[0].meaning).trim())) items.shift();
+
+    var existing = existingWordSet();
+    var bank = P.banks[bankKey];
+    var seenBatch = {};
+    var added = [];
+    rep.total = items.length;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      var v = validateItem(it);
+      if (!v.ok) {
+        rep.bad++;
+        if (rep.badList.length < 8) rep.badList.push({ line: it.line, text: (String(it.word || '') + ' ' + String(it.meaning || '')).trim().slice(0, 22), reason: v.reason });
+        continue;
+      }
+      if (existing[v.word] || seenBatch[v.word]) {
+        rep.dup++;
+        if (rep.dups.length < 8) rep.dups.push({ word: v.word, where: existing[v.word] || '本次导入' });
+        continue;
+      }
+      seenBatch[v.word] = 1;
+      added.push([v.word, v.meaning]);
+    }
+    if (added.length) {
+      bank.words = (bank.words || []).concat(added);
+      bank.enabled = true;
+      rep.ok = added.length;
+      persist();
+    }
+    return rep;
+  }
+
+  /* =====================================================================
+     提示条
+     ===================================================================== */
+  var toastQ = [], toastBusy = false;
+  function toast(html) {
+    toastQ.push(html);
+    pumpToast();
+  }
+  function pumpToast() {
+    if (toastBusy || !toastQ.length) return;
+    toastBusy = true;
+    var el = document.getElementById('toast');
+    el.innerHTML = toastQ.shift();
+    el.classList.add('show');
+    setTimeout(function () {
+      el.classList.remove('show');
+      setTimeout(function () { toastBusy = false; pumpToast(); }, 320);
+    }, 2300);
+  }
+
+  /* =====================================================================
+     界面渲染：首页 / 词库 / 成就
+     ===================================================================== */
+  var $ = function (id) { return document.getElementById(id); };
+  var overlays = {};
+  function show(el, on) { el.classList.toggle('hidden', !on); }
+
+  function stageGoal(stage) { return 8 + Math.min(12, (stage - 1) * 2); }
+  function stageDiffStars(stage) { return Math.min(5, 1 + Math.floor((stage - 1) / 2)); }
+  function starStr(n) {
+    var s = '', i;
+    for (i = 0; i < 5; i++) s += i < n ? '★' : '☆';
+    return s;
+  }
+
+  function countWrong() {
+    var pool = enabledPool(), n = 0, i, st;
+    for (i = 0; i < pool.length; i++) {
+      st = P.words[pool[i][0]];
+      if (st && st.m > 0 && !isMastered(st)) n++;
+    }
+    return n;
+  }
+  function buildPool() {
+    var pool = enabledPool(), wrong = [], i, st;
+    if (!P.review) return pool;
+    for (i = 0; i < pool.length; i++) {
+      st = P.words[pool[i][0]];
+      if (st && st.m > 0 && !isMastered(st)) wrong.push(pool[i]);
+    }
+    if (!wrong.length) {
+      for (i = 0; i < pool.length; i++) {
+        st = P.words[pool[i][0]];
+        if (st && st.m > 0) wrong.push(pool[i]);
+      }
+    }
+    return wrong.length ? wrong : pool;
+  }
+
+  function renderHome() {
+    var maxStage = Math.min(99, P.cleared + 1);
+    if (P.selStage < 1) P.selStage = 1;
+    if (P.selStage > maxStage) P.selStage = maxStage;
+    ensureDaily();
+
+    $('lvBadge').textContent = 'Lv.' + P.level;
+    $('rankName').textContent = rankName(P.level);
+    $('xpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%';
+    $('xpText').textContent = P.xp + ' / ' + xpNeed(P.level) + ' EXP';
+
+    var today = dateStr();
+    var sBox = $('streakBox');
+    sBox.classList.toggle('off', P.streak.last !== today);
+    sBox.classList.toggle('hot', P.streak.last === today && P.streak.n >= 3);
+    $('streakN').textContent = P.streak.n;
+
+    $('hBestStage').textContent = '第 ' + maxStage + ' 关';
+    $('hTotal').textContent = fmtNum(P.totalScore);
+    $('hKills').textContent = fmtNum(P.kills);
+    var unlocked = 0, i;
+    for (i = 0; i < ACHS.length; i++) if (P.ach[ACHS[i].id]) unlocked++;
+    $('hAch').textContent = unlocked + '/' + ACHS.length;
+
+    var st = P.selStage;
+    var wrongN = countWrong();
+    $('selStage').textContent = st;
+    $('stageDiff').textContent = starStr(stageDiffStars(st));
+    $('stageGoalText').textContent = P.settings.playMode === 'loop'
+      ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把 ' + Math.ceil(stageGoal(st) / 2) + ' 个词全部掌握（每个词连续答对 ' + MASTERY_NEED + ' 次）'
+      : (P.review && wrongN ? '错词复习 · 只出漏过且未掌握的单词 · ' : '') +
+        '击毁 ' + stageGoal(st) + ' 个单词（' + Math.ceil(stageGoal(st) / 2) + ' 个词各出现 2 遍），并击落关卡旗舰';
+    // 本关最佳星级 + 全账号累计星数
+    var best = P.stageStars[st] || 0, totalStars = 0, starK;
+    for (starK in P.stageStars) { if (P.stageStars.hasOwnProperty(starK)) totalStars += P.stageStars[starK] || 0; }
+    var bsHtml = '';
+    for (i = 0; i < 3; i++) bsHtml += '<i' + (i < best ? ' class="on"' : '') + '>★</i>';
+    $('stageBest').innerHTML = '<span class="eyebrow">本关最佳</span><span class="bstars">' + bsHtml + '</span>' +
+      '<span class="sep">·</span><span class="eyebrow">累计</span><b>★ ' + totalStars + '</b>';
+    $('stagePrev').disabled = st <= 1;
+    $('stageNext').disabled = st >= maxStage;
+
+    // 首页只显示已启用的词书（最多 3 个，其余收进"＋词库"），避免标签堆满关卡卡
+    var html = '', enabledN = 0;
+    for (i = 0; i < BANK_ORDER.length; i++) {
+      var key = BANK_ORDER[i], cnt = bankCount(key), on = P.banks[key].enabled;
+      if (!on || !cnt) continue;
+      enabledN++;
+      if (enabledN > 3) continue;
+      html += '<button class="chip on" data-bank="' + key + '" title="点击停用 · ' + esc(BANKS[key].desc) + '">' +
+        '<span class="dot"></span>' + BANKS[key].name + '<span class="cnt">' + cnt + '</span></button>';
+    }
+    if (enabledN > 3) html += '<span class="chip-more-n">+' + (enabledN - 3) + '</span>';
+    if (!enabledN) html += '<span class="chip-hint">未启用词库</span>';
+    html += '<button class="chip more" data-bank="__lib" title="管理词库"><span class="plus">＋</span>词库</button>';
+    html += '<button class="chip review' + (P.review && wrongN ? ' on' : '') + (wrongN ? '' : ' empty') + '" data-bank="__review" title="只练漏过且未掌握的单词">' +
+      '<span class="dot"></span>错词本<span class="cnt">' + wrongN + '</span></button>';
+    $('bankChips').innerHTML = html;
+
+    var segBtns = $('modeSeg').querySelectorAll('button');
+    for (i = 0; i < segBtns.length; i++) {
+      var mode = segBtns[i].getAttribute('data-mode');
+      segBtns[i].classList.toggle('on', mode === P.settings.mode);
+      if (mode === 'listen') segBtns[i].disabled = !SPEECH_OK;
+    }
+    var pBtns = $('playSeg').querySelectorAll('button');
+    for (i = 0; i < pBtns.length; i++) pBtns[i].classList.toggle('on', pBtns[i].getAttribute('data-play') === P.settings.playMode);
+
+    var dh = '', doneN = 0;
+    for (i = 0; i < DAILY_TASKS.length; i++) {
+      var t = DAILY_TASKS[i], cur = Math.min(t.get(), t.goal), ok = P.daily.claimed[i] || cur >= t.goal;
+      if (ok) doneN++;
+      dh += '<div class="daily-item' + (ok ? ' done' : '') + '">' +
+        '<span class="txt">' + t.name + '</span>' +
+        '<div class="bar xs' + (ok ? ' teal' : '') + '"><i style="width:' + (cur / t.goal * 100) + '%"></i></div>' +
+        '<span class="prog">' + cur + '/' + t.goal + '</span>' +
+        '<span class="rw">+' + t.xp + '</span></div>';
+    }
+    $('dailyBox').innerHTML = '<div class="daily-head"><span class="daily-title"><i></i>每日挑战</span>' +
+      '<span class="daily-count">' + doneN + ' / ' + DAILY_TASKS.length + ' 完成 · 0 点刷新</span></div>' + dh;
+
+    var poolN = enabledPool().length;
+    $('startBtn').disabled = poolN === 0;
+    $('launchSub').textContent = 'STAGE ' + st;
+    $('launchMain').textContent = poolN === 0 ? '请先启用词库' : (P.review && wrongN ? '开始复习' : '开始战斗');
+  }
+
+  function renderBankChips() { renderHome(); }
+
+  function renderLibrary() {
+    var html = '', i, lastGroup = '';
+    for (i = 0; i < BANK_ORDER.length; i++) {
+      var key = BANK_ORDER[i], b = P.banks[key], cnt = bankCount(key), mast = bankMastered(key);
+      var g = BANKS[key].group || '';
+      if (g !== lastGroup) {
+        lastGroup = g;
+        html += '<div class="bank-group"><span class="eyebrow">' + g + '</span><i></i></div>';
+      }
+      var extra = (P.banks[key].words || []).length;
+      var canClear = key === 'custom' ? cnt > 0 : (key !== 'builtin' && extra > 0);
+      html += '<div class="bank-card' + (b.enabled ? ' on' : '') + '" data-card="' + key + '">' +
+        '<div class="bank-top"><span class="bank-name"><span class="badge">' + BANKS[key].badge + '</span>' + BANKS[key].name + '</span>' +
+        '<button class="sw' + (b.enabled ? ' on' : '') + '" data-sw="' + key + '" title="启用/停用"></button></div>' +
+        '<div class="bank-meta"><span>共 <b>' + cnt + '</b> 词</span><span>已掌握 <b>' + mast + '</b></span>' +
+        (extra && key !== 'custom' ? '<span>导入 <b>' + extra + '</b></span>' : '') +
+        (canClear ? '<button class="link-btn danger" data-clear="' + key + '">' + (key === 'custom' ? '清空' : '清空导入词') + '</button>' : '') +
+        '</div></div>';
+    }
+    $('bankGrid').innerHTML = html;
+    var ls = $('libStat');
+    if (ls) {
+      var en = 0;
+      for (i = 0; i < BANK_ORDER.length; i++) if (P.banks[BANK_ORDER[i]].enabled && bankCount(BANK_ORDER[i])) en++;
+      ls.innerHTML = '已启用 <b>' + en + '</b> 本词书<span class="sep">·</span>当前词池 <b>' + fmtNum(enabledPool().length) + '</b> 词（已去重）';
+    }
+    var sn = $('srcNote');
+    if (sn) {
+      var bookKeys = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'], parts = [], total = 0;
+      for (i = 0; i < bookKeys.length; i++) {
+        var n = bankCount(bookKeys[i]);
+        total += n;
+        parts.push(BANKS[bookKeys[i]].name.replace(' 词汇', '').replace('词汇', '') + ' ' + n);
+      }
+      sn.textContent = '内置 7 本词书共 ' + fmtNum(total) + ' 词（' + parts.join(' / ') + '），来自开源词表 KyleBing/english-vocabulary（BSD-3-Clause），已清洗去重、释义压缩到 12 字内。';
+    }
+    // 同步导入下拉
+    var sel = $('impBank');
+    for (i = 0; i < sel.options.length; i++) {
+      var k = sel.options[i].value;
+      sel.options[i].textContent = '导入到：' + BANKS[k].name + '（现有 ' + bankCount(k) + ' 词）';
+    }
+  }
+
+  /* =====================================================================
+     单词详情 / 单词本 / 设置
+     ===================================================================== */
+  var wordState = { tab: 'all', q: '', limit: 80 };
+  var curWord = '', resetArmed = false, resetTimer = 0;
+
+  function meaningHtml(str) {
+    if (!str) return '';
+    var toks = String(str).split(' '), out = '', i;
+    for (i = 0; i < toks.length; i++) {
+      if (POS_TOKEN.test(toks[i])) out += '<span class="pos">' + esc(toks[i]) + '</span> ';
+      else out += esc(toks[i]) + ' ';
+    }
+    return out.replace(/\s+$/, '');
+  }
+
+  function openWordDetail(word, meaning) {
+    word = String(word).toLowerCase();
+    curWord = word;
+    var d = dictOf(word), st = P.words[word];
+    var s = st ? (st.s || 0) : 0;
+    $('wdWord').textContent = word;
+    $('wdPhon').textContent = d && d.p ? '/' + d.p + '/' : '';
+    $('wdTags').innerHTML = tagHtml(word);
+    $('wdMean').innerHTML = meaningHtml(meaning || '');
+    var ex = exHtml(word);
+    $('wdEx').innerHTML = ex;
+    $('wdExSec').classList.toggle('hidden', !ex);
+    var dueTxt = '';
+    if (isMastered(st) && st.due) {
+      var dd = Math.ceil((st.due - Date.now()) / DAY_MS);
+      dueTxt = dd > 0 ? ' · 下次复习 ' + dd + ' 天后' : ' · 待复习';
+    }
+    $('wdStats').innerHTML =
+      '<span>击毁<b>' + (st ? st.k || 0 : 0) + '</b>次</span>' +
+      '<span>漏线<b>' + (st ? st.m || 0 : 0) + '</b>次</span>' +
+      '<span class="' + (s >= MASTERY_NEED ? 'ok' : '') + '">连对<b>' + Math.min(s, MASTERY_NEED) + '/' + MASTERY_NEED + '</b>' +
+      (s >= MASTERY_NEED ? '已掌握' : '未掌握') + dueTxt + '</span>';
+    show(overlays.word, true);
+  }
+
+  function markWord(word, known) {
+    word = String(word).toLowerCase();
+    var st = P.words[word] || (P.words[word] = { k: 0, m: 0, s: 0 });
+    if (known) {
+      st.s = MASTERY_NEED;
+      st.srs = Math.max(1, st.srs || 0);
+      st.due = Date.now() + SRS_DAYS[Math.min(st.srs - 1, SRS_DAYS.length - 1)] * DAY_MS;
+    } else {
+      st.s = Math.min(st.s || 0, 1);
+      st.srs = 0; st.due = 0;
+    }
+    persist();
+    AudioSys.sfx(known ? 'star' : 'ui');
+    toast(known ? '<b>' + esc(word) + '</b> 已标记为掌握' : '<b>' + esc(word) + '</b> 已重新加入待巩固');
+    renderHome();
+    if (!overlays.words.classList.contains('hidden')) renderWords();
+  }
+
+  function renderWords() {
+    var pool = enabledPool(), rows = [], i, k, w, m, st, s, mastered;
+    var q = wordState.q.trim().toLowerCase(), tab = wordState.tab;
+    var cAll = 0, cWrong = 0, cTodo = 0, cDone = 0;
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i][0]; m = pool[i][1] || ''; st = P.words[w]; s = st ? (st.s || 0) : 0;
+      mastered = s >= MASTERY_NEED;
+      cAll++;
+      if (mastered) cDone++; else { cTodo++; if (st && st.m > 0) cWrong++; }
+      if (tab === 'wrong' && !(st && st.m > 0 && !mastered)) continue;
+      if (tab === 'todo' && mastered) continue;
+      if (tab === 'done' && !mastered) continue;
+      if (q && w.indexOf(q) < 0 && m.toLowerCase().indexOf(q) < 0) continue;
+      rows.push([w, m, s, st]);
+    }
+    if (tab === 'all' || tab === 'todo' || tab === 'wrong') {
+      rows.sort(function (a, b) {
+        var ma = a[3] && a[3].m > 0 ? 0 : 1, mb = b[3] && b[3].m > 0 ? 0 : 1;
+        if (ma !== mb) return ma - mb;
+        if (a[2] !== b[2]) return a[2] - b[2];
+        return a[0] < b[0] ? -1 : 1;
+      });
+    } else rows.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+
+    var total = rows.length, list = rows.slice(0, wordState.limit), html = '';
+    for (i = 0; i < list.length; i++) {
+      var r = list[i], d = dictOf(r[0]), dots = '';
+      for (k = 0; k < MASTERY_NEED; k++) dots += '<i' + (k < r[2] ? ' class="on"' : '') + '></i>';
+      html += '<button class="wd-row" data-w="' + esc(r[0]) + '" data-m="' + esc(r[1]) + '">' +
+        '<span class="wd-w">' + esc(r[0]) + '</span>' +
+        '<span class="wd-p">' + (d && d.p ? '/' + esc(d.p) + '/' : '') + '</span>' +
+        '<span class="wd-m">' + esc(r[1]) + '</span>' +
+        '<span class="wd-s">' + dots + '</span></button>';
+    }
+    if (!html) html = '<div class="wd-empty">' + (tab === 'wrong' ? '错词本是空的，先去打一局吧' : (q ? '没有匹配「' + esc(wordState.q) + '」的单词' : '这里还没有单词')) + '</div>';
+    $('wdList').innerHTML = html;
+    show($('wdMore'), total > wordState.limit);
+    $('wdMore').textContent = '加载更多（还有 ' + Math.max(0, total - wordState.limit) + ' 个）';
+    var tabs = $('wdTabs').querySelectorAll('button');
+    var cnts = { all: cAll, wrong: cWrong, todo: cTodo, done: cDone };
+    var names = { all: '全部', wrong: '错词', todo: '未掌握', done: '已掌握' };
+    for (i = 0; i < tabs.length; i++) {
+      var tk = tabs[i].getAttribute('data-tab');
+      tabs[i].classList.toggle('on', tk === tab);
+      tabs[i].textContent = names[tk] + ' ' + cnts[tk];
+    }
+  }
+
+  function syncSetUI() {
+    var s = P.settings;
+    $('volMusic').value = Math.round(s.musicVol * 100); $('volMusicV').textContent = Math.round(s.musicVol * 100);
+    $('volSfx').value = Math.round(s.sfxVol * 100); $('volSfxV').textContent = Math.round(s.sfxVol * 100);
+    $('volVoice').value = Math.round(s.voiceVol * 100); $('volVoiceV').textContent = Math.round(s.voiceVol * 100);
+    $('spdRate').value = Math.round(s.rate * 100); $('spdRateV').textContent = Math.round(s.rate * 100);
+    $('voiceAccent').value = s.accent;
+    $('setMotion').textContent = '动效：' + (s.reduceMotion ? '减弱' : '标准');
+  }
+
+  function speakSample(word) {
+    if (!SPEECH_OK) { toast('当前浏览器不支持语音合成'); return; }
+    try {
+      var u = new SpeechSynthesisUtterance(word);
+      u.lang = P.settings.accent === 'uk' ? 'en-GB' : 'en-US';
+      u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
+      var v = pickVoice(); if (v) u.voice = v;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function exportSave() {
+    try {
+      var blob = new Blob([JSON.stringify(P)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'wordstrike-save.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+      toast('存档已导出为 wordstrike-save.json');
+    } catch (e) { toast('导出失败：' + (e && e.message ? e.message : e)); }
+  }
+
+  function renderAch() {
+    var html = '', i, doneN = 0, xpSum = 0;
+    for (i = 0; i < ACHS.length; i++) {
+      var a = ACHS[i], on = !!P.ach[a.id], pr = [0, 1];
+      if (on) { doneN++; xpSum += a.xp; }
+      try { pr = a.prog() || [0, 1]; } catch (e) {}
+      var pct = clamp(pr[0] / pr[1] * 100, 0, 100);
+      html += '<div class="ach' + (on ? ' on' : '') + '">' +
+        '<div class="ach-icon">' + (on ? '✓' : (i + 1)) + '</div>' +
+        '<div class="ach-info"><div class="ach-name">' + a.name + '</div>' +
+        '<div class="ach-desc">' + a.desc + '</div>' +
+        (on ? '' : '<div class="bar xs ach-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>') +
+        '</div>' +
+        '<div class="ach-xp">' + (on ? '已达成' : '+' + a.xp + ' EXP') + '</div></div>';
+    }
+    $('achList').innerHTML = html;
+    var sum = $('achSum');
+    if (sum) {
+      sum.innerHTML = '<span class="n">' + doneN + ' / ' + ACHS.length + '</span>' +
+        '<div class="t">已解锁 <b>' + doneN + '</b> 项成就，累计获得 <b>+' + xpSum + '</b> EXP<br>未解锁的成就也会显示当前进度</div>' +
+        '<div class="bar xs gold"><i style="width:' + (doneN / ACHS.length * 100).toFixed(1) + '%"></i></div>';
+    }
+  }
+
+  function renderImportResult(rep) {
+    var el = $('impResult');
+    if (rep.empty) {
+      el.className = 'import-result err';
+      el.innerHTML = '<div class="res-head"><span class="dot"></span>没有可导入的内容</div><div class="res-list"><li>请粘贴单词文本，或选择 .txt / .csv / .json 文件。</li></div>';
+      return;
+    }
+    if (rep.fatal) {
+      el.className = 'import-result err';
+      el.innerHTML = '<div class="res-head"><span class="dot"></span>导入失败</div><div class="res-list"><li>' + esc(rep.fatal) + '</li></div>';
+      return;
+    }
+    var cls = rep.ok > 0 ? 'ok' : (rep.bad > 0 && rep.ok === 0 && rep.dup === 0 ? 'err' : 'warn');
+    var head = rep.ok > 0 ? '导入完成 · ' + BANKS[rep.bankKey].name : (rep.ok === 0 && rep.dup > 0 && rep.bad === 0 ? '没有新增 · 全部为重复词' : '未导入任何单词');
+    var h = '<div class="res-head"><span class="dot"></span>' + head + '</div>' +
+      '<div class="res-stats">' +
+      '<div class="res-stat good"><b>' + rep.ok + '</b><span>成功导入</span></div>' +
+      '<div class="res-stat dup"><b>' + rep.dup + '</b><span>重复跳过</span></div>' +
+      '<div class="res-stat bad"><b>' + rep.bad + '</b><span>格式无效</span></div>' +
+      '<div class="res-stat"><b>' + rep.total + '</b><span>读取总数</span></div>' +
+      '</div>';
+    var list = '';
+    for (var i = 0; i < rep.dups.length; i++) {
+      list += '<li class="dup"><span class="tag">重复</span><span>' + esc(rep.dups[i].word) + '（已存在于' + esc(rep.dups[i].where === '本次导入' ? '本次导入' : BANKS[rep.dups[i].where].name) + '）</span></li>';
+    }
+    for (var j = 0; j < rep.badList.length; j++) {
+      list += '<li class="bad"><span class="tag">无效</span><span>第 ' + rep.badList[j].line + ' 行「' + esc(rep.badList[j].text) + '」：' + esc(rep.badList[j].reason) + '</span></li>';
+    }
+    if ((rep.dup > rep.dups.length && rep.dups.length) || (rep.bad > rep.badList.length && rep.badList.length)) {
+      list += '<li><span class="tag">…</span><span>仅显示前 8 条，其余同类条目已自动处理</span></li>';
+    }
+    if (list) h += '<ul class="res-list">' + list + '</ul>';
+    if (rep.ok > 0) h += '<div class="res-list" style="margin-top:6px"><li><span class="tag">词库</span><span>' + BANKS[rep.bankKey].name + ' 现有 ' + bankCount(rep.bankKey) + ' 词，已自动启用</span></li></div>';
+    el.className = 'import-result ' + cls;
+    el.innerHTML = h;
+  }
+
+  /* =====================================================================
+     游戏状态与关卡逻辑
+     ===================================================================== */
+  var G = {
+    state: 'menu',
+    stage: 1, goal: 8, kills: 0, maxLen: 5, pool: [],
+    score: 0, combo: 0, maxCombo: 0, lives: 5, destroyed: 0,
+    lettersCorrect: 0, lettersWrong: 0, time: 0, spawnTimer: 0.9,
+    bossPhase: 'none', pendingClear: 0, hitstop: 0, whiteFlash: 0, shareText: '', reduceMotion: false,
+    overdrive: 0, odFlash: 0, fieldSlow: 0, fieldPulse: 0, damageFlash: 0, wrongFlash: 0, shake: 0,
+    banner: null, noTargetT: 0,
+    enemies: [], particles: [], tracers: [], impacts: [], floats: [], used: [],
+    stageList: [], queue: [], stageTouched: {}, stageMiss: {}, stageBoss: {}, reviewSet: {},
+    loop: false, round: 1, roundMastered: [], loopEarly: false,
+    target: null, wrongFloat: null, player: { lane: 2, y: 0, targetY: 0 },
+    listenMode: false, meaningMode: false, voiceOn: true, sfxOn: true, musicOn: true,
+    stars: [], exT: 0, demoTimer: 0, demoLaneT: 0
+  };
+
+  var canvas = $('game');
+  var ctx = canvas.getContext('2d');
+  var DPR = 1, VS = 1, PIX = 1, SPD = 1;
+
+  function initStars() {
+    G.stars.length = 0;
+    var i, s;
+    for (i = 0; i < 70; i++) {
+      s = { x: Math.random() * W, y: Math.random() * H, r: 0.5 + Math.random() * 0.7, sp: 8 + Math.random() * 12, a: 0.14 + Math.random() * 0.22, ph: Math.random() * 6.28 };
+      G.stars.push(s);
+    }
+    for (i = 0; i < 46; i++) {
+      s = { x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 0.9, sp: 20 + Math.random() * 22, a: 0.26 + Math.random() * 0.26, ph: Math.random() * 6.28 };
+      G.stars.push(s);
+    }
+    for (i = 0; i < 26; i++) {
+      s = { x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 1.1, sp: 46 + Math.random() * 42, a: 0.45 + Math.random() * 0.4, ph: Math.random() * 6.28 };
+      G.stars.push(s);
+    }
+  }
+
+  // 全屏自适应：横屏保持 640 逻辑高度（宽屏向两侧扩展），竖屏收窄逻辑宽度放大字号与触控目标
+  function layout() {
+    var stEl = $('stage');
+    var cw = Math.max(300, (stEl && stEl.clientWidth) || window.innerWidth || 1000);
+    var ch = Math.max(300, (stEl && stEl.clientHeight) || window.innerHeight || 640);
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    var aspect = cw / ch;
+    if (aspect >= 1.15) {
+      VS = ch / 640; W = cw / VS; H = 640;
+      if (W < 1000) { W = 1000; VS = cw / W; H = ch / VS; }
+    } else {
+      W = cw < 360 ? 560 : (cw >= 680 ? 760 : 620);
+      VS = cw / W; H = ch / VS;
+    }
+    canvas.width = Math.round(cw * DPR);
+    canvas.height = Math.round(ch * DPR);
+    PIX = DPR * VS;
+
+    // 用 HUD 实际高度决定顶部预留；底部为输入槽与提示预留
+    var hudH = 56, wasHidden = false;
+    if (elHud) {
+      wasHidden = elHud.classList.contains('hidden');
+      if (wasHidden) elHud.classList.remove('hidden');
+      hudH = elHud.offsetHeight || 56;
+      if (wasHidden) elHud.classList.add('hidden');
+    }
+    var reserve = ch < 520 ? 86 : 104;
+    TOP = hudH / VS + 12;
+    BOT = H - reserve / VS;
+    if (BOT - TOP < 260) { BOT = TOP + 260; if (BOT > H) BOT = H; }
+    LANE_H = (BOT - TOP) / LANES;
+    SPD = (W + 34 - BREACH_X) / 892;
+
+    if (G.player) { G.player.y = laneY(G.player.lane); G.player.targetY = laneY(G.player.lane); }
+    initStars();
+  }
+
+  function resetGame(stage, pool) {
+    G.stage = stage || 1;
+    G.goal = stageGoal(G.stage);
+    G.kills = 0;
+    G.maxLen = Math.min(12, 4 + G.stage);
+    G.pool = pool || enabledPool();
+    // 本关词表：goal/2 个不重复词，每个出现 2 次
+    G.stageList = buildStageWords(G.pool, G.goal, G.maxLen);
+    G.queue = buildQueue(G.stageList);
+    G.stageTouched = {}; G.stageMiss = {}; G.stageBoss = {};
+    G.loop = false; G.round = 1; G.roundMastered = []; G.loopEarly = false;
+    G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = CFG.lives;
+    G.destroyed = 0; G.lettersCorrect = 0; G.lettersWrong = 0; G.time = 0;
+    G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
+    G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
+    G.noTargetT = 0;
+    G.banner = { text: 'STAGE ' + G.stage, sub: '击毁 ' + G.goal + ' 个单词（' + Math.ceil(G.goal / 2) + ' 词 × 2 遍）· 击落关卡旗舰', t: 0, kind: 'stage' };
+    G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0;
+    G.floats.length = 0; G.used.length = 0;
+    G.target = null; G.wrongFloat = null;
+    G.player.lane = 2; G.player.y = laneY(2); G.player.targetY = laneY(2);
+    G.exT = 0; G.demoTimer = 0.4; G.demoLaneT = 0;
+  }
+
+  function resetDemo() {
+    var pool = enabledPool();
+    if (!pool.length) {
+      pool = [];
+      for (var i = 0; i < BUILTIN.length; i++) pool.push([BUILTIN[i][0], BUILTIN[i][1], 'builtin']);
+    }
+    resetGame(1, pool);
+    G.maxLen = 7;
+    G.banner = null;
+  }
+
+  function findTarget() {
+    var best = null;
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      if (e.lane === G.player.lane && (!best || e.x < best.x)) best = e;
+    }
+    return best;
+  }
+  function refreshTarget() {
+    var t = findTarget();
+    if (t === G.target) { updateSlots(); return; }
+    G.target = t;
+    stopSpeech();
+    if (t && G.voiceOn && !G.meaningMode) startSpeechLoop(t.word);
+    updateSlots();
+  }
+
+  // 单次朗读（看义拼词模式下击毁后确认发音）
+  function speakWord(word) {
+    if (!SPEECH_OK || !G.voiceOn || G.state !== 'playing') return;
+    try {
+      var u = new SpeechSynthesisUtterance(word);
+      u.lang = 'en-US'; u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
+      var v = pickVoice();
+      if (v) u.voice = v;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function stageSpeed(stage) { return (CFG.baseSpeed + (stage - 1) * CFG.speedPerStage) * SPD; }
+
+  var POS_TOKEN = /^[a-z]{1,5}\.$/;
+  // 绘制"词性 + 释义"行：词性青色，其余灰色，整体居中
+  function drawMeaningLine(str, cx, y, baseColor) {
+    var toks = String(str).split(' '), i;
+    ctx.font = '500 11px ' + FONT_UI;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    var sp = ctx.measureText(' ').width, ws = [], total = 0;
+    for (i = 0; i < toks.length; i++) { ws[i] = ctx.measureText(toks[i]).width; total += ws[i] + (i ? sp : 0); }
+    var x = cx - total / 2;
+    for (i = 0; i < toks.length; i++) {
+      ctx.fillStyle = POS_TOKEN.test(toks[i]) ? 'rgba(125,211,252,0.95)' : baseColor;
+      ctx.fillText(toks[i], x, y);
+      x += ws[i] + sp;
+    }
+  }
+
+  function enemyWidth(word, meaning, boss) {
+    ctx.font = boss ? FONT_BOSS : FONT_WORD;
+    var tw = ctx.measureText(word).width;
+    var mw = 0;
+    if (meaning) { ctx.font = '500 11px ' + FONT_UI; mw = ctx.measureText(meaning).width; }
+    return boss ? Math.max(324, Math.ceil(tw) + 104, Math.ceil(mw) + 92)
+                : Math.max(126, Math.ceil(tw) + 58, Math.ceil(mw) + 56);
+  }
+
+  function spawnEnemy() {
+    if (G.bossPhase === 'pending') {
+      if (spawnBoss()) { G.bossPhase = 'active'; return; }
+    }
+    // 旗舰战期间普通敌机继续来袭（刷新间隔按 bossSpawnMul 放宽）
+    var cand = [], l, i;
+    for (l = 0; l < LANES; l++) {
+      var busy = false;
+      for (i = 0; i < G.enemies.length; i++) {
+        if (G.enemies[i].lane === l && G.enemies[i].x > W - 260) { busy = true; break; }
+      }
+      if (!busy) cand.push(l);
+    }
+    if (!cand.length) return;
+    var lane = cand[(Math.random() * cand.length) | 0];
+    var pk = nextStageWord();
+    if (!pk) return;
+    ctx.font = FONT_WORD;
+    var e = {
+      word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 34,
+      w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
+      popT: 0, popIdx: -1, wob: Math.random() * 6.28,
+      speed: stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1) * (0.92 + Math.random() * 0.16)
+    };
+    G.enemies.push(e);
+    if (!G.target) refreshTarget();
+  }
+
+  function spawnBoss() {
+    var pk = pickBossWord(G.pool) || pickBossWord(BUILTIN);
+    if (!pk) return false;
+    var lane = 2, tries = [2, 1, 3, 0, 4], li = 0, j;
+    for (li = 0; li < tries.length; li++) {
+      var free = true;
+      for (j = 0; j < G.enemies.length; j++) {
+        if (G.enemies[j].lane === tries[li] && G.enemies[j].x > W - 360) { free = false; break; }
+      }
+      if (free) { lane = tries[li]; break; }
+    }
+    var e = {
+      boss: true, word: pk[0], meaning: pk[1], lane: lane, x: W + 46,
+      w: enemyWidth(pk[0], pk[1], true), h: 78, typed: 0, slow: 0, hitFlash: 0,
+      shield: CFG.bossShield, shieldFlash: 0,
+      popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul
+    };
+    G.enemies.push(e);
+    G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 先破 ' + CFG.bossShield + ' 层护盾 · 击毁即通关', t: 0, kind: 'boss' };
+    AudioSys.sfx('alarm');
+    if (!G.target) refreshTarget();
+    return true;
+  }
+
+  function addFloat(x, y, text, color, size, rise) {
+    G.floats.push({ x: x, y: y, text: text, color: color, size: size || 14, life: 0.7, max: 0.7, rise: rise || 48 });
+  }
+  function sparks(x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, sp = 40 + Math.random() * 150;
+      G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0.16 + Math.random() * 0.22, max: 0.38, size: 1 + Math.random() * 1.8, color: color });
+    }
+  }
+  function explosion(x, y, color, count, power) {
+    power = power || 1;
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * 6.283, sp = (50 + Math.random() * 290) * power;
+      G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0.32 + Math.random() * 0.55, max: 0.87, size: 1.4 + Math.random() * 3.0,
+        color: Math.random() < 0.45 ? color : (Math.random() < 0.5 ? '#fde68a' : '#ffffff') });
+    }
+  }
+  function pushImpact(x, y, max, r) { G.impacts.push({ x: x, y: y, t: 0, max: max, r: r }); }
+  // 击毁时把单词拆成字母碎片飞散
+  function letterShards(e, cx, cy) {
+    var w = e.word, n = w.length;
+    for (var i = 0; i < n; i++) {
+      var a = (Math.random() - 0.5) * 2.4, sp = 80 + Math.random() * 150;
+      G.particles.push({
+        x: cx + (i - (n - 1) / 2) * 11, y: cy + (Math.random() - 0.5) * 14,
+        vx: Math.cos(a) * sp * 0.55 + 30, vy: Math.sin(a) * sp - 50,
+        life: 0.55 + Math.random() * 0.4, max: 0.95, size: e.boss ? 24 : 17,
+        color: Math.random() < 0.55 ? '#fde3ac' : '#ffffff', char: w.charAt(i),
+        rot: (Math.random() - 0.5) * 1.2, vr: (Math.random() - 0.5) * 7
+      });
+    }
+  }
+  function mult() { return 1 + Math.min(4, Math.floor(G.combo / 10)); }
+  function gain(points, x, y, color, size) {
+    var p = Math.round(points * (G.overdrive > 0 ? 2 : 1));
+    G.score += p;
+    if (x !== undefined) addFloat(x, y, '+' + p, color || '#bae6fd', size || 13, 58);
+    return p;
+  }
+
+  function triggerOverdrive() {
+    G.overdrive = CFG.odTime;
+    G.odFlash = 1;
+    if (!G.reduceMotion) G.shake = Math.max(G.shake, 6);
+    AudioSys.sfx('overdrive');
+    addFloat(PLAYER_X + 96, G.player.y - 46, '超频 ×2', '#5eead4', 24, 30);
+    pushImpact(PLAYER_X, G.player.y, 0.5, 110);
+  }
+
+  function typeChar(ch) {
+    if (G.state !== 'playing' || G.pendingClear > 0) return;
+    var e = G.target;
+    if (!e) {
+      G.noTargetT = 0.6;
+      AudioSys.sfx('err');
+      return;
+    }
+    var w = e.word;
+    if (ch === w.charAt(e.typed)) {
+      e.typed++;
+      e.popT = 0.16; e.popIdx = e.typed - 1;
+      G.lettersCorrect++;
+      G.combo++;
+      if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+      e.hitFlash = 1;
+      e.errT = 0;
+      // 旗舰护盾：前 N 个字母只破盾，不触发减速
+      if (e.boss && e.shield > 0) {
+        e.shield--;
+        e.shieldFlash = 1;
+        AudioSys.sfx(e.shield > 0 ? 'shield' : 'shieldbreak');
+        addFloat(e.x + e.w / 2, laneY(e.lane) - 46, e.shield > 0 ? '护盾 -1' : '护盾击破', '#7dd3fc', 14, 34);
+      } else {
+        e.slow = Math.min(2.6, e.slow + 0.8);
+      }
+      // 压制场：拼对字母的同时，全场其余敌机短暂弱减速（停手即恢复）
+      G.fieldSlow = CFG.fieldTime;
+      G.fieldPulse = 1;
+      G.hitstop = Math.max(G.hitstop, 0.045);
+      if (!G.reduceMotion) G.shake = Math.max(G.shake, 1.6);
+      var ex = e.x + 14, ey = laneY(e.lane);
+      G.tracers.push({ x1: PLAYER_X + 36, y1: G.player.y, x2: ex, y2: ey, t: 0 });
+      pushImpact(ex, ey, 0.22, 22);
+      sparks(ex, ey, '#7dd3fc', 6);
+      AudioSys.sfx('tick', G.combo);
+      gain(10 * mult(), e.x + 30, ey + 46, '#bae6fd', 13);
+      ensureDaily();
+      if (G.combo > P.daily.combo) { P.daily.combo = G.combo; if (P.daily.combo >= 15) dailyCheck(); }
+      if (G.combo >= 10 && G.combo % 10 === 0) {
+        addFloat(e.x + e.w / 2, ey - 56, 'COMBO ×' + G.combo, '#fde3ac', 20, 24);
+        AudioSys.sfx('combo');
+      }
+      if (G.combo > 0 && G.combo % CFG.odEvery === 0) triggerOverdrive();
+      if (e.typed >= w.length) destroyEnemy(e);
+      updateHUD(true);
+    } else {
+      G.lettersWrong++;
+      G.combo = 0;
+      if (!G.reduceMotion) G.shake = Math.max(G.shake, 5);
+      G.wrongFlash = 0.25;
+      e.errT = 0.35;
+      if (G.wrongFloat) {
+        G.wrongFloat.x = PLAYER_X + 26; G.wrongFloat.y = G.player.y - 26; G.wrongFloat.life = 0.45;
+      } else {
+        G.wrongFloat = { x: PLAYER_X + 26, y: G.player.y - 26, text: '×', color: '#fb7185', size: 24, life: 0.45, max: 0.45, rise: 30 };
+        G.floats.push(G.wrongFloat);
+      }
+      AudioSys.sfx('err');
+      updateHUD(true);
+    }
+  }
+
+  function clearField() {
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      explosion(e.x + e.w / 2, laneY(e.lane), '#fbbf24', 18, 1);
+    }
+    G.enemies.length = 0;
+  }
+
+  function destroyEnemy(e) {
+    var idx = G.enemies.indexOf(e);
+    if (idx >= 0) G.enemies.splice(idx, 1);
+    G.destroyed++;
+    var cx = e.x + e.w / 2, cy = laneY(e.lane);
+    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
+    var wasMastered = (st.s || 0) >= MASTERY_NEED;
+    st.k++;
+    st.s = Math.min(MASTERY_NEED, (st.s || 0) + 1);
+    if (st.s >= MASTERY_NEED) {
+      st.srs = (st.srs || 0) + 1;
+      st.due = Date.now() + SRS_DAYS[Math.min(st.srs - 1, SRS_DAYS.length - 1)] * DAY_MS;
+    }
+    G.stageTouched[e.word] = e.meaning || '';
+    if (!wasMastered && st.s >= MASTERY_NEED && !e.boss) {
+      addFloat(cx, cy - 42, '已掌握', '#5eead4', 16, 30);
+      AudioSys.sfx('star');
+      G.roundMastered.push([e.word, e.meaning || '']);
+    }
+    P.kills++;
+    if (e.boss) {
+      P.bosses++;
+      G.stageBoss[e.word] = 1;
+      if (!G.reduceMotion) G.shake = Math.max(G.shake, 20);
+      G.hitstop = Math.max(G.hitstop, 0.09);
+      G.whiteFlash = 0.55;
+      letterShards(e, cx, cy);
+      explosion(cx, cy, '#f5c56b', 60, 1.7);
+      explosion(cx - 54, cy - 18, '#fb7185', 22, 1.2);
+      explosion(cx + 54, cy + 18, '#fde3ac', 22, 1.2);
+      pushImpact(cx, cy, 0.6, 140);
+      var bp = gain(300 + e.word.length * 15, cx, cy - 26, '#fde3ac', 28);
+      G.banner = { text: '旗舰击毁', sub: '+' + bp + ' 分 · 通关！', t: 0, kind: 'boss' };
+      G.overdrive = Math.max(G.overdrive, 2.0);
+      AudioSys.sfx('bigboom');
+      G.bossPhase = 'done';
+      clearField();
+      G.pendingClear = 1.05;
+      updateHUD(true);
+      refreshTarget();
+      if (G.meaningMode) speakWord(e.word);
+      checkAch();
+      return;
+    }
+    if (G.loop) G.kills = loopMasteredCount(); else G.kills++;
+    if (!G.reduceMotion) G.shake = Math.max(G.shake, 4);    G.hitstop = Math.max(G.hitstop, 0.06);
+    G.whiteFlash = Math.max(G.whiteFlash, 0.22);
+    letterShards(e, cx, cy);
+    explosion(cx, cy, '#fbbf24', 28, 1);
+    pushImpact(cx, cy, 0.34, 60);
+    gain(60 + e.word.length * 8 + Math.min(60, G.combo * 2), cx, cy - 16, '#fde68a', 21);
+    AudioSys.sfx('boom');
+    ensureDaily();
+    P.daily.kills++;
+    dailyCheck();
+    if (!G.loop && G.kills >= G.goal && G.bossPhase === 'none') {
+      G.bossPhase = 'pending';
+      G.spawnTimer = Math.min(G.spawnTimer, 0.9);
+      toast('目标达成 · <b>关卡旗舰</b> 来袭');
+    }
+    updateHUD(true);
+    refreshTarget();
+    if (G.meaningMode) speakWord(e.word);
+    checkAch();
+  }
+
+  function breach(e) {
+    var idx = G.enemies.indexOf(e);
+    if (idx >= 0) G.enemies.splice(idx, 1);
+    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
+    st.m++;
+    st.s = 0;
+    st.srs = 0;
+    st.due = 0;
+    G.stageTouched[e.word] = e.meaning || '';
+    G.stageMiss[e.word] = (G.stageMiss[e.word] || 0) + 1;
+    if (e.boss) G.stageBoss[e.word] = 1;
+    var loss = e.boss ? CFG.bossBreachLoss : 1;
+    G.lives -= loss;
+    G.combo = 0;
+    if (!G.reduceMotion) G.shake = e.boss ? 26 : 16;
+    G.damageFlash = 1;
+    explosion(e.x + 16, laneY(e.lane), '#fb7185', e.boss ? 46 : 24, 1.2);
+    pushImpact(BREACH_X, laneY(e.lane), 0.5, 90);
+    AudioSys.sfx('breach');
+    if (e.boss) {
+      toast('旗舰突破防线 · 生命 -2');
+      if (G.lives > 0) { G.bossPhase = 'pending'; G.spawnTimer = 2.6; }
+    }
+    updateHUD(true);
+    if (G.lives <= 0) { G.lives = 0; updateHUD(true); gameOver(); return; }
+    refreshTarget();
+  }
+
+  function setLane(lane) {
+    if (G.state !== 'playing' || G.pendingClear > 0) return;
+    lane = clamp(lane, 0, LANES - 1);
+    if (lane === G.player.lane) return;
+    G.player.lane = lane;
+    G.player.targetY = laneY(lane);
+    AudioSys.sfx('move');
+    refreshTarget();
+  }
+  function moveLane(dir) { setLane(G.player.lane + dir); }
+
+  function update(dt) {
+    G.time += dt;
+    if (G.overdrive > 0) G.overdrive = Math.max(0, G.overdrive - dt);
+    if (G.fieldSlow > 0) G.fieldSlow = Math.max(0, G.fieldSlow - dt);
+    if (G.fieldPulse > 0) G.fieldPulse = Math.max(0, G.fieldPulse - dt * 2.6);
+    if (G.noTargetT > 0) G.noTargetT = Math.max(0, G.noTargetT - dt);
+
+    var p = G.player;
+    p.y += (p.targetY - p.y) * Math.min(1, dt * 14);
+
+    if (G.pendingClear > 0) {
+      G.pendingClear -= dt;
+      decayFx(dt);
+      if (G.pendingClear <= 0) stageClear();
+      return;
+    }
+
+    G.spawnTimer -= dt;
+    if (G.spawnTimer <= 0) {
+      spawnEnemy();
+      var base = Math.max(CFG.minSpawn, CFG.baseSpawn - CFG.spawnDecay * (G.stage - 1));
+      if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
+      G.spawnTimer = base * (0.85 + Math.random() * 0.3);
+    }
+
+    var odMul = G.overdrive > 0 ? 0.55 : 1;
+    var fieldMul = G.fieldSlow > 0 ? (G.combo >= CFG.fieldComboAt ? CFG.fieldSlowHi : CFG.fieldSlow) : 1;
+    for (var i = G.enemies.length - 1; i >= 0; i--) {
+      var e = G.enemies[i];
+      e.slow = Math.max(0, e.slow - dt);
+      e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
+      if (e.shieldFlash > 0) e.shieldFlash = Math.max(0, e.shieldFlash - dt * 3);
+      if (e.popT > 0) e.popT = Math.max(0, e.popT - dt);
+      if (e.errT > 0) e.errT = Math.max(0, e.errT - dt);
+      var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul;
+      e.x -= e.speed * m * dt;
+      if (e.x <= BREACH_X) breach(e);
+    }
+
+    // 同航道保持间距，避免敌机追尾重叠
+    for (var l = 0; l < LANES; l++) {
+      var arr = [];
+      for (i = 0; i < G.enemies.length; i++) if (G.enemies[i].lane === l) arr.push(G.enemies[i]);
+      if (arr.length < 2) continue;
+      arr.sort(function (a, b) { return a.x - b.x; });
+      for (var q2 = 1; q2 < arr.length; q2++) {
+        var minX = arr[q2 - 1].x + arr[q2 - 1].w + 18;
+        if (arr[q2].x < minX) arr[q2].x = minX;
+      }
+    }
+
+    G.exT -= dt;
+    if (G.exT <= 0) {
+      G.exT = 0.026;
+      G.particles.push({
+        x: PLAYER_X - 30, y: p.y + (Math.random() - 0.5) * 7,
+        vx: -70 - Math.random() * 90, vy: (Math.random() - 0.5) * 24,
+        life: 0.2 + Math.random() * 0.2, max: 0.4, size: 1.2 + Math.random() * 1.8,
+        color: Math.random() < 0.5 ? '#fbbf24' : '#fb923c'
+      });
+    }
+
+    decayFx(dt);
+  }
+
+  function decayFx(dt) {
+    var i;
+    for (i = G.tracers.length - 1; i >= 0; i--) {
+      G.tracers[i].t += dt;
+      if (G.tracers[i].t > 0.14) G.tracers.splice(i, 1);
+    }
+    for (i = G.impacts.length - 1; i >= 0; i--) {
+      G.impacts[i].t += dt;
+      if (G.impacts[i].t > G.impacts[i].max) G.impacts.splice(i, 1);
+    }
+    for (i = G.particles.length - 1; i >= 0; i--) {
+      var q = G.particles[i];
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      var d = Math.max(0, 1 - 3.0 * dt);
+      q.vx *= d; q.vy *= d;
+      q.life -= dt;
+      if (q.life <= 0) G.particles.splice(i, 1);
+    }
+    for (i = G.floats.length - 1; i >= 0; i--) {
+      var f = G.floats[i];
+      f.y -= f.rise * dt; f.life -= dt;
+      if (f.life <= 0) {
+        if (f === G.wrongFloat) G.wrongFloat = null;
+        G.floats.splice(i, 1);
+      }
+    }
+    G.shake = Math.max(0, G.shake - dt * 36);
+    G.damageFlash = Math.max(0, G.damageFlash - dt * 2.4);
+    G.whiteFlash = Math.max(0, G.whiteFlash - dt * 4.5);
+    G.odFlash = Math.max(0, G.odFlash - dt * 2.5);
+    G.wrongFlash = Math.max(0, G.wrongFlash - dt * 4);
+    if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.75) G.banner = null; }
+    // 循环模式：本轮词出完且场上清空 → 轮次结算
+    if (G.loop && G.state === 'playing' && G.bossPhase === 'none' && !G.queue.length && !G.enemies.length) endRound();
+  }
+
+  /* ===================== 循环精学 ===================== */
+  function loopQueue() {
+    var arr = [], i, j, t;
+    for (i = 0; i < G.stageList.length; i++) if (!isMastered(P.words[G.stageList[i][0]])) arr.push(G.stageList[i]);
+    for (i = arr.length - 1; i > 0; i--) { j = (Math.random() * (i + 1)) | 0; t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+  function loopMasteredCount() {
+    var n = 0, i;
+    for (i = 0; i < G.stageList.length; i++) if (isMastered(P.words[G.stageList[i][0]])) n++;
+    return n;
+  }
+  function setupLoop() {
+    G.loop = true;
+    G.round = 1;
+    G.goal = Math.max(1, G.stageList.length);
+    G.kills = 0;
+    G.roundMastered = [];
+    G.queue = loopQueue();
+    G.banner = { text: '第 ' + G.stage + ' 关 · 循环精学', sub: '把 ' + G.goal + ' 个词全部掌握（每个词连续答对 ' + MASTERY_NEED + ' 次）', t: 0, kind: 'stage' };
+    updateHUD(true);
+  }
+  function endRound() {
+    var mastered = loopMasteredCount();
+    G.kills = mastered;
+    updateHUD(true);
+    if (mastered >= G.goal) { finishLoop(false); return; }
+    G.state = 'round';
+    stopSpeech(); AudioSys.musicStop();
+    $('rdRound').textContent = G.round;
+    $('rdTxt').textContent = mastered + ' / ' + G.goal + ' 已掌握';
+    $('rdFill').style.width = clamp(mastered / G.goal * 100, 0, 100) + '%';
+    $('rdSub').textContent = mastered > 0
+      ? '已有 ' + mastered + ' 个词掌握，继续下一轮巩固剩下的 ' + (G.goal - mastered) + ' 个。'
+      : '这一轮都拼完了，继续下一轮把它们打熟。';
+    var nw = G.roundMastered.slice();
+    if (nw.length) renderReview('rdNew', nw, 0, '本轮新掌握');
+    else { $('rdNew').classList.add('hidden'); $('rdNew').innerHTML = ''; }
+    show(overlays.round, true);
+  }
+  function finishLoop(early) {
+    G.loopEarly = !!early;
+    stageClear();
+  }
+
+  function updateDemo(dt) {
+    G.time += dt;
+    G.demoTimer -= dt;
+    if (G.demoTimer <= 0) {
+      G.demoTimer = 1.0 + Math.random() * 0.9;
+      if (G.enemies.length < 4) {
+        var lane = (Math.random() * LANES) | 0;
+        var pk = pickFromPool(G.pool);
+        if (pk) {
+          G.enemies.push({ word: pk[0], meaning: pk[1], lane: lane, x: W + 34,
+            w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
+            popT: 0, popIdx: -1, wob: Math.random() * 6.28, speed: (58 + Math.random() * 36) * SPD });
+        }
+      }
+    }
+    for (var i = G.enemies.length - 1; i >= 0; i--) {
+      var e = G.enemies[i];
+      e.x -= e.speed * dt;
+      if (e.x + e.w < -60) G.enemies.splice(i, 1);
+    }
+    G.demoLaneT -= dt;
+    if (G.demoLaneT <= 0) {
+      G.demoLaneT = 2.8 + Math.random() * 1.8;
+      G.player.targetY = laneY((Math.random() * LANES) | 0);
+    }
+    var p = G.player;
+    p.y += (p.targetY - p.y) * Math.min(1, dt * 4.2);
+    decayFx(dt);
+  }
+
+  function updateStars(dt) {
+    var sp = G.state === 'playing' ? 1 : (G.state === 'menu' ? 0.45 : (G.state === 'over' || G.state === 'clear' ? 0.3 : 0));
+    for (var i = 0; i < G.stars.length; i++) {
+      var s = G.stars[i];
+      s.x -= s.sp * dt * sp;
+      if (s.x < -4) { s.x = W + 4; s.y = Math.random() * H; }
+    }
+  }
+
+  function objRow(ok, label, val) {
+    return '<div class="obj ' + (ok ? 'ok' : 'no') + '"><span class="mk">' + (ok ? '✓' : '✕') + '</span><span>' + label + '</span><span class="val">' + val + '</span></div>';
+  }
+
+  /* =====================================================================
+     渲染
+     ===================================================================== */
+  function drawBg() {
+    var R = Math.max(W, H);
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#040814'); g.addColorStop(0.45, '#070d20'); g.addColorStop(1, '#0a0a22');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var n1 = ctx.createRadialGradient(W * 0.16, H * 0.1, 0, W * 0.16, H * 0.1, R * 0.62);
+    n1.addColorStop(0, 'rgba(56,189,248,0.13)'); n1.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = n1; ctx.fillRect(0, 0, W, H);
+    var n2 = ctx.createRadialGradient(W * 0.86, H * 0.9, 0, W * 0.86, H * 0.9, R * 0.66);
+    n2.addColorStop(0, 'rgba(129,140,248,0.16)'); n2.addColorStop(1, 'rgba(129,140,248,0)');
+    ctx.fillStyle = n2; ctx.fillRect(0, 0, W, H);
+    var vg = ctx.createRadialGradient(W / 2, H / 2, R * 0.3, W / 2, H / 2, R * 0.92);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    if (G.overdrive > 0 && G.state === 'playing') {
+      var pulse = 0.7 + 0.3 * Math.sin(G.time * 8);
+      var n3 = ctx.createRadialGradient(W / 2, H / 2, R * 0.18, W / 2, H / 2, R * 0.92);
+      n3.addColorStop(0, 'rgba(45,212,191,0)');
+      n3.addColorStop(1, 'rgba(45,212,191,' + (0.16 * pulse).toFixed(3) + ')');
+      ctx.fillStyle = n3; ctx.fillRect(0, 0, W, H);
+    }
+    if (G.odFlash > 0) {
+      ctx.fillStyle = 'rgba(204,251,241,' + (0.14 * G.odFlash).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    // 底部地平线光带
+    var hz = ctx.createLinearGradient(0, BOT - 110, 0, BOT);
+    hz.addColorStop(0, 'rgba(56,189,248,0)'); hz.addColorStop(1, 'rgba(56,189,248,0.075)');
+    ctx.fillStyle = hz; ctx.fillRect(0, BOT - 110, W, 110);
+    // 底部操作台：分隔线 + 中心柔光（输入槽所在区域）
+    var sl2 = ctx.createLinearGradient(0, 0, W, 0);
+    sl2.addColorStop(0, 'rgba(125,211,252,0)'); sl2.addColorStop(0.5, 'rgba(125,211,252,0.26)'); sl2.addColorStop(1, 'rgba(125,211,252,0)');
+    ctx.fillStyle = sl2; ctx.fillRect(0, BOT, W, 1);
+    if (H - BOT > 8) {
+      var cg = ctx.createRadialGradient(W / 2, BOT + 4, 0, W / 2, BOT + 4, 240);
+      cg.addColorStop(0, 'rgba(56,189,248,0.10)'); cg.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = cg; ctx.fillRect(0, BOT, W, H - BOT);
+    }
+    // 超频速度线
+    if (G.overdrive > 0 && G.state === 'playing' && !G.reduceMotion) {
+      ctx.strokeStyle = 'rgba(165,243,252,0.11)'; ctx.lineWidth = 1;
+      for (var sl = 0; sl < 14; sl++) {
+        var sy = TOP + Math.random() * (BOT - TOP), sx = Math.random() * W, slen = 40 + Math.random() * 130;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + slen, sy); ctx.stroke();
+      }
+    }
+  }
+
+  function drawStars() {
+    var t = G.time;
+    for (var i = 0; i < G.stars.length; i++) {
+      var s = G.stars[i];
+      var a = s.a * (0.72 + 0.28 * Math.sin(t * 2.2 + s.ph));
+      ctx.fillStyle = 'rgba(200,220,255,' + a.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    }
+  }
+
+  function drawLanes() {
+    var lane = G.player.lane;
+    var y0 = TOP + lane * LANE_H;
+    var lg = ctx.createLinearGradient(0, y0, 0, y0 + LANE_H);
+    lg.addColorStop(0, 'rgba(56,189,248,0.012)');
+    lg.addColorStop(0.5, 'rgba(56,189,248,0.075)');
+    lg.addColorStop(1, 'rgba(56,189,248,0.012)');
+    ctx.fillStyle = lg; ctx.fillRect(0, y0, W, LANE_H);
+
+    var hl = ctx.createLinearGradient(0, 0, W, 0);
+    hl.addColorStop(0, 'rgba(56,189,248,0)'); hl.addColorStop(0.25, 'rgba(125,211,252,0.5)');
+    hl.addColorStop(0.75, 'rgba(125,211,252,0.5)'); hl.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.strokeStyle = hl; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, y0 + 0.5); ctx.lineTo(W, y0 + 0.5);
+    ctx.moveTo(0, y0 + LANE_H - 0.5); ctx.lineTo(W, y0 + LANE_H - 0.5); ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,150,220,0.11)'; ctx.lineWidth = 1; ctx.setLineDash([6, 12]);
+    for (var i = 1; i < LANES; i++) {
+      var y = TOP + i * LANE_H;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.font = '600 10px ' + FONT_NUM; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    for (i = 0; i < LANES; i++) {
+      ctx.fillStyle = i === lane ? 'rgba(125,211,252,0.62)' : 'rgba(120,150,220,0.26)';
+      ctx.fillText('0' + (i + 1), 13, laneY(i) - LANE_H / 2 + 17);
+    }
+    var bl = ctx.createLinearGradient(0, 0, W, 0);
+    bl.addColorStop(0, 'rgba(140,170,255,0)'); bl.addColorStop(0.5, 'rgba(140,170,255,0.18)'); bl.addColorStop(1, 'rgba(140,170,255,0)');
+    ctx.strokeStyle = bl; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, BOT + 0.5); ctx.lineTo(W, BOT + 0.5); ctx.stroke();
+  }
+
+  function drawEdgeDanger() {
+    if (G.state !== 'playing') return;
+    var minX = 1e9, i;
+    for (i = 0; i < G.enemies.length; i++) if (G.enemies[i].x < minX) minX = G.enemies[i].x;
+    if (minX > 340) return;
+    var k = 1 - clamp((minX - BREACH_X) / (340 - BREACH_X), 0, 1);
+    var a = k * (0.55 + 0.45 * Math.sin(G.time * 9));
+    var g = ctx.createLinearGradient(0, 0, 210, 0);
+    g.addColorStop(0, 'rgba(244,63,94,' + (0.30 * a).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(244,63,94,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, TOP, 210, BOT - TOP);
+  }
+
+  function drawBrackets(cx, cy, w, h, color, alpha) {
+    var x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2, L = 15;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + L); ctx.lineTo(x0, y0); ctx.lineTo(x0 + L, y0);
+    ctx.moveTo(x1 - L, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + L);
+    ctx.moveTo(x1, y1 - L); ctx.lineTo(x1, y1); ctx.lineTo(x1 - L, y1);
+    ctx.moveTo(x0 + L, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - L);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawEnemy(e) {
+    var half = e.h / 2;
+    var bob = Math.sin(G.time * 1.6 + e.wob) * 3;
+    var y = laneY(e.lane) + bob;
+    var danger = clamp(1 - (e.x - BREACH_X) / 640, 0, 1);
+    var hue = Math.round(190 + danger * 155);
+    var col = e.boss ? 'hsl(' + Math.round(40 + danger * 8) + ',92%,64%)' : 'hsl(' + hue + ',86%,64%)';
+    var colDim = e.boss ? 'hsl(40,70%,40%)' : 'hsl(' + hue + ',70%,40%)';
+    var slowed = e.slow > 0;
+    var isTarget = (e === G.target);
+    var cx = e.x + e.w / 2;
+    var t = G.time;
+    var j, d;
+
+    // 引擎辉光 + 尾焰
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var gl = ctx.createRadialGradient(e.x + e.w + 4, y, 0, e.x + e.w + 4, y, 34);
+    gl.addColorStop(0, slowed ? 'rgba(94,234,212,0.32)' : 'rgba(251,191,36,0.30)');
+    gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(e.x + e.w + 4, y, 34, 0, 6.283); ctx.fill();
+    var fl = slowed ? 8 : (14 + Math.sin(t * 30 + e.wob) * 4);
+    var eg = ctx.createLinearGradient(e.x + e.w, 0, e.x + e.w + fl + 12, 0);
+    eg.addColorStop(0, slowed ? 'rgba(153,246,228,0.95)' : 'rgba(253,230,138,0.95)');
+    eg.addColorStop(0.45, slowed ? 'rgba(94,234,212,0.6)' : 'rgba(251,146,60,0.75)');
+    eg.addColorStop(1, 'rgba(251,146,60,0)');
+    ctx.fillStyle = eg;
+    ctx.beginPath(); ctx.moveTo(e.x + e.w - 2, y - 6.5); ctx.lineTo(e.x + e.w + fl + 10, y); ctx.lineTo(e.x + e.w - 2, y + 6.5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 机翼
+    var wg = ctx.createLinearGradient(0, y - half - 12, 0, y + half + 12);
+    wg.addColorStop(0, col); wg.addColorStop(0.5, colDim); wg.addColorStop(1, col);
+    ctx.fillStyle = wg; ctx.globalAlpha = 0.72;
+    ctx.beginPath(); ctx.moveTo(e.x + e.w - 34, y - half + 1); ctx.lineTo(e.x + e.w - 7, y - half - 12); ctx.lineTo(e.x + e.w - 4, y - half + 1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(e.x + e.w - 34, y + half - 1); ctx.lineTo(e.x + e.w - 7, y + half + 12); ctx.lineTo(e.x + e.w - 4, y + half - 1); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 机头
+    var ng = ctx.createLinearGradient(e.x - 13, y - half * 0.5, e.x + 6, y + half * 0.5);
+    ng.addColorStop(0, '#ffffff'); ng.addColorStop(0.35, col); ng.addColorStop(1, colDim);
+    ctx.fillStyle = ng;
+    ctx.beginPath(); ctx.moveTo(e.x - 13, y); ctx.lineTo(e.x + 6, y - half * 0.46); ctx.lineTo(e.x + 6, y + half * 0.46); ctx.closePath(); ctx.fill();
+
+    // 船体金属渐变
+    var hg = ctx.createLinearGradient(0, y - half, 0, y + half);
+    hg.addColorStop(0, 'rgba(46,62,100,0.98)');
+    hg.addColorStop(0.45, 'rgba(20,30,56,0.98)');
+    hg.addColorStop(1, 'rgba(8,13,28,0.98)');
+    rr(ctx, e.x, y - half, e.w, e.h, 16); ctx.fillStyle = hg; ctx.fill();
+
+    // 裁剪：玻璃面板 + 顶部高光 + 扫光
+    ctx.save();
+    rr(ctx, e.x, y - half, e.w, e.h, 16); ctx.clip();
+    rr(ctx, e.x + 5, y - half + 5, e.w - 10, e.h - 10, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.stroke();
+    var hl = ctx.createLinearGradient(0, y - half, 0, y - half + 15);
+    hl.addColorStop(0, 'rgba(255,255,255,0.26)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hl; ctx.fillRect(e.x, y - half, e.w, 15);
+    var bs = ctx.createLinearGradient(0, y + half - 13, 0, y + half);
+    bs.addColorStop(0, 'rgba(0,0,0,0)'); bs.addColorStop(1, 'rgba(0,0,0,0.38)');
+    ctx.fillStyle = bs; ctx.fillRect(e.x, y + half - 13, e.w, 13);
+    var sw = ((t * 85 + e.wob * 42) % (e.w + 180)) - 90;
+    var sg = ctx.createLinearGradient(e.x + sw - 46, 0, e.x + sw + 46, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.10)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg; ctx.fillRect(e.x + sw - 46, y - half, 92, e.h);
+    ctx.restore();
+
+    // 霓虹描边
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = slowed ? 26 : (isTarget ? 20 : 13);
+    ctx.strokeStyle = col; ctx.lineWidth = isTarget ? 2 : 1.5;
+    rr(ctx, e.x, y - half, e.w, e.h, 16); ctx.stroke();
+    ctx.restore();
+    rr(ctx, e.x + 2.5, y - half + 2.5, e.w - 5, e.h - 5, 13.5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.stroke();
+
+    // 压制场：非锁定敌机只叠一层淡青冷调（不画冰罩，避免满屏噪音）
+    if (!isTarget && G.fieldSlow > 0 && G.state === 'playing') {
+      rr(ctx, e.x, y - half, e.w, e.h, 16);
+      ctx.fillStyle = 'rgba(94,234,212,' + (0.045 + 0.035 * G.fieldPulse).toFixed(3) + ')';
+      ctx.fill();
+    }
+
+    // 受击白闪
+    if (e.hitFlash > 0) {
+      rr(ctx, e.x, y - half, e.w, e.h, 16);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.55 * e.hitFlash).toFixed(3) + ')';
+      ctx.fill();
+    }
+    // 旗舰护盾：破盾前不减速，虚线护盾环 + 剩余层数刻度
+    if (e.boss && e.shield > 0) {
+      var sPulse = 0.5 + 0.5 * Math.sin(t * 5 + e.wob);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125,211,252,' + Math.min(1, 0.40 + 0.24 * sPulse + 0.34 * (e.shieldFlash || 0)).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([11, 7]); ctx.lineDashOffset = -t * 30;
+      rr(ctx, e.x - 9, y - half - 9, e.w + 18, e.h + 18, 22);
+      ctx.stroke();
+      ctx.restore();
+      for (d = 0; d < CFG.bossShield; d++) {
+        var spx = e.x + e.w - 8 - d * 15, spy = y - half - 18;
+        ctx.beginPath();
+        ctx.moveTo(spx, spy - 5); ctx.lineTo(spx + 4.4, spy); ctx.lineTo(spx, spy + 5); ctx.lineTo(spx - 4.4, spy);
+        ctx.closePath();
+        ctx.fillStyle = d < e.shield ? '#7dd3fc' : 'rgba(125,211,252,0.2)';
+        ctx.fill();
+      }
+    }
+
+    // 减速冰罩 + 冰晶
+    if (slowed) {
+      rr(ctx, e.x, y - half, e.w, e.h, 16);
+      ctx.fillStyle = 'rgba(94,234,212,' + (0.06 + 0.035 * Math.sin(t * 6)).toFixed(3) + ')';
+      ctx.fill();
+      ctx.save();
+      ctx.fillStyle = 'rgba(153,246,228,' + (0.5 + 0.25 * Math.sin(t * 5 + e.wob)).toFixed(3) + ')';
+      for (d = 0; d < 3; d++) {
+        var dx = e.x + 15 + d * 15, dy = y - half + 10 + (d % 2) * 5;
+        ctx.beginPath(); ctx.moveTo(dx, dy - 4); ctx.lineTo(dx + 2.6, dy); ctx.lineTo(dx, dy + 4); ctx.lineTo(dx - 2.6, dy); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(94,234,212,0.82)'; ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 34;
+      rr(ctx, e.x - 6, y - half - 5, e.w + 12, e.h + 10, 20); ctx.stroke();
+      ctx.restore();
+      ctx.font = '600 10px ' + FONT_UI; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = 'rgba(153,246,228,0.95)';
+      ctx.fillText('减速', e.x + e.w - 2, y - half - 11);
+    }
+
+    // 旗舰王冠
+    if (e.boss) {
+      var by = y - half - 8;
+      ctx.fillStyle = '#f5c56b';
+      for (var c = -1; c <= 1; c++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + c * 18 - 5.5, by); ctx.lineTo(cx + c * 18, by - 11); ctx.lineTo(cx + c * 18 + 5.5, by);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // 字母
+    ctx.font = e.boss ? FONT_BOSS : FONT_WORD;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    var w = e.word, cw = [], total = 0;
+    for (j = 0; j < w.length; j++) { cw[j] = ctx.measureText(w.charAt(j)).width; total += cw[j]; }
+    var x0 = e.x + (e.w - total) / 2;
+    var baseY = y - (e.boss ? 5 : 3);
+    for (j = 0; j < w.length; j++) {
+      var ch = w.charAt(j), lx = x0 + cw[j] / 2;
+      if (G.listenMode && j >= e.typed) {
+        ctx.fillStyle = 'rgba(148,163,184,0.72)';
+        ctx.fillText('•', lx, baseY);
+      } else {
+        if (j < e.typed) ctx.fillStyle = '#86efac';
+        else if (j === e.typed && isTarget) ctx.fillStyle = (e.errT > 0 ? '#fb7185' : '#ffffff');
+        else ctx.fillStyle = 'rgba(203,213,225,0.8)';
+        if (j === e.popIdx && e.popT > 0) {
+          var k2 = 1 + 0.42 * (e.popT / 0.16);
+          ctx.save(); ctx.translate(lx, baseY); ctx.scale(k2, k2); ctx.fillText(ch, 0, 0); ctx.restore();
+        } else {
+          ctx.fillText(ch, lx, baseY);
+        }
+      }
+      if (j === e.typed && isTarget) {
+        ctx.strokeStyle = e.errT > 0 ? '#fb7185' : '#f5c56b'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        var jx = e.errT > 0 ? Math.sin(t * 72) * 2.2 * (e.errT / 0.35) : 0;
+        ctx.beginPath();
+        ctx.moveTo(lx - cw[j] * 0.36 + jx, baseY + 8); ctx.lineTo(lx + cw[j] * 0.36 + jx, baseY + 8);
+        ctx.stroke();
+      }
+      x0 += cw[j];
+    }
+
+    // 释义（词性用青色高亮）
+    if (e.meaning) {
+      drawMeaningLine(e.meaning, cx, baseY + (e.boss ? 26 : 20), 'rgba(148,163,184,0.92)');
+    }
+
+    // 复习机标识（间隔复习到期的已掌握词）
+    if (G.reviewSet && G.reviewSet[e.word] && G.state !== 'menu') {
+      ctx.font = '600 10px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = 'rgba(94,234,212,0.95)';
+      ctx.fillText('复习', e.x + 6, y - half - 12);
+    }
+
+    // 旗舰血条
+    if (e.boss) {
+      var bx = e.x + 18, bw = e.w - 36, byy = y + half - 12;
+      rr(ctx, bx, byy, bw, 4, 2); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+      if (e.shield > 0) {
+        var sbarX = bx + bw * e.typed / w.length, sbarW = bw * e.shield / w.length;
+        rr(ctx, sbarX, byy, Math.max(3, sbarW), 4, 2); ctx.fillStyle = 'rgba(125,211,252,0.6)'; ctx.fill();
+      }
+      if (e.typed > 0) {
+        rr(ctx, bx, byy, Math.max(4, bw * e.typed / w.length), 4, 2);
+        ctx.fillStyle = '#f5c56b'; ctx.fill();
+      }
+    }
+
+    // 锁定角标
+    if (isTarget) {
+      drawBrackets(cx, y, e.w + 18, e.h + 16, '#f5c56b', 0.62 + 0.34 * Math.sin(t * 7));
+    }
+  }
+
+  function drawEnemies() {
+    for (var i = 0; i < G.enemies.length; i++) drawEnemy(G.enemies[i]);
+    ctx.textAlign = 'left';
+  }
+
+  function drawTracers() {
+    for (var i = 0; i < G.tracers.length; i++) {
+      var tr = G.tracers[i], a = Math.max(0, 1 - tr.t / 0.14);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(125,211,252,' + (0.25 * a).toFixed(3) + ')'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(224,242,254,' + a.toFixed(3) + ')'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+      ctx.fillStyle = 'rgba(224,242,254,' + a.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(tr.x2, tr.y2, 4.5, 0, 6.283); ctx.fill();
+    }
+  }
+
+  function drawImpacts() {
+    for (var i = 0; i < G.impacts.length; i++) {
+      var im = G.impacts[i], p = im.t / im.max, a = Math.max(0, 1 - p);
+      ctx.strokeStyle = 'rgba(125,211,252,' + (0.8 * a).toFixed(3) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(im.x, im.y, 4 + p * im.r, 0, 6.283); ctx.stroke();
+    }
+  }
+
+  function drawPlayer() {
+    var p = G.player, y = p.y, t = performance.now() / 1000;
+    var rot = clamp((p.targetY - p.y) * 0.0022, -0.3, 0.3);
+    ctx.save();
+    ctx.translate(PLAYER_X, y);
+
+    if (G.overdrive > 0) {
+      var og = ctx.createRadialGradient(0, 0, 6, 0, 0, 78);
+      og.addColorStop(0, 'rgba(45,212,191,0.28)'); og.addColorStop(1, 'rgba(45,212,191,0)');
+      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, 0, 78, 0, 6.283); ctx.fill();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(94,234,212,0.85)'; ctx.lineWidth = 1.6;
+      ctx.setLineDash([10, 9]); ctx.lineDashOffset = -t * 60;
+      ctx.beginPath(); ctx.arc(0, 0, 54, 0, 6.283); ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.rotate(rot);
+
+    // 声波
+    var amp = G.target ? 1 : 0.18;
+    for (var k = 0; k < 3; k++) {
+      var ph = (t * 1.1 + k / 3) % 1;
+      ctx.strokeStyle = 'rgba(125,211,252,' + ((1 - ph) * 0.55 * amp).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(44, 0, 10 + ph * 42, -0.5, 0.5); ctx.stroke();
+    }
+
+    // 尾焰
+    var fl = 20 + Math.sin(t * 42) * 6;
+    var fg = ctx.createLinearGradient(-28, 0, -28 - fl, 0);
+    fg.addColorStop(0, 'rgba(255,247,214,0.95)');
+    fg.addColorStop(0.3, 'rgba(253,186,116,0.9)');
+    fg.addColorStop(1, 'rgba(251,146,60,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.moveTo(-27, -6.5); ctx.lineTo(-27 - fl, 0); ctx.lineTo(-27, 6.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.moveTo(-27, -3); ctx.lineTo(-27 - fl * 0.45, 0); ctx.lineTo(-27, 3); ctx.closePath(); ctx.fill();
+
+    // 下机翼
+    var wg1 = ctx.createLinearGradient(0, 6, 0, 27);
+    wg1.addColorStop(0, '#60a5fa'); wg1.addColorStop(0.5, '#3b82f6'); wg1.addColorStop(1, '#1e40af');
+    ctx.fillStyle = wg1;
+    ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(-11, 27); ctx.lineTo(-24, 27); ctx.lineTo(-13, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(191,219,254,0.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(-11, 27); ctx.stroke();
+    // 上机翼
+    var wg2 = ctx.createLinearGradient(0, -6, 0, -27);
+    wg2.addColorStop(0, '#bfdbfe'); wg2.addColorStop(0.5, '#60a5fa'); wg2.addColorStop(1, '#2563eb');
+    ctx.fillStyle = wg2;
+    ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(-11, -27); ctx.lineTo(-24, -27); ctx.lineTo(-13, -6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(224,242,254,0.55)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(-11, -27); ctx.stroke();
+
+    // 翼尖灯
+    var blink = (Math.sin(t * 7) > 0.5) ? 1 : 0.22;
+    ctx.save(); ctx.shadowColor = '#f87171'; ctx.shadowBlur = 10 * blink;
+    ctx.fillStyle = 'rgba(248,113,113,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, -26, 2.2, 0, 6.283); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 10 * blink;
+    ctx.fillStyle = 'rgba(74,222,128,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, 26, 2.2, 0, 6.283); ctx.fill(); ctx.restore();
+
+    // 尾翼
+    var tg = ctx.createLinearGradient(0, -18, 0, -5);
+    tg.addColorStop(0, '#bfdbfe'); tg.addColorStop(1, '#60a5fa');
+    ctx.fillStyle = tg;
+    ctx.beginPath(); ctx.moveTo(-16, -5); ctx.lineTo(-29, -18); ctx.lineTo(-35, -18); ctx.lineTo(-25, -5); ctx.closePath(); ctx.fill();
+
+    // 机身
+    var bg = ctx.createLinearGradient(0, -10, 0, 10);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.42, '#e8eef8'); bg.addColorStop(0.62, '#b9c7dd'); bg.addColorStop(1, '#7d8ea9');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(41, 0); ctx.lineTo(11, -8); ctx.lineTo(-22, -9.6); ctx.lineTo(-30, -4.2);
+    ctx.lineTo(-30, 4.2); ctx.lineTo(-22, 9.6); ctx.lineTo(11, 8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+
+    // 面板线
+    ctx.strokeStyle = 'rgba(71,85,105,0.32)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-20, 2.2); ctx.lineTo(20, 2.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2, -7.5); ctx.lineTo(-2, 7.5); ctx.stroke();
+
+    // 机头
+    var ng = ctx.createLinearGradient(20, -6, 24, 6);
+    ng.addColorStop(0, '#fecdd3'); ng.addColorStop(0.5, '#fb7185'); ng.addColorStop(1, '#e11d48');
+    ctx.fillStyle = ng;
+    ctx.beginPath(); ctx.moveTo(41, 0); ctx.lineTo(23, -4.9); ctx.lineTo(23, 4.9); ctx.closePath(); ctx.fill();
+
+    // 尾喷口
+    ctx.fillStyle = '#334155';
+    rr(ctx, -31, -4.4, 3.4, 8.8, 1.6); ctx.fill();
+
+    // 座舱
+    var cg = ctx.createLinearGradient(0, -7, 0, 3);
+    cg.addColorStop(0, '#e0f2fe'); cg.addColorStop(0.5, '#7dd3fc'); cg.addColorStop(1, '#0284c7');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.ellipse(13, -1.6, 10, 4.8, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = 'rgba(224,242,254,0.75)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.ellipse(10, -3.2, 4.6, 1.5, -0.15, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (var i = 0; i < G.particles.length; i++) {
+      var q = G.particles[i];
+      var a = Math.max(0, q.life / q.max);
+      if (q.char) {
+        var age = q.max - q.life;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.6);
+        ctx.translate(q.x, q.y);
+        ctx.rotate((q.rot || 0) + (q.vr || 0) * age);
+        ctx.font = '700 ' + q.size + 'px ' + FONT_WORD;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = q.color; ctx.shadowBlur = 10;
+        ctx.fillStyle = q.color;
+        ctx.fillText(q.char, 0, 0);
+        ctx.restore();
+        continue;
+      }
+      ctx.globalAlpha = a;
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  function drawFloats() {
+    for (var i = 0; i < G.floats.length; i++) {
+      var f = G.floats[i];
+      var a = clamp(f.life / f.max, 0, 1);
+      var age = f.max - f.life;
+      var pop = 1 + 0.42 * Math.max(0, 1 - age / 0.13);
+      ctx.globalAlpha = a;
+      ctx.font = '700 ' + f.size + 'px ' + FONT_NUM;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = f.color;
+      if (pop > 1.01) {
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(pop, pop); ctx.fillText(f.text, 0, 0); ctx.restore();
+      } else {
+        ctx.fillText(f.text, f.x, f.y);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  // 压制场：拼写时全场其余敌机弱减速的视觉反馈（右侧光幕 + 缓慢下移的时间刻度）
+  function drawField() {
+    if (G.state !== 'playing' || G.fieldSlow <= 0) return;
+    var k = clamp(G.fieldSlow / CFG.fieldTime, 0, 1);
+    var span = BOT - TOP;
+    ctx.save();
+    var eg = ctx.createLinearGradient(W - 200, 0, W, 0);
+    eg.addColorStop(0, 'rgba(94,234,212,0)');
+    eg.addColorStop(1, 'rgba(94,234,212,' + (0.085 * k).toFixed(3) + ')');
+    ctx.fillStyle = eg;
+    ctx.fillRect(W - 200, TOP, 200, span);
+    ctx.globalCompositeOperation = 'lighter';
+    var gap = 34, off = (G.time * 22) % gap;
+    ctx.lineWidth = 1;
+    for (var y = TOP + off; y < BOT; y += gap) {
+      var d = (y - TOP) / span;
+      var a = (0.08 + 0.14 * k) * (0.4 + 0.6 * Math.sin(Math.PI * d));
+      ctx.strokeStyle = 'rgba(153,246,228,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(W - 30, y); ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBanner() {
+    var b = G.banner;
+    if (!b || G.state === 'menu') return;
+    var tt = b.t;
+    var a = tt < 0.18 ? tt / 0.18 : (tt > 1.15 ? Math.max(0, (1.75 - tt) / 0.6) : 1);
+    if (a <= 0) return;
+    var isBoss = b.kind === 'boss';
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 46px ' + FONT_UI;
+    ctx.shadowColor = isBoss ? 'rgba(245,197,107,0.85)' : 'rgba(56,189,248,0.85)';
+    ctx.shadowBlur = 28;
+    ctx.fillStyle = isBoss ? '#fde3ac' : '#e0f2fe';
+    var cy = H * 0.44;
+    ctx.fillText(b.text, W / 2, cy);
+    ctx.shadowBlur = 0;
+    ctx.font = '500 14px ' + FONT_UI;
+    ctx.fillStyle = 'rgba(170,184,214,0.95)';
+    ctx.fillText(b.sub, W / 2, cy + 32);
+    var lw = Math.min(220, tt * 700);
+    ctx.strokeStyle = isBoss ? 'rgba(245,197,107,0.45)' : 'rgba(56,189,248,0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(W / 2 - lw / 2, cy + 52); ctx.lineTo(W / 2 + lw / 2, cy + 52); ctx.stroke();
+    ctx.restore();
+    ctx.textAlign = 'left';
+  }
+
+  function drawHint() {
+    var p = G.player;
+    if (G.noTargetT > 0) {
+      ctx.globalAlpha = clamp(G.noTargetT / 0.6, 0, 1);
+      ctx.font = '600 12px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillText('本航道暂无目标', PLAYER_X + 62, p.y + 34);
+      ctx.globalAlpha = 1;
+    }
+    if (G.stage === 1 && G.time < 20.5) {
+      var tips = [
+        [0, 4.8, '↑ ↓ 或点击航道，选择要攻击的敌机'],
+        [4.8, 9.8, '跟着发音键入字母，拼对即开火'],
+        [9.8, 15, '拼对越多敌机越慢；拼完整词直接击毁'],
+        [15, 20.5, '拼对字母会压制全场：其余敌机也会短暂减速']
+      ];
+      for (var ti = 0; ti < tips.length; ti++) {
+        var tp = tips[ti];
+        if (G.time >= tp[0] && G.time < tp[1]) {
+          var ta = Math.min(1, (G.time - tp[0]) / 0.35) * Math.min(1, (tp[1] - G.time) / 0.5);
+          ctx.globalAlpha = 0.9 * ta;
+          ctx.font = '600 13px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(tp[2], 40, TOP + 24);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+    ctx.font = '500 11px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(148,163,184,0.4)';
+    ctx.fillText('↑↓ / 1–5 切换航道 · 键入字母拼写 · Space 重听 · Esc 暂停', W / 2, H - 16);
+    ctx.textAlign = 'left';
+  }
+
+  function draw() {
+    ctx.setTransform(PIX, 0, 0, PIX, 0, 0);
+    drawBg();
+    drawStars();
+    ctx.save();
+    if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+    drawLanes();
+    drawEdgeDanger();
+    drawEnemies();
+    drawTracers();
+    drawImpacts();
+    drawPlayer();
+    drawParticles();
+    drawFloats();
+    ctx.restore();
+    drawField();
+    if (G.damageFlash > 0) {
+      ctx.fillStyle = 'rgba(244,63,94,' + (0.24 * G.damageFlash).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (G.whiteFlash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.12 * G.whiteFlash).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (G.wrongFlash > 0) {
+      ctx.fillStyle = 'rgba(244,63,94,' + (0.07 * G.wrongFlash / 0.25).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawBanner();
+    if (G.state === 'playing') drawHint();
+  }
+
+  /* =====================================================================
+     HUD 与流程
+     ===================================================================== */
+  var elHud = $('hud'), elScore = $('score'), elComboWrap = $('comboWrap'), elComboText = $('comboText');
+  var elMult = $('multText'), elComboFill = $('comboFill'), elGoalBox = $('goalBox'), elHudStage = $('hudStage');
+  var elGoalText = $('goalText'), elGoalFill = $('goalFill'), elLives = $('lives');
+  var elOd = $('odBadge'), elOdFill = $('odFill');
+  var elFieldChip = $('fieldChip');
+  var kbd = $('kbd');
+  var isTouch = false;
+  try { isTouch = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+
+  var dispScore = 0, lastCombo = -1, lastMult = -1, lastLives = -1, lastKills = -1, lastStage = -1, lastBoss = null, lastGoal = -1;
+  var elSlots = $('wordSlots'), slotErr = false;
+
+  // 底部输入槽：显示当前锁定单词的字母进度（已拼 / 待拼 / 未拼）
+  function updateSlots() {
+    if (!elSlots) return;
+    var e = G.target;
+    if (!e || G.state !== 'playing') { elSlots.classList.add('hidden'); slotErr = false; return; }
+    var html = '', w = e.word;
+    for (var i = 0; i < w.length; i++) {
+      var cls = 'ws', ch = w.charAt(i);
+      if (i < e.typed) cls += ' done';
+      else if (i === e.typed) cls += (e.errT > 0 ? ' next err' : ' next');
+      if (G.listenMode && i >= e.typed) ch = '·';
+      html += '<span class="' + cls + '">' + ch + '</span>';
+    }
+    elSlots.innerHTML = html;
+    elSlots.classList.remove('hidden');
+    elSlots.classList.toggle('boss', !!e.boss);
+    elSlots.classList.toggle('long', w.length >= 10);
+    elSlots.classList.toggle('xlong', w.length >= 12);
+    slotErr = e.errT > 0;
+  }
+
+  function updateHUD(comboChanged) {
+    var m = mult();
+    if (G.combo !== lastCombo || m !== lastMult) {
+      elComboText.textContent = G.combo > 0 ? '连击 ' + G.combo : '连击 —';
+      elComboWrap.classList.toggle('idle', G.combo <= 0);
+      elMult.textContent = '×' + m;
+      elMult.classList.toggle('hot', m > 1);
+      elComboFill.style.width = (G.combo % 10) * 10 + '%';
+      if (comboChanged && G.combo > lastCombo && G.combo >= 2) {
+        elComboWrap.classList.remove('pop');
+        void elComboWrap.offsetWidth;
+        elComboWrap.classList.add('pop');
+      }
+      lastCombo = G.combo; lastMult = m;
+    }
+    if (G.stage !== lastStage || G.loop) { elHudStage.textContent = G.loop ? 'STAGE ' + G.stage + ' · R' + G.round : 'STAGE ' + G.stage; lastStage = G.stage; }
+    var bossOn = G.bossPhase !== 'none';
+    if (bossOn !== lastBoss || G.kills !== lastKills || G.goal !== lastGoal) {
+      elGoalBox.classList.toggle('boss', bossOn);
+      if (bossOn) {
+        elGoalText.textContent = G.bossPhase === 'pending' ? '旗舰来袭…' : (G.bossPhase === 'active' ? '击毁旗舰' : '旗舰击毁');
+        elGoalFill.style.width = '100%';
+      } else {
+        elGoalText.textContent = G.kills + ' / ' + G.goal;
+        elGoalFill.style.width = Math.min(100, G.kills / G.goal * 100) + '%';
+      }
+      lastBoss = bossOn; lastKills = G.kills; lastGoal = G.goal;
+    }
+    if (G.lives !== lastLives) {
+      var h = '', i;
+      for (i = 0; i < CFG.lives; i++) h += '<span class="' + (i < G.lives ? 'heart' : 'heart off') + '">♥</span>';
+      elLives.innerHTML = h;
+      lastLives = G.lives;
+    }
+    updateSlots();
+  }
+
+  function focusKbd() {
+    if (!isTouch) {
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      return;
+    }
+    try { kbd.focus({ preventScroll: true }); } catch (e) { try { kbd.focus(); } catch (e2) {} }
+  }
+
+  function startStage(stage) {
+    var pool = buildPool();
+    if (!pool.length) { toast('请先在「词库与导入」中启用至少一个词库'); return; }
+    AudioSys.sfx('ui');
+    touchStreak();
+    ensureDaily();
+    G.reduceMotion = !!P.settings.reduceMotion;
+    resetGame(stage, pool);
+    if (P.settings.playMode === 'loop') setupLoop();
+    show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
+    show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
+    show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
+    show(elHud, true);
+    G.state = 'playing';
+    dispScore = 0; elScore.textContent = '0';
+    lastCombo = -1; lastMult = -1; lastLives = -1; lastKills = -1; lastStage = -1; lastBoss = null; lastGoal = -1;
+    AudioSys.init();
+    AudioSys.musicTempo(104 + Math.min(40, (G.stage - 1) * 4));
+    if (G.musicOn) AudioSys.musicStart();
+    focusKbd();
+    updateHUD(true);
+  }
+
+  function togglePause() {
+    if (G.state === 'playing') {
+      if (G.pendingClear > 0) return;
+      G.state = 'paused';
+      stopSpeech(); AudioSys.musicStop();
+      var pi = $('pauseInfo');
+      if (pi) {
+        pi.innerHTML = '<div class="pi"><span class="k">关卡</span><span class="v">' + G.stage + '</span></div>' +
+          '<div class="pi"><span class="k">得分</span><span class="v">' + fmtNum(G.score) + '</span></div>' +
+          '<div class="pi"><span class="k">进度</span><span class="v">' + Math.min(G.kills, G.goal) + '/' + G.goal + '</span></div>' +
+          '<div class="pi"><span class="k">生命</span><span class="v">' + G.lives + '</span></div>';
+      }
+      show(overlays.pause, true);
+    } else if (G.state === 'paused') {
+      show(overlays.pause, false);
+      G.state = 'playing';
+      AudioSys.init();
+      if (G.musicOn) AudioSys.musicStart();
+      focusKbd();
+      restartSpeech();
+    }
+  }
+
+  // 结算复盘：列出本关未掌握（待巩固）的词；title 可自定义（如「本轮新掌握」）
+  function renderReview(elId, words, touchedN, title) {
+    var el = $(elId);
+    if (!el) return;
+    if (!words.length) {
+      if (touchedN > 0) {
+        el.innerHTML = '<div class="rv-head"><span class="eyebrow">本关复盘</span><span class="rv-n ok">全部通过</span></div>' +
+          '<div class="rv-list"><span class="rv-chip">本关词都拼对了，再对 1 次即掌握</span></div>';
+        el.classList.remove('hidden');
+      } else { el.classList.add('hidden'); el.innerHTML = ''; }
+      return;
+    }
+    var html = title
+      ? '<div class="rv-head"><span class="eyebrow">' + title + '</span><span class="rv-n ok">' + words.length + ' 词</span></div><div class="rv-list">'
+      : '<div class="rv-head"><span class="eyebrow">待巩固</span><span class="rv-n">' + words.length + ' 词 · 漏过的排在前面</span></div><div class="rv-list">';
+    for (var i = 0; i < words.length && i < 8; i++) {
+      html += '<span class="rv-chip" data-w="' + esc(words[i][0]) + '" data-m="' + esc(words[i][1] || '') + '"><b>' + esc(words[i][0]) + '</b>' + (words[i][1] ? ' ' + esc(words[i][1]) : '') + '</span>';
+    }
+    if (words.length > 8) html += '<span class="rv-more">+' + (words.length - 8) + '</span>';
+    html += '</div>';
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+  }
+
+  // 本关待巩固：漏过线的，或本关只拼对 1 次且尚未掌握的（旗舰词只在其漏线时计入）
+  function pendingWords() {
+    var out = [], w;
+    for (w in G.stageTouched) {
+      if (!G.stageTouched.hasOwnProperty(w)) continue;
+      var st = P.words[w], s = st ? (st.s || 0) : 0;
+      var missed = (G.stageMiss[w] || 0) > 0;
+      if (G.stageBoss[w] && !missed) continue;
+      if (!isMastered(st) && (missed || s < 2)) out.push([w, G.stageTouched[w] || '', missed ? 0 : 1, s]);
+    }
+    out.sort(function (a, b) { return (a[2] - b[2]) || (a[3] - b[3]); });
+    return out;
+  }
+
+  function stageClear() {
+    stopSpeech(); AudioSys.musicStop();
+    var total = G.lettersCorrect + G.lettersWrong;
+    var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
+    var o2 = acc >= 85, o3 = G.lives === CFG.lives;
+    var stars = 1 + (o2 ? 1 : 0) + (o3 ? 1 : 0);
+    var isLoop = !!G.loop, masteredN = isLoop ? loopMasteredCount() : 0, allMastered = isLoop && masteredN >= G.goal;
+    var xpGain = Math.round(G.score * 0.1) + 20 + G.stage * 10 + stars * 15;
+    if (allMastered) xpGain += 40;
+    if (G.listenMode) xpGain = Math.round(xpGain * 1.2);
+    var lvBefore = P.level;
+    addXP(xpGain);
+
+    if (!isLoop) {
+      if (G.stage > P.cleared) P.cleared = G.stage;
+      P.selStage = Math.min(99, G.stage + 1);
+    }
+    P.totalScore += G.score;
+    P.plays++;
+    if (G.score > P.bestScore) P.bestScore = G.score;
+    if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
+    if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
+    if (G.listenMode) P.listenClears++;
+    if (!isLoop) {
+      if (stars === 3) P.threeStars++;
+      if (stars > (P.stageStars[G.stage] || 0)) P.stageStars[G.stage] = stars;
+    }
+    ensureDaily();
+    if (!isLoop || allMastered) P.daily.clears++;
+    dailyCheck();
+    persist();
+    checkAch();
+    G.shareText = isLoop
+      ? '【拼词战机】第 ' + G.stage + ' 关 循环精学 · 掌握 ' + masteredN + '/' + G.goal + ' 词 · 得分 ' + G.score + ' · 正确率 ' + acc + '% · Lv.' + P.level + ' ' + rankName(P.level)
+      : '【拼词战机】第 ' + G.stage + ' 关通关 ' + '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars) +
+        ' · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo + ' · Lv.' + P.level + ' ' + rankName(P.level);
+    var leveled = P.level > lvBefore;
+
+    G.state = 'clear';
+    $('clrStage').textContent = G.stage;
+    $('clrSuffix').textContent = isLoop ? (allMastered ? '精学完成' : '精学结算') : '完成';
+    $('clrScore').textContent = fmtNum(G.score);
+    $('clrKills').textContent = G.destroyed;
+    $('clrCombo').textContent = G.maxCombo;
+    $('clrAcc').textContent = acc + '%';
+    $('clrLives').textContent = G.lives;
+    $('clrTime').textContent = Math.round(G.time) + 's';
+    $('clrObjs').innerHTML = isLoop
+      ? objRow(allMastered, '掌握全部 ' + G.goal + ' 个单词', masteredN + ' / ' + G.goal) +
+        objRow(o2, '拼写正确率达到 85%', acc + '%') +
+        objRow(o3, '全程不掉生命', G.lives + ' / ' + CFG.lives)
+      : objRow(true, '击毁 ' + G.goal + ' 个单词并击落旗舰', '完成') +
+        objRow(o2, '拼写正确率达到 85%', acc + '%') +
+        objRow(o3, '全程不掉生命', G.lives + ' / ' + CFG.lives);
+    if (isLoop) {
+      var pend = [], lw, ls;
+      for (var li = 0; li < G.stageList.length; li++) {
+        lw = G.stageList[li][0]; ls = P.words[lw];
+        if (!isMastered(ls)) pend.push([lw, G.stageList[li][1] || '', 0, ls ? (ls.s || 0) : 0]);
+      }
+      renderReview('clrReview', pend, 0);
+    } else {
+      renderReview('clrReview', pendingWords(), Object.keys(G.stageTouched).length);
+    }
+
+    var starEls = $('clrStars').querySelectorAll('.star');
+    for (var i = 0; i < starEls.length; i++) {
+      var earned = i < stars;
+      starEls[i].setAttribute('class', 'star' + (earned ? ' on show' : ' miss'));
+      starEls[i].style.animationDelay = earned ? (0.28 + i * 0.22) + 's' : '';
+    }
+    for (i = 0; i < stars; i++) {
+      (function (k) { setTimeout(function () { if (G.state === 'clear') AudioSys.sfx('star'); }, 300 + k * 220); })(i);
+    }
+    $('clrXp').textContent = '+' + xpGain + ' EXP';
+    $('clrLv').textContent = 'Lv.' + P.level + ' · ' + rankName(P.level);
+    $('clrXpText').textContent = P.xp + ' / ' + xpNeed(P.level);
+    $('clrXpFill').style.width = '0%';
+    setTimeout(function () { $('clrXpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%'; }, 140);
+    var up = $('clrUp');
+    if (leveled) {
+      up.classList.add('show');
+      up.textContent = '等级提升！Lv.' + lvBefore + ' → Lv.' + P.level + ' · ' + rankName(P.level);
+      setTimeout(function () { if (G.state === 'clear') AudioSys.sfx('levelup'); }, 520);
+    } else up.classList.remove('show');
+    $('nextStageBtn').textContent = '进入第 ' + (G.stage + 1) + ' 关';
+
+    show(elHud, false);
+    show(overlays.clear, true);
+  }
+
+  function gameOver() {
+    G.state = 'over';
+    stopSpeech(); AudioSys.musicStop();
+    var total = G.lettersCorrect + G.lettersWrong;
+    var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
+    var xpGain = Math.round(G.score * 0.08) + G.stage * 3;
+    var lvBefore = P.level;
+    addXP(xpGain);
+    var nr = G.score > P.bestScore;
+    if (nr) P.bestScore = G.score;
+    P.totalScore += G.score;
+    P.plays++;
+    if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
+    if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
+    persist();
+    checkAch();
+    var leveled = P.level > lvBefore;
+
+    $('stScore').textContent = fmtNum(G.score);
+    $('stKills').textContent = G.destroyed;
+    $('stCombo').textContent = G.maxCombo;
+    $('stAcc').textContent = acc + '%';
+    $('stLetters').textContent = G.lettersCorrect;
+    $('stGoal').textContent = Math.min(G.kills, G.goal) + ' / ' + G.goal;
+    $('rankTitle').textContent = rankName(P.level);
+    show($('newRecord'), nr);
+    var sub = nr ? '刷新了个人最佳，下一局守住它。' : '再来一次，把没拼完的词拿下。';
+    if (!nr) {
+      if (G.bossPhase === 'active' || G.bossPhase === 'pending' || G.bossPhase === 'done') sub = '距离通关只差击落关卡旗舰，再来一次！';
+      else if (G.kills < G.goal) sub = '还差 ' + (G.goal - G.kills) + ' 个单词就达成目标，再来一次！';
+      if (acc >= 78 && acc < 85) sub += ' 正确率再高 ' + (85 - acc) + '% 即可多拿 1 星。';
+      else if (acc >= 85 && G.lives < CFG.lives) sub += ' 全程不掉命即可拿满 3 星。';
+    }
+    $('overSub').textContent = sub;
+    renderReview('overReview', pendingWords(), Object.keys(G.stageTouched).length);
+    G.shareText = '【拼词战机】第 ' + G.stage + ' 关 · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo +
+      ' · 进度 ' + Math.min(G.kills, G.goal) + '/' + G.goal + ' · Lv.' + P.level + ' ' + rankName(P.level);
+    $('overXp').textContent = '+' + xpGain + ' EXP';
+    $('overLv').textContent = 'Lv.' + P.level + ' · ' + rankName(P.level);
+    $('overXpText').textContent = P.xp + ' / ' + xpNeed(P.level);
+    $('overXpFill').style.width = '0%';
+    setTimeout(function () { $('overXpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%'; }, 140);
+    var up = $('overUp');
+    if (leveled) {
+      up.classList.add('show');
+      up.textContent = '等级提升！Lv.' + lvBefore + ' → Lv.' + P.level + ' · ' + rankName(P.level);
+      setTimeout(function () { if (G.state === 'over') AudioSys.sfx('levelup'); }, 520);
+    } else up.classList.remove('show');
+
+    show(elHud, false);
+    AudioSys.sfx('gameover');
+    show(overlays.over, true);
+  }
+
+  function backHome() {
+    stopSpeech(); AudioSys.musicStop();
+    G.state = 'menu';
+    resetDemo();
+    show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
+    show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
+    show(elHud, false);
+    show(elOd, false);
+    show(overlays.home, true);
+    renderHome();
+    updateHUD(true);
+  }
+
+  /* =====================================================================
+     输入与事件
+     ===================================================================== */
+  window.addEventListener('keydown', function (ev) {
+    var k = ev.key;
+    var tag = ev.target && ev.target.tagName;
+    if (tag === 'TEXTAREA') return;
+    if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
+
+    if (k === 'Escape') {
+      if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
+      if (!overlays.ach.classList.contains('hidden')) { show(overlays.ach, false); return; }
+      if (!overlays.how.classList.contains('hidden')) { show(overlays.how, false); return; }
+      if (G.state === 'playing' || G.state === 'paused') { ev.preventDefault(); togglePause(); }
+      return;
+    }
+    if (G.state === 'menu') {
+      if (k === 'Enter' && overlays.home.classList.contains('hidden') === false && !$('startBtn').disabled) { ev.preventDefault(); startStage(P.selStage); }
+      return;
+    }
+    if (G.state === 'over') {
+      if (k === 'Enter') { ev.preventDefault(); startStage(G.stage); }
+      return;
+    }
+    if (G.state === 'clear') {
+      if (k === 'Enter') { ev.preventDefault(); startStage(G.stage + 1); }
+      return;
+    }
+    if (G.state !== 'playing') return;
+
+    if (k === 'ArrowUp') { ev.preventDefault(); moveLane(-1); return; }
+    if (k === 'ArrowDown') { ev.preventDefault(); moveLane(1); return; }
+    if (/^[1-5]$/.test(k)) { ev.preventDefault(); setLane(parseInt(k, 10) - 1); return; }
+    if (k === ' ') {
+      ev.preventDefault();
+      if (G.target && G.voiceOn && !G.meaningMode) restartSpeech();
+      return;
+    }
+    if (k === 'Backspace') {
+      ev.preventDefault();
+      if (G.target) { G.target.typed = 0; G.target.popIdx = -1; }
+      return;
+    }
+    if (k === 'Tab') { ev.preventDefault(); return; }
+    if (/^[a-zA-Z]$/.test(k)) { ev.preventDefault(); typeChar(k.toLowerCase()); }
+  });
+
+  kbd.addEventListener('input', function () {
+    var v = kbd.value;
+    kbd.value = '';
+    if (G.state !== 'playing') return;
+    for (var i = 0; i < v.length; i++) {
+      if (/[a-zA-Z]/.test(v.charAt(i))) typeChar(v.charAt(i).toLowerCase());
+    }
+  });
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (G.state !== 'playing') return;
+    var r = canvas.getBoundingClientRect();
+    var y = (ev.clientY - r.top) / r.height * H;
+    setLane(Math.floor((y - TOP) / LANE_H));
+    focusKbd();
+  });
+
+  var voiceBtn = $('voiceBtn'), sfxBtn = $('sfxBtn'), musicBtn = $('musicBtn');
+
+  $('startBtn').addEventListener('click', function () { startStage(P.selStage); });
+  $('stagePrev').addEventListener('click', function () { if (P.selStage > 1) { P.selStage--; persist(); AudioSys.sfx('ui'); renderHome(); } });
+  $('stageNext').addEventListener('click', function () { if (P.selStage < P.cleared + 1) { P.selStage++; persist(); AudioSys.sfx('ui'); renderHome(); } });
+
+  $('bankChips').addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('.chip') : null;
+    if (!el) return;
+    var key = el.getAttribute('data-bank');
+    if (key === '__lib') { AudioSys.sfx('ui'); renderLibrary(); show(overlays.lib, true); return; }
+    if (key === '__review') {
+      if (!countWrong()) { toast('错词本为空 · 先打一局，漏掉的词会收进这里'); return; }
+      P.review = !P.review;
+      persist(); AudioSys.sfx('ui'); renderHome();
+      return;
+    }
+    if (!bankCount(key)) { renderLibrary(); show(overlays.lib, true); return; }
+    P.banks[key].enabled = !P.banks[key].enabled;
+    persist();
+    AudioSys.sfx('ui');
+    renderHome();
+  });
+
+  $('modeSeg').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b || b.disabled) return;
+    var mode = b.getAttribute('data-mode');
+    if (mode === 'listen' && !SPEECH_OK) return;
+    P.settings.mode = mode;
+    G.listenMode = (mode === 'listen' || mode === 'meaning');
+    G.meaningMode = (mode === 'meaning');
+    persist();
+    AudioSys.sfx('ui');
+    renderHome();
+  });
+
+  $('openLib').addEventListener('click', function () { renderLibrary(); show(overlays.lib, true); });
+
+  // 单词本 / 详情 / 设置 / 循环轮次
+  $('openWords').addEventListener('click', function () { wordState.limit = 80; renderWords(); show(overlays.words, true); });
+  $('wordsClose').addEventListener('click', function () { show(overlays.words, false); });
+  $('wdTabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b) return;
+    wordState.tab = b.getAttribute('data-tab'); wordState.limit = 80;
+    AudioSys.sfx('ui'); renderWords();
+  });
+  $('wdSearch').addEventListener('input', function () {
+    wordState.q = this.value || ''; wordState.limit = 80; renderWords();
+  });
+  $('wdMore').addEventListener('click', function () { wordState.limit += 120; renderWords(); });
+  $('wdList').addEventListener('click', function (ev) {
+    var r = ev.target.closest ? ev.target.closest('.wd-row') : null;
+    if (!r) return;
+    AudioSys.sfx('ui');
+    openWordDetail(r.getAttribute('data-w'), r.getAttribute('data-m'));
+  });
+  $('wdClose').addEventListener('click', function () { show(overlays.word, false); });
+  $('wdKnow').addEventListener('click', function () { markWord(curWord, true); show(overlays.word, false); });
+  $('wdVague').addEventListener('click', function () { markWord(curWord, false); show(overlays.word, false); });
+  ['clrReview', 'overReview', 'rdNew'].forEach(function (id) {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener('click', function (ev) {
+      var c = ev.target.closest ? ev.target.closest('.rv-chip[data-w]') : null;
+      if (!c) return;
+      openWordDetail(c.getAttribute('data-w'), c.getAttribute('data-m') || '');
+    });
+  });
+
+  $('openSet').addEventListener('click', function () { syncSetUI(); show(overlays.set, true); });
+  $('setClose').addEventListener('click', function () { show(overlays.set, false); });
+  $('volMusic').addEventListener('input', function () { P.settings.musicVol = this.value / 100; $('volMusicV').textContent = this.value; AudioSys.applyVolumes(); persist(); });
+  $('volSfx').addEventListener('input', function () { P.settings.sfxVol = this.value / 100; $('volSfxV').textContent = this.value; AudioSys.applyVolumes(); persist(); });
+  $('volVoice').addEventListener('input', function () { P.settings.voiceVol = this.value / 100; $('volVoiceV').textContent = this.value; persist(); });
+  $('spdRate').addEventListener('input', function () { P.settings.rate = this.value / 100; $('spdRateV').textContent = this.value; persist(); });
+  $('voiceAccent').addEventListener('change', function () { P.settings.accent = this.value; persist(); speakSample('hello'); });
+  $('tryVoice').addEventListener('click', function () { AudioSys.init(); speakSample('hello'); });
+  $('setMotion').addEventListener('click', function () {
+    P.settings.reduceMotion = !P.settings.reduceMotion;
+    G.reduceMotion = !!P.settings.reduceMotion;
+    persist(); syncMotionBtn(); syncSetUI();
+  });
+  $('expSave').addEventListener('click', exportSave);
+  $('impSave').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var self = this;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var o = JSON.parse(String(reader.result || '{}'));
+        if (!o || typeof o !== 'object' || typeof o.words !== 'object') throw new Error('不是有效的存档文件');
+        window.localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+        toast('存档已导入，正在重载…');
+        setTimeout(function () { location.reload(); }, 600);
+      } catch (e) { toast('导入失败：' + (e && e.message ? e.message : e)); }
+      self.value = '';
+    };
+    reader.readAsText(f, 'utf-8');
+  });
+  $('resetSave').addEventListener('click', function () {
+    var b = this;
+    if (resetArmed) {
+      resetArmed = false; clearTimeout(resetTimer);
+      try { window.localStorage.removeItem(SAVE_KEY); window.localStorage.removeItem(OLD_KEY); } catch (e) {}
+      location.reload();
+      return;
+    }
+    resetArmed = true;
+    b.textContent = '再点一次确认重置';
+    resetTimer = setTimeout(function () { resetArmed = false; b.textContent = '重置进度'; }, 2600);
+  });
+
+  $('playSeg').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b) return;
+    P.settings.playMode = b.getAttribute('data-play') === 'loop' ? 'loop' : 'stage';
+    persist(); AudioSys.sfx('ui'); renderHome();
+  });
+
+  $('rdNext').addEventListener('click', function () {
+    show(overlays.round, false);
+    G.round++;
+    G.roundMastered = [];
+    G.queue = loopQueue();
+    G.state = 'playing';
+    G.spawnTimer = 0.8;
+    AudioSys.init();
+    AudioSys.musicTempo(104 + Math.min(40, (G.stage - 1) * 4) + (G.round - 1) * 3);
+    if (G.musicOn) AudioSys.musicStart();
+    focusKbd();
+    updateHUD(true);
+  });
+  $('rdSettle').addEventListener('click', function () { show(overlays.round, false); finishLoop(true); });
+  $('libClose').addEventListener('click', function () { show(overlays.lib, false); renderHome(); });
+  $('openAch').addEventListener('click', function () { renderAch(); show(overlays.ach, true); });
+  $('achClose').addEventListener('click', function () { show(overlays.ach, false); });
+  $('openHow').addEventListener('click', function () { show(overlays.how, true); });
+  $('howClose').addEventListener('click', function () { show(overlays.how, false); });
+  $('howDone').addEventListener('click', function () { show(overlays.how, false); });
+
+  $('resumeBtn').addEventListener('click', togglePause);
+  $('restartBtn').addEventListener('click', function () { startStage(G.stage); });
+  $('pauseHomeBtn').addEventListener('click', backHome);
+  $('pauseBtn').addEventListener('click', function () { if (G.state === 'playing' || G.state === 'paused') togglePause(); });
+  $('nextStageBtn').addEventListener('click', function () { startStage(G.stage + 1); });
+  $('clrHomeBtn').addEventListener('click', backHome);
+  $('againBtn').addEventListener('click', function () { startStage(G.stage); });
+  $('homeBtn').addEventListener('click', backHome);
+
+  // 词库卡片交互
+  var pendingClear = { key: null, timer: 0 };
+  $('bankGrid').addEventListener('click', function (ev) {
+    var t = ev.target;
+    var sw = t.closest ? t.closest('[data-sw]') : null;
+    if (sw) {
+      var k = sw.getAttribute('data-sw');
+      P.banks[k].enabled = !P.banks[k].enabled;
+      persist();
+      AudioSys.sfx('ui');
+      renderLibrary(); renderHome();
+      return;
+    }
+    var cl = t.closest ? t.closest('[data-clear]') : null;
+    if (cl) {
+      var key = cl.getAttribute('data-clear');
+      if (pendingClear.key === key) {
+        P.banks[key].words = [];
+        pendingClear.key = null;
+        clearTimeout(pendingClear.timer);
+        persist();
+        renderLibrary(); renderHome();
+        toast('已清空 ' + BANKS[key].name + (key === 'custom' ? '' : ' 的导入词'));
+        return;
+      }
+      pendingClear.key = key;
+      var oldText = cl.textContent;
+      cl.textContent = '再点一次确认清空';
+      clearTimeout(pendingClear.timer);
+      pendingClear.timer = setTimeout(function () {
+        pendingClear.key = null;
+        if (cl.isConnected) cl.textContent = oldText;
+      }, 2600);
+    }
+  });
+
+  function doImport() {
+    var rep = importInto($('impBank').value, $('impText').value);
+    renderImportResult(rep);
+    renderLibrary();
+    renderHome();
+    if (rep.ok > 0) {
+      $('impText').value = '';
+      AudioSys.init();
+      AudioSys.sfx('waveup');
+      toast('成功导入 <b>' + rep.ok + '</b> 个单词到 ' + BANKS[rep.bankKey].name);
+    }
+  }
+  $('impBtn').addEventListener('click', doImport);
+  $('impFile').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var self = this;
+    var reader = new FileReader();
+    reader.onload = function () {
+      $('impText').value = String(reader.result || '');
+      doImport();
+      self.value = '';
+    };
+    reader.onerror = function () {
+      toast('文件读取失败，请重试');
+      self.value = '';
+    };
+    reader.readAsText(f, 'utf-8');
+  });
+
+  // 音频开关：HUD 与暂停面板两处按钮共用同一状态
+  function syncAudioBtns() {
+    var pairs = [[voiceBtn, G.voiceOn], [$('pVoiceBtn'), G.voiceOn], [sfxBtn, G.sfxOn], [$('pSfxBtn'), G.sfxOn], [musicBtn, G.musicOn], [$('pMusicBtn'), G.musicOn]];
+    for (var i = 0; i < pairs.length; i++) if (pairs[i][0]) pairs[i][0].classList.toggle('off', !pairs[i][1]);
+  }
+  function toggleVoice() {
+    G.voiceOn = !G.voiceOn; P.settings.voiceOn = G.voiceOn; persist();
+    syncAudioBtns();
+    if (G.state === 'playing') { if (G.voiceOn) restartSpeech(); else stopSpeech(); }
+  }
+  function toggleSfx() {
+    G.sfxOn = !G.sfxOn; P.settings.sfxOn = G.sfxOn; persist();
+    syncAudioBtns();
+  }
+  function toggleMusic() {
+    G.musicOn = !G.musicOn; P.settings.musicOn = G.musicOn; persist();
+    syncAudioBtns();
+    AudioSys.init();
+    if (G.state === 'playing') { if (G.musicOn) AudioSys.musicStart(); else AudioSys.musicStop(); }
+  }
+  voiceBtn.addEventListener('click', toggleVoice);
+  sfxBtn.addEventListener('click', toggleSfx);
+  musicBtn.addEventListener('click', toggleMusic);
+  $('pVoiceBtn').addEventListener('click', toggleVoice);
+  $('pSfxBtn').addEventListener('click', toggleSfx);
+  $('pMusicBtn').addEventListener('click', toggleMusic);
+
+  // 分享战报
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyReport() {
+    var text = G.shareText || '';
+    if (!text) return;
+    var ok = function () { toast('战报已复制，快去分享吧'); };
+    var fail = function () { toast('复制失败，可手动截图分享'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, function () { if (fallbackCopy(text)) ok(); else fail(); });
+    } else if (fallbackCopy(text)) ok(); else fail();
+  }
+  $('shareBtn').addEventListener('click', copyReport);
+  $('shareBtn2').addEventListener('click', copyReport);
+
+  // 动效开关（可访问性：关闭震屏与顿帧）
+  function syncMotionBtn() {
+    var b = $('motionBtn');
+    if (b) b.textContent = '动效：' + (P.settings.reduceMotion ? '减弱' : '标准');
+  }
+  $('motionBtn').addEventListener('click', function () {
+    P.settings.reduceMotion = !P.settings.reduceMotion;
+    G.reduceMotion = !!P.settings.reduceMotion;
+    persist(); syncMotionBtn();
+    if (G.reduceMotion) { G.shake = 0; G.hitstop = 0; }
+    toast('动效已设为：' + (G.reduceMotion ? '减弱（关闭震屏与顿帧）' : '标准'));
+  });
+
+  // 点击遮罩空白处关闭弹窗
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen'].forEach(function (id) {
+    $(id).addEventListener('mousedown', function (ev) {
+      if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); }
+    });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && G.state === 'playing') togglePause();
+  });
+  window.addEventListener('blur', function () {
+    if (G.state === 'playing') togglePause();
+  });
+
+  /* =====================================================================
+     初始化与主循环
+     ===================================================================== */
+  overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
+    pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
+    round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen') };
+
+  loadProfile();
+  G.voiceOn = P.settings.voiceOn; G.sfxOn = P.settings.sfxOn; G.musicOn = P.settings.musicOn;
+  G.meaningMode = P.settings.mode === 'meaning';
+  G.listenMode = G.meaningMode || (P.settings.mode === 'listen' && SPEECH_OK);
+  G.reduceMotion = !!P.settings.reduceMotion;
+  ensureDaily();
+  syncMotionBtn();
+  syncAudioBtns();
+  if (!SPEECH_OK) {
+    voiceBtn.classList.add('off');
+    $('pVoiceBtn').classList.add('off');
+    voiceBtn.title = '当前浏览器不支持语音合成';
+    G.listenMode = false;
+    G.meaningMode = false;
+    P.settings.mode = 'word';
+    $('voiceNote').textContent = '当前浏览器不支持语音合成，已切换为“显示单词”模式；建议用 Chrome / Edge 打开。';
+  } else {
+    try { window.speechSynthesis.getVoices(); } catch (e) {}
+  }
+  layout();
+  resetDemo();
+  renderHome();
+  renderLibrary();
+  updateHUD(true);
+
+  // 视口变化（缩放窗口 / 旋转设备 / 手机地址栏显隐 / 软键盘弹出）时重排
+  var rzTimer = 0;
+  function syncVvh() {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    try { document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); } catch (e) {}
+  }
+  function scheduleLayout() {
+    syncVvh();
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(function () { layout(); }, 70);
+  }
+  syncVvh();
+  window.addEventListener('resize', scheduleLayout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 200); });
+  if (window.visualViewport) {
+    try { window.visualViewport.addEventListener('resize', scheduleLayout); } catch (e) {}
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (G.hitstop > 0) {
+      G.hitstop = Math.max(0, G.hitstop - dt);
+      if (!G.reduceMotion) dt *= 0.22;
+    }
+    updateStars(dt);
+    if (G.state === 'playing') {
+      update(dt);
+      dispScore += (G.score - dispScore) * Math.min(1, dt * 12);
+      if (Math.abs(G.score - dispScore) < 1) dispScore = G.score;
+      var shown = Math.round(dispScore);
+      if (elScore.textContent !== String(shown)) elScore.textContent = shown;
+      if (G.target) {
+        if (G.target.errT > 0) slotErr = true;
+        else if (slotErr) { slotErr = false; updateSlots(); }
+      }
+    } else if (G.state === 'menu') {
+      updateDemo(dt);
+    } else if (G.state === 'over' || G.state === 'clear') {
+      decayFx(dt);
+    }
+    if (G.overdrive > 0 && G.state === 'playing') {
+      if (elOd.classList.contains('hidden')) elOd.classList.remove('hidden');
+      elOdFill.style.width = Math.min(100, G.overdrive / CFG.odTime * 100) + '%';
+    } else if (!elOd.classList.contains('hidden')) {
+      elOd.classList.add('hidden');
+    }
+    if (elFieldChip) {
+      var fieldOn = G.fieldSlow > 0 && G.state === 'playing';
+      if (fieldOn) {
+        var fm = G.combo >= CFG.fieldComboAt ? CFG.fieldSlowHi : CFG.fieldSlow;
+        if (elFieldChip.getAttribute('data-m') !== String(fm)) {
+          elFieldChip.setAttribute('data-m', String(fm));
+          elFieldChip.innerHTML = '压制场 <b>×' + fm.toFixed(2) + '</b>';
+        }
+        elFieldChip.classList.remove('hidden');
+      } else if (!elFieldChip.classList.contains('hidden')) {
+        elFieldChip.classList.add('hidden');
+      }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

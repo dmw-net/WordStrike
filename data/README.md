@@ -12,7 +12,7 @@
 |---|---|
 | `kb/1_junior.txt` … `kb/7_sat.txt` | 下载的原始词表（未处理） |
 | `books/*.txt` | 清洗后的 7 本词书，`word 释义` 每行一个，可直接在游戏「词库与导入」里导入 |
-| `build_books.js` | 清洗 + 构建脚本：`node build_books.js` 只重生成文本；`node build_books.js --apply` 同时把 7 本词书内嵌进 `../index.html`（`window.__BOOKS`） |
+| `build_books.js` | 清洗 + 构建脚本：`node build_books.js` 只重生成文本；`node build_books.js --apply` 同时把 7 本词书写进 `../src/books.js`（`window.__BOOKS`） |
 | `summary.json` | 最近一次构建的统计结果 |
 
 ## 清洗规则（build_books.js）
@@ -41,19 +41,19 @@
 ```bash
 cd data
 node build_books.js            # 重新生成 books/*.txt / summary.json
-node build_books.js --apply    # 同时写回 ../index.html（替换 window.__BOOKS）
+node build_books.js --apply    # 同时写回 ../src/books.js（替换 window.__BOOKS）
 ```
 
 ## 存档与迁移
 
-- 词书内容内嵌在 `index.html`，存档 `localStorage['wordstrike.v2']` 只保存「是否启用」和**用户自行导入的补充词**，不复制整本词库。
+- 词书内容以内嵌脚本 `src/books.js` 形式随页面加载，存档 `localStorage['wordstrike.v2']` 只保存「是否启用」和**用户自行导入的补充词**，不复制整本词库。
 - 旧存档（`dataVer` 2 及更早）首次加载时自动迁移：把存档里的整本词库副本替换为内嵌词书，只保留不在词书里的用户自导入词（`migrateBankData`）。
 
 ## 词典数据（音标 / 考试标签 / 词形变化）
 
 - 来源：[skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)（MIT），原始文件 `kb/_ecdict.csv`（66,009,548 字节 / 770,612 行，未纳入 git，下载后务必核对大小，截断会丢失 t–z 段），可用 `curl -o data/kb/_ecdict.csv https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv` 重新下载）
-- `build_dict.js`：扫描 ECDICT，按 7 本词书顺序抽取 `音标|考试标签|词形变化`，内嵌为 `window.__DICT`（与 `window.__BOOKS` 平行数组，不重复存单词）
+- `build_dict.js`：扫描 ECDICT，按 7 本词书顺序抽取 `音标|考试标签|词形变化`，写入 `src/dict.js` 并挂到 `window.__DICT`（与 `window.__BOOKS` 平行数组，不重复存单词）
   - 考试标签压缩：z 中考 / g 高考 / 4 四级 / 6 六级 / k 考研 / t 托福 / i 雅思 / e GRE
   - 词形变化保留 s 复数 / p 过去式 / d 过去分词 / i 现在分词 / 3 三单 / r 比较级 / t 最高级，最多 4 项、总长 ≤40
 - 覆盖率（33,266 条词条）：音标 32,947（99.0%）、标签 29,840（89.7%）、词形 25,646（77.1%）；仅 166 条无词典数据
-- 用法：`node build_dict.js`（统计） / `node build_dict.js --apply`（写回 index.html）
+- 用法：`node build_dict.js`（统计） / `node build_dict.js --apply`（写回 src/dict.js）；随后可运行 `node tools/build.js` 生成单文件发布版 `dist/index.html`
