@@ -167,7 +167,7 @@
       dataVer: 7,
       campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0, seenMech: {},
       endless: { bestScore: 0, bestTime: 0, bestKills: 0, bestCombo: 0 },
-      loopClears: 0, weeklyClears: 0, weekly: {},
+      loopClears: 0, weeklyClears: 0, weekly: {}, skin: 'sky',
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
@@ -235,6 +235,7 @@
         if (o.weekly && typeof o.weekly === 'object') P.weekly = o.weekly;
         P.loopClears = Math.max(0, Number(o.loopClears) || 0);
         P.weeklyClears = Math.max(0, Number(o.weeklyClears) || 0);
+        if (o.skin) P.skin = o.skin;
         if (o.endless && typeof o.endless === 'object') {
           P.endless = { bestScore: o.endless.bestScore || 0, bestTime: o.endless.bestTime || 0,
             bestKills: o.endless.bestKills || 0, bestCombo: o.endless.bestCombo || 0 };
@@ -1869,6 +1870,14 @@
     $('spdRate').value = Math.round(s.rate * 100); $('spdRateV').textContent = Math.round(s.rate * 100);
     $('voiceAccent').value = s.accent;
     $('setMotion').textContent = '动效：' + (s.reduceMotion ? '减弱' : '标准');
+    var sh = '';
+    for (var i = 0; i < SKINS.length; i++) {
+      var sk = SKINS[i], locked = P.level < sk.lv, on = P.skin === sk.id;
+      sh += '<button class="sk-btn' + (on ? ' on' : '') + '" data-skin="' + sk.id + '"' + (locked ? ' disabled' : '') +
+        ' title="' + (locked ? 'Lv.' + sk.lv + ' 解锁' : sk.name) + '"><i style="background:' + sk.w2 + '"></i>' +
+        (locked ? 'Lv.' + sk.lv : sk.name) + '</button>';
+    }
+    $('skList').innerHTML = sh;
   }
 
   function speakSample(word) {
@@ -1883,6 +1892,67 @@
     } catch (e) {}
   }
 
+  function exportReport(clear) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = 720; c.height = 420;
+      var g = c.getContext('2d'), R = TH.rgb;
+      var bg = g.createLinearGradient(0, 0, 720, 420);
+      bg.addColorStop(0, '#081226'); bg.addColorStop(0.6, '#0b1024'); bg.addColorStop(1, '#140d28');
+      g.fillStyle = bg; g.fillRect(0, 0, 720, 420);
+      var glow = g.createRadialGradient(130, 70, 0, 130, 70, 420);
+      glow.addColorStop(0, 'rgba(' + R + ',0.24)'); glow.addColorStop(1, 'rgba(' + R + ',0)');
+      g.fillStyle = glow; g.fillRect(0, 0, 720, 420);
+      g.strokeStyle = 'rgba(' + R + ',0.45)'; g.lineWidth = 2; g.strokeRect(18, 18, 684, 384);
+      g.fillStyle = 'rgba(' + R + ',0.9)'; g.fillRect(18, 18, 684, 3);
+
+      var mode = G.god ? 'GOD MODE' : (G.weekly ? 'WEEKLY ' + weekKey() :
+        (G.endless ? 'ENDLESS · ' + Math.round(G.time) + 's' : (G.loop ? '循环精学' : 'STAGE ' + G.stage)));
+      var title = clear ? ('第 ' + G.stage + ' 关 · ' + $('clrSuffix').textContent) : $('overTitle').textContent;
+      var score = clear ? $('clrScore').textContent : $('stScore').textContent;
+      var kills = clear ? $('clrKills').textContent : $('stKills').textContent;
+      var combo = clear ? $('clrCombo').textContent : $('stCombo').textContent;
+      var acc = clear ? $('clrAcc').textContent : $('stAcc').textContent;
+
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.font = '600 12px ' + FONT_UI; g.fillStyle = 'rgba(' + R + ',0.9)';
+      g.fillText('WORD STRIKE  ·  拼词战机', 44, 62);
+      g.font = '700 30px ' + FONT_UI; g.fillStyle = '#f1f5f9';
+      g.fillText(title, 44, 108);
+      g.font = '600 13px ' + FONT_NUM; g.fillStyle = '#bae6fd';
+      g.fillText(mode, 44, 134);
+      if (clear) {
+        var stars = P.stageStars[G.stage] || 0;
+        g.font = '700 24px ' + FONT_UI; g.fillStyle = '#f5c56b';
+        g.fillText('★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars), 560, 104);
+      }
+      var cells = [['得分', score], ['击毁单词', kills], ['最高连击', combo], ['正确率', acc]];
+      for (var i = 0; i < 4; i++) {
+        var x = 44 + i * 160;
+        g.fillStyle = 'rgba(255,255,255,0.045)';
+        rr(g, x, 172, 146, 104, 12); g.fill();
+        g.strokeStyle = 'rgba(140,170,255,0.16)'; g.lineWidth = 1; g.stroke();
+        g.font = '500 12px ' + FONT_UI; g.fillStyle = '#8ea4c8';
+        g.fillText(cells[i][0], x + 16, 202);
+        g.font = '700 28px ' + FONT_NUM; g.fillStyle = i === 0 ? '#7dd3fc' : '#f1f5f9';
+        g.fillText(String(cells[i][1]), x + 16, 246);
+      }
+      g.strokeStyle = 'rgba(140,170,255,0.16)';
+      g.beginPath(); g.moveTo(44, 310); g.lineTo(676, 310); g.stroke();
+      g.font = '600 15px ' + FONT_UI; g.fillStyle = '#e2e8f0';
+      g.fillText('Lv.' + P.level + ' · ' + rankName(P.level), 44, 348);
+      g.font = '500 12px ' + FONT_NUM; g.fillStyle = '#8ea4c8';
+      g.fillText(dateStr(), 44, 374);
+      g.textAlign = 'right'; g.fillStyle = 'rgba(' + R + ',0.85)';
+      g.fillText('听音拼写 · 单词即敌人', 676, 360);
+
+      var a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = 'wordstrike-' + dateStr() + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('战报图片已生成');
+    } catch (e) { toast('战报生成失败：' + (e && e.message ? e.message : '')); }
+  }
   function exportSave() {
     try {
       var blob = new Blob([JSON.stringify(P)], { type: 'application/json' });
@@ -3154,8 +3224,28 @@
     }
   }
 
+  var SKINS = [
+    { id: 'sky', name: '苍穹蓝', lv: 1, w1: '#60a5fa', w2: '#3b82f6', w3: '#1e40af',
+      wh1: '#bfdbfe', wh2: '#60a5fa', wh3: '#2563eb', line1: 'rgba(191,219,254,0.5)', line2: 'rgba(224,242,254,0.55)',
+      body: ['#ffffff', '#e8eef8', '#b9c7dd', '#7d8ea9'], nose: ['#fecdd3', '#fb7185', '#e11d48'], cock: ['#e0f2fe', '#7dd3fc', '#0284c7'] },
+    { id: 'ember', name: '熔岩金', lv: 5, w1: '#fbbf24', w2: '#f59e0b', w3: '#9a3412',
+      wh1: '#fde68a', wh2: '#fbbf24', wh3: '#b45309', line1: 'rgba(253,230,138,0.55)', line2: 'rgba(254,243,199,0.6)',
+      body: ['#fffbeb', '#fef3c7', '#fcd34d', '#b45309'], nose: ['#fed7aa', '#fb923c', '#dc2626'], cock: ['#fef9c3', '#fde047', '#ca8a04'] },
+    { id: 'nebula', name: '星云紫', lv: 10, w1: '#c084fc', w2: '#a855f7', w3: '#581c87',
+      wh1: '#e9d5ff', wh2: '#c084fc', wh3: '#7e22ce', line1: 'rgba(233,213,255,0.55)', line2: 'rgba(240,171,252,0.6)',
+      body: ['#faf5ff', '#f3e8ff', '#d8b4fe', '#7e22ce'], nose: ['#fbcfe8', '#f472b6', '#be185d'], cock: ['#f5d0fe', '#e879f9', '#a21caf'] },
+    { id: 'ace', name: '王牌白', lv: 15, w1: '#e2e8f0', w2: '#94a3b8', w3: '#334155',
+      wh1: '#ffffff', wh2: '#cbd5e1', wh3: '#475569', line1: 'rgba(255,255,255,0.7)', line2: 'rgba(224,242,254,0.75)',
+      body: ['#ffffff', '#f8fafc', '#e2e8f0', '#94a3b8'], nose: ['#a5f3fc', '#22d3ee', '#0891b2'], cock: ['#ecfeff', '#67e8f9', '#0891b2'] }
+  ];
+  function skinOf() {
+    for (var i = SKINS.length - 1; i >= 0; i--) {
+      if (SKINS[i].id === P.skin && P.level >= SKINS[i].lv) return SKINS[i];
+    }
+    return SKINS[0];
+  }
   function drawPlayer() {
-    var p = G.player, y = p.y, t = performance.now() / 1000;
+    var p = G.player, y = p.y, t = performance.now() / 1000, SK = skinOf();
     var rot = clamp((p.targetY - p.y) * 0.0022, -0.3, 0.3);
     ctx.save();
     ctx.translate(PLAYER_X, y);
@@ -3195,17 +3285,17 @@
 
     // 下机翼
     var wg1 = ctx.createLinearGradient(0, 6, 0, 27);
-    wg1.addColorStop(0, '#60a5fa'); wg1.addColorStop(0.5, '#3b82f6'); wg1.addColorStop(1, '#1e40af');
+    wg1.addColorStop(0, SK.w1); wg1.addColorStop(0.5, SK.w2); wg1.addColorStop(1, SK.w3);
     ctx.fillStyle = wg1;
     ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(-11, 27); ctx.lineTo(-24, 27); ctx.lineTo(-13, 6); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(191,219,254,0.5)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = SK.line1; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(-11, 27); ctx.stroke();
     // 上机翼
     var wg2 = ctx.createLinearGradient(0, -6, 0, -27);
-    wg2.addColorStop(0, '#bfdbfe'); wg2.addColorStop(0.5, '#60a5fa'); wg2.addColorStop(1, '#2563eb');
+    wg2.addColorStop(0, SK.wh1); wg2.addColorStop(0.5, SK.wh2); wg2.addColorStop(1, SK.wh3);
     ctx.fillStyle = wg2;
     ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(-11, -27); ctx.lineTo(-24, -27); ctx.lineTo(-13, -6); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(224,242,254,0.55)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = SK.line2; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(-11, -27); ctx.stroke();
 
     // 翼尖灯
@@ -3217,13 +3307,13 @@
 
     // 尾翼
     var tg = ctx.createLinearGradient(0, -18, 0, -5);
-    tg.addColorStop(0, '#bfdbfe'); tg.addColorStop(1, '#60a5fa');
+    tg.addColorStop(0, SK.wh1); tg.addColorStop(1, SK.wh2);
     ctx.fillStyle = tg;
     ctx.beginPath(); ctx.moveTo(-16, -5); ctx.lineTo(-29, -18); ctx.lineTo(-35, -18); ctx.lineTo(-25, -5); ctx.closePath(); ctx.fill();
 
     // 机身
     var bg = ctx.createLinearGradient(0, -10, 0, 10);
-    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.42, '#e8eef8'); bg.addColorStop(0.62, '#b9c7dd'); bg.addColorStop(1, '#7d8ea9');
+    bg.addColorStop(0, SK.body[0]); bg.addColorStop(0.42, SK.body[1]); bg.addColorStop(0.62, SK.body[2]); bg.addColorStop(1, SK.body[3]);
     ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.moveTo(41, 0); ctx.lineTo(11, -8); ctx.lineTo(-22, -9.6); ctx.lineTo(-30, -4.2);
@@ -3237,7 +3327,7 @@
 
     // 机头
     var ng = ctx.createLinearGradient(20, -6, 24, 6);
-    ng.addColorStop(0, '#fecdd3'); ng.addColorStop(0.5, '#fb7185'); ng.addColorStop(1, '#e11d48');
+    ng.addColorStop(0, SK.nose[0]); ng.addColorStop(0.5, SK.nose[1]); ng.addColorStop(1, SK.nose[2]);
     ctx.fillStyle = ng;
     ctx.beginPath(); ctx.moveTo(41, 0); ctx.lineTo(23, -4.9); ctx.lineTo(23, 4.9); ctx.closePath(); ctx.fill();
 
@@ -3247,7 +3337,7 @@
 
     // 座舱
     var cg = ctx.createLinearGradient(0, -7, 0, 3);
-    cg.addColorStop(0, '#e0f2fe'); cg.addColorStop(0.5, '#7dd3fc'); cg.addColorStop(1, '#0284c7');
+    cg.addColorStop(0, SK.cock[0]); cg.addColorStop(0.5, SK.cock[1]); cg.addColorStop(1, SK.cock[2]);
     ctx.fillStyle = cg;
     ctx.beginPath(); ctx.ellipse(13, -1.6, 10, 4.8, 0, 0, 6.283); ctx.fill();
     ctx.strokeStyle = 'rgba(224,242,254,0.75)'; ctx.lineWidth = 1; ctx.stroke();
@@ -4067,6 +4157,13 @@
     G.reduceMotion = !!P.settings.reduceMotion;
     persist(); syncMotionBtn(); syncSetUI();
   });
+  $('skList').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-skin]') : null;
+    if (!b || b.disabled) return;
+    P.skin = b.getAttribute('data-skin');
+    persist(); syncSetUI(); AudioSys.sfx('ui');
+    toast('已装备涂装 <b>' + skinOf().name + '</b>');
+  });
   $('expSave').addEventListener('click', exportSave);
   $('impSave').addEventListener('change', function () {
     var f = this.files && this.files[0];
@@ -4295,6 +4392,8 @@
   }
   $('shareBtn').addEventListener('click', copyReport);
   $('shareBtn2').addEventListener('click', copyReport);
+  $('imgBtn').addEventListener('click', function () { exportReport(false); });
+  $('imgBtn2').addEventListener('click', function () { exportReport(true); });
 
   // 动效开关（可访问性：关闭震屏与顿帧）
   function syncMotionBtn() {

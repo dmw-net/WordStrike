@@ -1143,3 +1143,24 @@
   .wd-sent-item .pv-say { margin-top: 1px; }
   .wd-sent-item .en { font-size: 13px; color: #e2e8f0; line-height: 1.45; }
   .wd-sent-item .zh { font-size: 11.5px; color: var(--text-3); margin-top: 3px; line-height: 1.45; }
+
+  /* ============ v2.2：HUD 图标按钮 ============ */
+  .hud-ico { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .hud-ico svg { width: 16px; height: 16px; }
+  .hud-ico.off { opacity: .34; }
+  .hud-ico.off::after { content: ""; position: absolute; width: 18px; height: 1.5px;
+    background: currentColor; transform: rotate(-45deg); opacity: .85; }
+  .hud-ico { position: relative; }
+  @container (max-height: 450px), (max-width: 470px) {
+    .hud-ico { width: 26px; height: 26px; }
+    .hud-ico svg { width: 14px; height: 14px; }
+  }
+
+  /* ============ v2.2：战机涂装 ============ */
+  .sk-list { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+  .sk-btn { flex: 1 1 60px; padding: 5px 6px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .03); color: var(--text-2); font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 5px; transition: all .15s; }
+  .sk-btn i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .sk-btn.on { border-color: rgba(125, 211, 252, .7); background: rgba(56, 189, 248, .12); color: #fff; }
+  .sk-btn:disabled { opacity: .4; cursor: not-allowed; }

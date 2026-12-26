@@ -28,10 +28,18 @@
     <div class="hud-r">
       <div class="lives" id="lives"></div>
       <div class="hud-btns">
-        <button class="icon-btn" id="voiceBtn" title="单词发音">发音</button>
-        <button class="icon-btn" id="sfxBtn" title="音效">音效</button>
-        <button class="icon-btn" id="musicBtn" title="音乐">音乐</button>
-        <button class="icon-btn" id="pauseBtn" title="暂停 (Esc)">暂停</button>
+        <button class="icon-btn hud-ico" id="voiceBtn" title="单词发音" aria-label="单词发音">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.4 4.8a7.2 7.2 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icon-btn hud-ico" id="sfxBtn" title="音效" aria-label="音效">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13V9a6 6 0 0 1 12 0v4l1.5 2H2.5L4 13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 17a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icon-btn hud-ico" id="musicBtn" title="音乐" aria-label="音乐">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V4.8l8-1.8v9.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="15" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="13.2" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <button class="icon-btn hud-ico" id="pauseBtn" title="暂停 (Esc)" aria-label="暂停">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4" width="3" height="12" rx="1" fill="currentColor"/><rect x="11.5" y="4" width="3" height="12" rx="1" fill="currentColor"/></svg>
+        </button>
       </div>
     </div>
   </div>
@@ -326,6 +334,7 @@
       <div class="up-banner" id="clrUp">升级！称号提升</div>
       <button class="btn-primary" id="nextStageBtn">进入下一关</button>
       <button class="btn-ghost" id="shareBtn2">复制战报分享</button>
+      <button class="btn-ghost" id="imgBtn2">保存战报图片</button>
       <button class="btn-ghost" id="clrHomeBtn">返回首页</button>
     </div>
   </div>
@@ -355,6 +364,7 @@
       <div class="up-banner" id="overUp">升级！称号提升</div>
       <button class="btn-primary" id="againBtn">重试本关</button>
       <button class="btn-ghost" id="shareBtn">复制战报分享</button>
+      <button class="btn-ghost" id="imgBtn">保存战报图片</button>
       <button class="btn-ghost" id="homeBtn">返回首页</button>
     </div>
   </div>
@@ -561,6 +571,7 @@
         <button class="btn-ghost sm" id="tryVoice">试听</button>
       </div>
       <div class="set-row"><span class="set-k">动效</span><button class="btn-ghost sm" id="setMotion">标准</button></div>
+      <div class="set-row"><span class="set-k">战机涂装</span><div class="sk-list" id="skList"></div></div>
       <div class="set-actions">
         <button class="btn-ghost sm" id="expSave">导出存档</button>
         <label class="btn-ghost sm file-btn">导入存档<input type="file" id="impSave" accept=".json"></label>
