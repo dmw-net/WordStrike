@@ -164,8 +164,9 @@
      ===================================================================== */
   function defaultProfile() {
     return {
-      dataVer: 6,
+      dataVer: 7,
       campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0,
+      endless: { bestScore: 0, bestTime: 0, bestKills: 0, bestCombo: 0 },
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
@@ -209,7 +210,7 @@
           }
           if (so.mode === undefined && so.listenMode) P.settings.mode = 'listen';
           if (['word', 'listen', 'meaning'].indexOf(P.settings.mode) < 0) P.settings.mode = 'word';
-          if (['stage', 'loop'].indexOf(P.settings.playMode) < 0) P.settings.playMode = 'stage';
+          if (['stage', 'loop', 'god', 'endless'].indexOf(P.settings.playMode) < 0) P.settings.playMode = 'stage';
           if (['auto', 'us', 'uk'].indexOf(P.settings.accent) < 0) P.settings.accent = 'auto';
           P.settings.rate = clamp(Number(P.settings.rate) || 0.78, 0.6, 1.15);
           var mv = Number(P.settings.musicVol), sv = Number(P.settings.sfxVol), vv = Number(P.settings.voiceVol);
@@ -229,12 +230,16 @@
         if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
         if (o.checkins && typeof o.checkins === 'object') P.checkins = o.checkins;
         P.makeup = Math.max(0, Number(o.makeup) || 0);
+        if (o.endless && typeof o.endless === 'object') {
+          P.endless = { bestScore: o.endless.bestScore || 0, bestTime: o.endless.bestTime || 0,
+            bestKills: o.endless.bestKills || 0, bestCombo: o.endless.bestCombo || 0 };
+        }
         var dv = Number(o.dataVer) || 0;
-        if (dv < 6) {
+        if (dv < 7) {
           if (dv < 3) migrateBankData();
           if (dv < 4) migrateWordStats();
           if (dv < 5) migrateCampaign();
-          P.dataVer = 6;
+          P.dataVer = 7;
           persist();
         }
         return;
@@ -1521,10 +1526,16 @@
     $('selStage').textContent = st;
     $('stageDiff').textContent = starStr(stageDiffStars(st));
     var indepN = campaignStageWords(campaignBook(), st).length;
-    $('stageGoalText').textContent = P.settings.playMode === 'loop'
-      ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把本关 ' + indepN + ' 个词全部掌握（连对 ' + MASTERY_NEED + ' 次）'
-      : (P.review && wrongN ? '错词复习 · ' : '') +
-        '按词频排序 · 本关 ' + indepN + ' 词各出现 2 遍，并击落本关最长词旗舰';
+    if (P.settings.playMode === 'god') {
+      $('stageGoalText').textContent = '上帝模式 · 无敌 / 冻结 / 调速 / 刷词 · 沙盒不写入任何进度';
+    } else if (P.settings.playMode === 'endless') {
+      $('stageGoalText').textContent = '无尽模式 · 敌机持续加速 · 最佳 ' + P.endless.bestScore + ' 分 / ' + P.endless.bestTime + ' 秒';
+    } else {
+      $('stageGoalText').textContent = P.settings.playMode === 'loop'
+        ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把本关 ' + indepN + ' 个词全部掌握（连对 ' + MASTERY_NEED + ' 次）'
+        : (P.review && wrongN ? '错词复习 · ' : '') +
+          '按词频排序 · 本关 ' + indepN + ' 词各出现 2 遍，并击落本关最长词旗舰';
+    }
     // 本关最佳星级 + 全账号累计星数
     var best = P.stageStars[st] || 0, totalStars = 0, starK;
     for (starK in P.stageStars) { if (P.stageStars.hasOwnProperty(starK)) totalStars += P.stageStars[starK] || 0; }
@@ -1847,6 +1858,7 @@
     enemies: [], particles: [], tracers: [], impacts: [], floats: [], used: [],
     stageList: [], queue: [], stageTouched: {}, stageMiss: {}, stageBoss: {}, reviewSet: {},
     loop: false, round: 1, roundMastered: [], loopEarly: false,
+    god: false, endless: false, godInv: true, godFreeze: false, godSpeed: 1, endlessWave: 1,
     target: null, wrongFloat: null, player: { lane: 2, y: 0, targetY: 0 },
     listenMode: false, meaningMode: false, voiceOn: true, sfxOn: true, musicOn: true,
     stars: [], exT: 0, demoTimer: 0, demoLaneT: 0
@@ -1921,6 +1933,7 @@
     G.queue = buildQueue(G.stageList);
     G.stageTouched = {}; G.stageMiss = {}; G.stageBoss = {};
     G.loop = false; G.round = 1; G.roundMastered = []; G.loopEarly = false;
+    G.god = false; G.endless = false; G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
     G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = CFG.lives;
     G.destroyed = 0; G.lettersCorrect = 0; G.lettersWrong = 0; G.time = 0;
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
@@ -2025,7 +2038,9 @@
       word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 34,
       w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
       errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
-      speed: stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1) * (0.92 + Math.random() * 0.16)
+      speed: (G.endless ? stageSpeed(1) * (1 + G.time * 0.012)
+        : (G.god ? stageSpeed(1) : stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1))) *
+        G.godSpeed * (0.92 + Math.random() * 0.16)
     };
     G.enemies.push(e);
     if (!G.target) refreshTarget();
@@ -2183,28 +2198,36 @@
     if (idx >= 0) G.enemies.splice(idx, 1);
     G.destroyed++;
     var cx = e.x + e.w / 2, cy = laneY(e.lane);
-    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0, ease: SRS_BASE, iv: 0, reps: 0, lapses: 0 });
-    var wasMastered = (st.s || 0) >= MASTERY_NEED;
-    st.k++;
-    var q = Math.max(1, 5 - Math.min(4, e.errs || 0));
-    if (wasMastered && st.due && st.due <= Date.now()) {
-      srsUpdate(st, q);  // 到期复习：按本次回忆质量自适应
-    } else {
-      st.s = Math.min(MASTERY_NEED, (st.s || 0) + 1);
-      if (st.s >= MASTERY_NEED) {
-        st.ease = clamp(clamp(Number(st.ease) || SRS_BASE, SRS_MIN, SRS_MAX) +
-          (q === 5 ? 0.1 : (q === 4 ? 0 : -0.15)), SRS_MIN, SRS_MAX);
-        st.reps = 1; st.iv = 1; st.srs = 1;
-        st.due = Date.now() + DAY_MS;
+    if (G.endless && G.destroyed % 15 === 0) {
+      G.endlessWave++;
+      G.banner = { text: 'WAVE ' + G.endlessWave, sub: '击毁 ' + G.destroyed + ' 词 · 敌机再度提速', t: 0, kind: 'stage' };
+      gain(100, cx, cy - 40, '#7dd3fc', 18);
+      AudioSys.sfx('combo');
+    }
+    if (!G.god) {
+      var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0, ease: SRS_BASE, iv: 0, reps: 0, lapses: 0 });
+      var wasMastered = (st.s || 0) >= MASTERY_NEED;
+      st.k++;
+      var q = Math.max(1, 5 - Math.min(4, e.errs || 0));
+      if (wasMastered && st.due && st.due <= Date.now()) {
+        srsUpdate(st, q);  // 到期复习：按本次回忆质量自适应
+      } else {
+        st.s = Math.min(MASTERY_NEED, (st.s || 0) + 1);
+        if (st.s >= MASTERY_NEED) {
+          st.ease = clamp(clamp(Number(st.ease) || SRS_BASE, SRS_MIN, SRS_MAX) +
+            (q === 5 ? 0.1 : (q === 4 ? 0 : -0.15)), SRS_MIN, SRS_MAX);
+          st.reps = 1; st.iv = 1; st.srs = 1;
+          st.due = Date.now() + DAY_MS;
+        }
       }
+      G.stageTouched[e.word] = e.meaning || '';
+      if (!wasMastered && st.s >= MASTERY_NEED && !e.boss) {
+        addFloat(cx, cy - 42, '已掌握', '#5eead4', 16, 30);
+        AudioSys.sfx('star');
+        G.roundMastered.push([e.word, e.meaning || '']);
+      }
+      P.kills++;
     }
-    G.stageTouched[e.word] = e.meaning || '';
-    if (!wasMastered && st.s >= MASTERY_NEED && !e.boss) {
-      addFloat(cx, cy - 42, '已掌握', '#5eead4', 16, 30);
-      AudioSys.sfx('star');
-      G.roundMastered.push([e.word, e.meaning || '']);
-    }
-    P.kills++;
     if (e.boss) {
       P.bosses++;
       G.stageBoss[e.word] = 1;
@@ -2226,10 +2249,10 @@
       updateHUD(true);
       refreshTarget();
       if (G.meaningMode) speakWord(e.word);
-      checkAch();
+      if (!G.god) checkAch();
       return;
     }
-    if (G.loop) G.kills = loopMasteredCount(); else G.kills++;
+    if (G.loop) G.kills = loopMasteredCount(); else if (!G.god && !G.endless) G.kills++;
     if (!G.reduceMotion) G.shake = Math.max(G.shake, 4);    G.hitstop = Math.max(G.hitstop, 0.06);
     G.whiteFlash = Math.max(G.whiteFlash, 0.22);
     letterShards(e, cx, cy);
@@ -2237,11 +2260,13 @@
     pushImpact(cx, cy, 0.34, 60);
     gain(60 + e.word.length * 8 + Math.min(60, G.combo * 2), cx, cy - 16, '#fde68a', 21);
     AudioSys.sfx('boom');
-    ensureDaily();
-    P.daily.kills++;
-    recordCheckin('kills', P.daily.kills);
-    dailyCheck();
-    if (!G.loop && G.kills >= G.goal && G.bossPhase === 'none') {
+    if (!G.god) {
+      ensureDaily();
+      P.daily.kills++;
+      recordCheckin('kills', P.daily.kills);
+      dailyCheck();
+    }
+    if (!G.loop && !G.endless && !G.god && G.kills >= G.goal && G.bossPhase === 'none') {
       G.bossPhase = 'pending';
       G.spawnTimer = Math.min(G.spawnTimer, 0.9);
       toast('目标达成 · <b>关卡旗舰</b> 来袭');
@@ -2249,18 +2274,26 @@
     updateHUD(true);
     refreshTarget();
     if (G.meaningMode) speakWord(e.word);
-    checkAch();
+    if (!G.god) checkAch();
   }
 
   function breach(e) {
     var idx = G.enemies.indexOf(e);
     if (idx >= 0) G.enemies.splice(idx, 1);
-    var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
-    st.m++;
-    srsReset(st);
-    G.stageTouched[e.word] = e.meaning || '';
+    if (!G.god) {
+      var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
+      st.m++;
+      srsReset(st);
+      G.stageTouched[e.word] = e.meaning || '';
+    }
     G.stageMiss[e.word] = (G.stageMiss[e.word] || 0) + 1;
     if (e.boss) G.stageBoss[e.word] = 1;
+    if (G.god && G.godInv) {
+      addFloat(BREACH_X + 34, laneY(e.lane) - 22, '无敌 · 免疫', '#fde68a', 14, 20);
+      AudioSys.sfx('shield');
+      refreshTarget();
+      return;
+    }
     var loss = e.boss ? CFG.bossBreachLoss : 1;
     G.lives -= loss;
     G.combo = 0;
@@ -2309,7 +2342,9 @@
     G.spawnTimer -= dt;
     if (G.spawnTimer <= 0) {
       spawnEnemy();
-      var base = Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4));
+      var base = G.endless ? Math.max(0.55, 2.6 - G.time * 0.022)
+        : (G.god ? Math.max(0.8, 2.6 / G.godSpeed)
+          : Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4)));
       if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
       G.spawnTimer = base * (0.85 + Math.random() * 0.3);
     }
@@ -2324,7 +2359,7 @@
       if (e.popT > 0) e.popT = Math.max(0, e.popT - dt);
       if (e.errT > 0) e.errT = Math.max(0, e.errT - dt);
       var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul;
-      e.x -= e.speed * m * dt;
+      if (!G.godFreeze) e.x -= e.speed * m * dt;
       if (e.x <= BREACH_X) breach(e);
     }
 
@@ -2411,6 +2446,29 @@
     G.queue = loopQueue();
     G.banner = { text: '第 ' + G.stage + ' 关 · 循环精学', sub: '把 ' + G.goal + ' 个词全部掌握（每个词连续答对 ' + MASTERY_NEED + ' 次）', t: 0, kind: 'stage' };
     updateHUD(true);
+  }
+  function setupGod() {
+    G.stageList = []; G.queue = [];
+    G.goal = 999999; G.kills = 0;
+    G.spawnTimer = 0.5;
+    G.banner = { text: 'GOD MODE', sub: '自由掌控 · 沙盒模式不写入任何进度', t: 0, kind: 'stage' };
+    syncGodUI();
+    updateHUD(true);
+  }
+  function setupEndless() {
+    G.stageList = []; G.queue = [];
+    G.goal = 999999; G.kills = 0;
+    G.spawnTimer = 0.5; G.endlessWave = 1;
+    G.banner = { text: 'ENDLESS', sub: '无尽挑战 · 敌机持续加速，撑到最后一刻', t: 0, kind: 'stage' };
+    updateHUD(true);
+  }
+  function syncGodUI() {
+    $('godInv').textContent = G.godInv ? 'ON' : 'OFF';
+    $('godInv').classList.toggle('on', G.godInv);
+    $('godFreezeBtn').textContent = G.godFreeze ? 'ON' : 'OFF';
+    $('godFreezeBtn').classList.toggle('on', G.godFreeze);
+    $('godSpeedV').textContent = G.godSpeed.toFixed(1) + '×';
+    $('godSpeed').value = Math.round(G.godSpeed * 100);
   }
   function endRound() {
     var mastered = loopMasteredCount();
@@ -3114,7 +3172,7 @@
   var isTouch = false;
   try { isTouch = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
 
-  var dispScore = 0, lastCombo = -1, lastMult = -1, lastLives = -1, lastKills = -1, lastStage = -1, lastBoss = null, lastGoal = -1;
+  var dispScore = 0, lastCombo = -1, lastMult = -1, lastLives = -1, lastKills = -1, lastStage = -1, lastBoss = null, lastGoal = -1, lastDestroyed = -1, lastWave = -1;
   var elSlots = $('wordSlots'), slotErr = false;
 
   // 底部输入槽：显示当前锁定单词的字母进度（已拼 / 待拼 / 未拼）
@@ -3153,18 +3211,27 @@
       }
       lastCombo = G.combo; lastMult = m;
     }
-    if (G.stage !== lastStage || G.loop) { elHudStage.textContent = G.loop ? 'STAGE ' + G.stage + ' · R' + G.round : 'STAGE ' + G.stage; lastStage = G.stage; }
+    if (G.stage !== lastStage || G.loop || G.god || G.endless) {
+      elHudStage.textContent = G.god ? 'GOD MODE' : (G.endless ? 'ENDLESS · W' + G.endlessWave : (G.loop ? 'STAGE ' + G.stage + ' · R' + G.round : 'STAGE ' + G.stage));
+      lastStage = G.stage;
+    }
     var bossOn = G.bossPhase !== 'none';
-    if (bossOn !== lastBoss || G.kills !== lastKills || G.goal !== lastGoal) {
+    if (bossOn !== lastBoss || G.kills !== lastKills || G.goal !== lastGoal || G.destroyed !== lastDestroyed || G.endlessWave !== lastWave) {
       elGoalBox.classList.toggle('boss', bossOn);
-      if (bossOn) {
+      if (G.god) {
+        elGoalText.textContent = '沙盒 · ' + G.destroyed + ' 词';
+        elGoalFill.style.width = '100%';
+      } else if (G.endless) {
+        elGoalText.textContent = 'W' + G.endlessWave + ' · ' + G.destroyed + ' 词';
+        elGoalFill.style.width = (G.destroyed % 15) / 15 * 100 + '%';
+      } else if (bossOn) {
         elGoalText.textContent = G.bossPhase === 'pending' ? '旗舰来袭…' : (G.bossPhase === 'active' ? '击毁旗舰' : '旗舰击毁');
         elGoalFill.style.width = '100%';
       } else {
         elGoalText.textContent = G.kills + ' / ' + G.goal;
         elGoalFill.style.width = Math.min(100, G.kills / G.goal * 100) + '%';
       }
-      lastBoss = bossOn; lastKills = G.kills; lastGoal = G.goal;
+      lastBoss = bossOn; lastKills = G.kills; lastGoal = G.goal; lastDestroyed = G.destroyed; lastWave = G.endlessWave;
     }
     if (G.lives !== lastLives) {
       var h = '', i;
@@ -3184,24 +3251,30 @@
   }
 
   function startStage(stage) {
-    var pool = buildPool();
-    if (!campaignStageWords(campaignBook(), stage).length && !pool.length) {
+    var pool = buildPool(), mode = P.settings.playMode;
+    if ((!campaignStageWords(campaignBook(), stage).length && !pool.length) ||
+        ((mode === 'god' || mode === 'endless') && !pool.length)) {
       toast('请先在「词库与导入」中启用至少一个词库'); return;
     }
     AudioSys.sfx('ui');
-    touchStreak();
+    if (mode !== 'god') touchStreak();
     ensureDaily();
     G.reduceMotion = !!P.settings.reduceMotion;
     resetGame(stage, pool);
-    if (P.settings.playMode === 'loop') setupLoop();
+    G.god = mode === 'god'; G.endless = mode === 'endless';
+    G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
+    if (mode === 'loop') setupLoop();
+    if (mode === 'god') setupGod();
+    if (mode === 'endless') setupEndless();
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
     show(overlays.map, false); show(overlays.cal, false); show(overlays.lv, false); stopPreviewRead(); show(overlays.preview, false);
+    show($('godPanel'), G.god);
     show(elHud, true);
     G.state = 'playing';
     dispScore = 0; elScore.textContent = '0';
-    lastCombo = -1; lastMult = -1; lastLives = -1; lastKills = -1; lastStage = -1; lastBoss = null; lastGoal = -1;
+    lastCombo = -1; lastMult = -1; lastLives = -1; lastKills = -1; lastStage = -1; lastBoss = null; lastGoal = -1; lastDestroyed = -1; lastWave = -1;
     AudioSys.init();
     AudioSys.musicTempo(104 + Math.round(Math.min(40, 26 * Math.log(1 + (G.stage - 1) / 4))));
     if (G.musicOn) AudioSys.musicStart();
@@ -3367,17 +3440,27 @@
     stopSpeech(); AudioSys.musicStop();
     var total = G.lettersCorrect + G.lettersWrong;
     var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
-    var xpGain = Math.round(G.score * 0.08) + G.stage * 3;
+    var xpGain = G.god ? 0 : (Math.round(G.score * 0.08) + G.stage * 3);
     var lvBefore = P.level;
-    addXP(xpGain);
-    var nr = G.score > P.bestScore;
-    if (nr) P.bestScore = G.score;
-    P.totalScore += G.score;
-    P.plays++;
-    if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
-    if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
-    persist();
-    checkAch();
+    if (!G.god) addXP(xpGain);
+    var nr = false;
+    if (G.endless) {
+      var e = P.endless;
+      nr = G.score > e.bestScore || G.destroyed > e.bestKills;
+      e.bestScore = Math.max(e.bestScore, G.score);
+      e.bestTime = Math.max(e.bestTime, Math.round(G.time));
+      e.bestKills = Math.max(e.bestKills, G.destroyed);
+      e.bestCombo = Math.max(e.bestCombo, G.maxCombo);
+    } else nr = G.score > P.bestScore;
+    if (!G.god) {
+      if (!G.endless && nr) P.bestScore = G.score;
+      P.totalScore += G.score;
+      P.plays++;
+      if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
+      if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
+      persist();
+      checkAch();
+    }
     var leveled = P.level > lvBefore;
 
     $('stScore').textContent = fmtNum(G.score);
@@ -3385,11 +3468,14 @@
     $('stCombo').textContent = G.maxCombo;
     $('stAcc').textContent = acc + '%';
     $('stLetters').textContent = G.lettersCorrect;
-    $('stGoal').textContent = Math.min(G.kills, G.goal) + ' / ' + G.goal;
+    $('overTitle').textContent = G.endless ? '无尽挑战结束' : (G.god ? '沙盒结束' : '战机坠毁');
+    $('stGoal').textContent = G.endless ? Math.round(G.time) + ' 秒' : (G.god ? '沙盒' : Math.min(G.kills, G.goal) + ' / ' + G.goal);
     $('rankTitle').textContent = rankName(P.level);
     show($('newRecord'), nr);
     var sub = nr ? '刷新了个人最佳，下一局守住它。' : '再来一次，把没拼完的词拿下。';
-    if (!nr) {
+    if (G.endless) sub = nr ? '刷新了无尽模式最佳记录！' : '坚持了 ' + Math.round(G.time) + ' 秒 · 击毁 ' + G.destroyed + ' 词，再来一局！';
+    else if (G.god) sub = '沙盒模式不写入战绩，切换玩法即可正常记录进度。';
+    else if (!nr) {
       if (G.bossPhase === 'active' || G.bossPhase === 'pending' || G.bossPhase === 'done') sub = '距离通关只差击落关卡旗舰，再来一次！';
       else if (G.kills < G.goal) sub = '还差 ' + (G.goal - G.kills) + ' 个单词就达成目标，再来一次！';
       if (acc >= 78 && acc < 85) sub += ' 正确率再高 ' + (85 - acc) + '% 即可多拿 1 星。';
@@ -3397,8 +3483,11 @@
     }
     $('overSub').textContent = sub;
     renderReview('overReview', pendingWords(), Object.keys(G.stageTouched).length);
-    G.shareText = '【拼词战机】第 ' + G.stage + ' 关 · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo +
-      ' · 进度 ' + Math.min(G.kills, G.goal) + '/' + G.goal + ' · Lv.' + P.level + ' ' + rankName(P.level);
+    G.shareText = G.endless
+      ? '【拼词战机】无尽模式 · 得分 ' + G.score + ' · 击毁 ' + G.destroyed + ' 词 · 存活 ' + Math.round(G.time) +
+        ' 秒 · 最高连击 ' + G.maxCombo + ' · Lv.' + P.level + ' ' + rankName(P.level)
+      : '【拼词战机】第 ' + G.stage + ' 关 · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo +
+        ' · 进度 ' + Math.min(G.kills, G.goal) + '/' + G.goal + ' · Lv.' + P.level + ' ' + rankName(P.level);
     $('overXp').textContent = '+' + xpGain + ' EXP';
     $('overLv').textContent = 'Lv.' + P.level + ' · ' + rankName(P.level);
     $('overXpText').textContent = P.xp + ' / ' + xpNeed(P.level);
@@ -3424,6 +3513,7 @@
     show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(elHud, false);
     show(elOd, false);
+    show($('godPanel'), false);
     show(overlays.home, true);
     renderHome();
     updateHUD(true);
@@ -3713,8 +3803,51 @@
   $('playSeg').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('button') : null;
     if (!b) return;
-    P.settings.playMode = b.getAttribute('data-play') === 'loop' ? 'loop' : 'stage';
+    var mode = b.getAttribute('data-play');
+    P.settings.playMode = ['stage', 'loop', 'god', 'endless'].indexOf(mode) >= 0 ? mode : 'stage';
     persist(); AudioSys.sfx('ui'); renderHome();
+  });
+  $('godHide').addEventListener('click', function () {
+    var body = $('godBody'), hidden = body.classList.toggle('hidden');
+    this.textContent = hidden ? '+' : '－';
+  });
+  $('godInv').addEventListener('click', function () { G.godInv = !G.godInv; syncGodUI(); AudioSys.sfx('ui'); });
+  $('godFreezeBtn').addEventListener('click', function () { G.godFreeze = !G.godFreeze; syncGodUI(); AudioSys.sfx('ui'); });
+  $('godSpeed').addEventListener('input', function () { G.godSpeed = this.value / 100; syncGodUI(); });
+  $('godClear').addEventListener('click', function () {
+    G.enemies.length = 0; G.target = null; stopSpeech(); refreshTarget();
+    AudioSys.sfx('boom'); toast('已清空场上敌机');
+  });
+  $('godRefill').addEventListener('click', function () {
+    G.lives = CFG.lives; updateHUD(true); AudioSys.sfx('star'); toast('生命已补满');
+  });
+  $('godSpawn').addEventListener('click', function () {
+    var w = String($('godWord').value || '').trim().toLowerCase();
+    if (!/^[a-z]{2,12}$/.test(w)) { toast('请输入 2–12 位英文字母'); return; }
+    var pool = enabledPool(), meaning = '', i;
+    for (i = 0; i < pool.length; i++) if (pool[i][0] === w) { meaning = pool[i][1]; break; }
+    var lane = (Math.random() * LANES) | 0;
+    G.enemies.push({ word: w, meaning: meaning, bank: 'custom', lane: lane, x: W + 34,
+      w: enemyWidth(w, meaning, false), h: 56, typed: 0, slow: 0, hitFlash: 0,
+      errs: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(1) * G.godSpeed });
+    if (!G.target) refreshTarget();
+    $('godWord').value = '';
+    AudioSys.sfx('ui'); toast('已刷出 <b>' + esc(w) + '</b>');
+  });
+  $('godJump').addEventListener('click', function () {
+    var n = parseInt($('godStage').value, 10);
+    if (!isFinite(n) || n < 1 || n > 999) { toast('请输入 1–999 的关号'); return; }
+    G.stage = n; G.stageList = []; G.queue = []; G.goal = 999999; G.kills = 0;
+    G.enemies.length = 0; G.target = null; G.bossPhase = 'none'; G.pendingClear = 0;
+    G.spawnTimer = 0.4;
+    G.banner = { text: 'STAGE ' + n, sub: '上帝模式 · 自由跳关', t: 0, kind: 'stage' };
+    stopSpeech(); refreshTarget(); updateHUD(true);
+    AudioSys.sfx('ui'); toast('已跳转至第 ' + n + ' 关');
+  });
+  $('godExit').addEventListener('click', function () {
+    G.state = 'menu'; stopSpeech(); AudioSys.musicStop();
+    show($('godPanel'), false); show(elHud, false);
+    show(overlays.home, true); AudioSys.sfx('ui'); renderHome();
   });
 
   $('rdNext').addEventListener('click', function () {

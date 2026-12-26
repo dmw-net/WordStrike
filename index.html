@@ -39,6 +39,18 @@
   <div class="od-badge hidden" id="odBadge">超频 ×2 · 敌机减速<span class="od-bar"><i id="odFill"></i></span></div>
   <div class="field-chip hidden" id="fieldChip">压制场 <b>×0.78</b></div>
   <div class="wordslots hidden" id="wordSlots"></div>
+  <div class="god-panel hidden" id="godPanel">
+    <div class="gp-head"><span class="gp-tag">GOD MODE</span><button class="icon-btn" id="godHide" title="收起/展开">－</button></div>
+    <div class="gp-body" id="godBody">
+      <div class="gp-row"><span>无敌</span><button class="gp-sw on" id="godInv" title="免疫漏线扣命">ON</button></div>
+      <div class="gp-row"><span>冻结敌机</span><button class="gp-sw" id="godFreezeBtn" title="暂停敌机移动">OFF</button></div>
+      <div class="gp-row"><span>速度 <b id="godSpeedV">1.0×</b></span><input type="range" id="godSpeed" min="30" max="200" value="100"></div>
+      <div class="gp-btns"><button class="btn-ghost sm" id="godClear">一键清屏</button><button class="btn-ghost sm" id="godRefill">补满生命</button></div>
+      <div class="gp-line"><input id="godWord" class="select" placeholder="输入要刷出的单词，如 resilience" autocomplete="off"><button class="btn-ghost sm" id="godSpawn">刷词</button></div>
+      <div class="gp-line"><input id="godStage" class="select" type="number" min="1" max="999" placeholder="跳至关号"><button class="btn-ghost sm" id="godJump">跳转</button></div>
+      <div class="gp-foot"><span>沙盒模式 · 不写入任何进度</span><button class="btn-ghost sm" id="godExit">退出</button></div>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 
   <!-- ===== 首页 ===== -->
@@ -111,6 +123,8 @@
               <div class="seg" id="playSeg">
                 <button data-play="stage" class="on">闯关</button>
                 <button data-play="loop">循环精学</button>
+                <button data-play="god">上帝模式</button>
+                <button data-play="endless">无尽模式</button>
               </div>
             </div>
             <div class="mode-row">
@@ -250,6 +264,8 @@
         <div class="how-card"><div class="t"><i class="teal"></i>循环精学</div><p>首页「玩法」切到<b>循环精学</b>：本关词表反复刷，每轮只出未掌握的词，轮次越快；全部掌握才算完成，轮间可提前结算。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>自适应遗忘曲线</div><p>已掌握的词以「复习」标记回归，间隔按本次回忆质量自适应：一次拼对间隔 ×难度系数，拼错会降系数，漏线则重置为 1 天。每关最多插 4 个到期复习词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>打卡日历</div><p>点首页「连续天数」打开月历：每日完成任意任务即打卡，满勤点亮金星；连续 3 天送 1 张补签卡可补签近 30 天，并查看未来 7 天复习量。</p></div>
+        <div class="how-card"><div class="t"><i class="gold"></i>上帝模式</div><p>首页「玩法」切到上帝模式：右下角控制台可开关无敌、冻结敌机、调节速度、一键清屏、补满生命、刷出指定单词与自由跳关；沙盒不写入任何进度。</p></div>
+        <div class="how-card"><div class="t"><i class="rose"></i>无尽模式</div><p>敌机从当前启用词库持续涌来，速度与密度随时间不断上升，每击毁 15 词进入下一波；生命归零结算，记录最佳得分、存活时长、击毁数与连击。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>错词复现</div><p>曾漏掉的单词会更高频出现，已掌握的单词出现频率降低，帮助巩固薄弱词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>每日挑战</div><p>每天 3 个小任务（击毁 10 词 / 通关 1 关 / 15 连击），完成即领经验；连续游玩会累计「连续天数」。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>错词本</div><p>首页词库栏的「错词本」可一键开启：只出你漏过且尚未掌握的单词，专攻薄弱项。</p></div>
@@ -315,7 +331,7 @@
   <div class="overlay hidden" id="overScreen">
     <div class="sheet">
       <div class="rank-row"><span class="rank" id="rankTitle">见习飞行员</span><span class="nr hidden" id="newRecord">新纪录</span></div>
-      <h2>战机坠毁</h2>
+      <h2 id="overTitle">战机坠毁</h2>
       <p class="sub" id="overSub">再来一次，把没拼完的词拿下。</p>
       <div class="review-box hidden" id="overReview"></div>
       <div class="grid">

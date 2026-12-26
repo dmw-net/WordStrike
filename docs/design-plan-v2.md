@@ -502,3 +502,16 @@ dist/               # 生成物，已 gitignore
 | 存档 | `dataVer` 5→6，旧档自动补 `checkins`/`makeup` 字段 |
 
 验证：新档与带 6 天打卡/4 词到期种子档渲染正确；补签写入并连续天数 5→6；SM-2 连续 q=5/5/3 → 间隔 3/8/22 天、ease 2.6/2.7/2.55，q=1 → iv=0、s=0、lapses=1；翻月与 Esc 正常；桌面/竖屏/矮横屏截图核对并收紧补签格视觉。
+
+---
+
+### v1.9（已实施）：上帝模式与无尽模式
+
+| 项 | 实现 |
+|---|---|
+| 上帝模式 | 首页玩法新增第 3 项；右下角浮动控制台 `#godPanel`（可折叠）：无敌开关（默认 ON，漏线免疫不扣命）、冻结敌机、速度 0.3–2.0×、一键清屏、补满生命、刷出指定单词、跳至任意关号（1–999）、退出；`G.god` 时 `destroyEnemy`/`breach`/`gameOver` 全部跳过 P.words、P.kills、P.daily、checkins、XP、成就与战役进度写入，纯沙盒 |
+| 无尽模式 | 首页玩法新增第 4 项；从启用词库持续随机出词，`goal=999999` 不触发旗舰；速度 `stageSpeed(1)×(1+time×0.012)`、刷新 `max(0.55, 2.6-time×0.022)` 持续加速，每击毁 15 词进入 WAVE n 并加分；结算显示「无尽挑战结束」、存活时长与最佳记录，写入 `P.endless` 但不污染关卡进度 |
+| 存档 | `dataVer` 6→7，新增 `P.endless = {bestScore, bestTime, bestKills, bestCombo}` |
+| 界面 | 玩法分段控件扩为 4 项；HUD 标签区分 GOD MODE / ENDLESS·Wn；玩法说明新增两张卡片 |
+
+验证：4 玩法按钮与首页文案；上帝模式冻结/调速/刷词/跳关/清屏/无敌漏线均生效，退出后 P.kills/xp/cleared 均为 0；无尽模式 0 报错、结算写入 best 记录且 cleared=0；修复 `.god-panel.hidden` 与 `.gp-body.hidden` 缺少 display:none 导致面板在无尽模式仍显示的问题。
