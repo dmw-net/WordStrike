@@ -1,123 +1,106 @@
 # 拼词战机 · Word Strike
 
-把「听音拼写」变成射击玩法的英语单词战机游戏。单词敌机沿 5 条航道逼近，战机所在航道**循环播放**该词发音；跟着读音拼写，每敲对一个字母敌机受击减速，拼完整词直接击毁。
+![logo](docs/images/logo.svg) **简体中文** | [English](#english)　[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#版本航迹)
 
-零外部依赖、纯前端、离线可玩，内嵌 **7 本词书 33,266 词**、音标 / 考试标签 / 词形变化与 11,133 条英中例句。
+把「听音拼写」变成一场空战：单词敌机沿 5 条航道逼近，战机所在航道循环朗读该词，拼对一个字母就打一发减速弹，拼完整词直接击落。
 
----
-
-## 快速开始
-
-| 方式 | 操作 | 适用 |
-|---|---|---|
-| **双击启动（推荐）** | 双击 `start-lan.bat` | Windows 一键起局域网服务，手机/平板同 Wi-Fi 可直接玩 |
-| **本地直开** | 浏览器打开 `index.html` | 单机，无需 Node、无需联网 |
-| **单文件版** | 打开 `dist/index.html` | 发给别人、拷贝到 U 盘，单文件即完整游戏 |
-| **命令行服务** | `node tools/serve.js`（默认端口 `37621`，可 `node tools/serve.js 9000` 指定） | 局域网调试；服务只白名单开放 `index.html / src / data / docs` |
-
-> 发音使用浏览器 `speechSynthesis`，推荐 Chrome / Edge；首次进入/interaction 后即可循环朗读。
+> **不止是套了层皮的背词软件。** 用「听 → 辨 → 拼 → 击落 → 复习」的闭环，把单词打进肌肉记忆。
 
 ---
 
-## 怎么玩
+## 双击出击[![](docs/images/rails/p-launch.svg)](#双击出击)
+
+**不想装任何东西？** 三条路径，挑一条起飞。
+
+- **Windows 双击启动**　双击 [`start-lan.bat`](start-lan.bat)，自动起本地服务并打印局域网地址；浏览器打开 `http://localhost:37621` 即可，同 Wi-Fi 的手机、平板可直接访问。
+- **单文件版**　直接打开 [`dist/index.html`](dist/index.html)。所有代码、词书、音标、例句全部内联在一个 HTML 里，发给别人、拷进 U 盘都能玩。
+- **源码直开**　用浏览器打开 [`index.html`](index.html)，无需 Node、无需服务器、无需联网，适合改代码边调边玩。
+
+> 发音由浏览器 `speechSynthesis` 调用系统语音包，推荐 Chrome / Edge；首次交互后即可循环朗读。
+
+## 局域网同玩[![](docs/images/rails/p-lan.svg)](#局域网同玩)
+
+同一 Wi-Fi 下，手机横屏、平板、电脑各玩各的，进度互不干扰。
+
+```bash
+node tools/serve.js              # 默认端口 37621
+node tools/serve.js 9000         # 端口被占用时自定义
+```
+
+服务零依赖，只白名单开放 `index.html / src / data / docs`；终端会打印本机与局域网访问地址。端口 `37621` 特意避开常见服务端口。
+
+## 核心能力[![](docs/images/rails/p-core.svg)](#核心能力)
+
+**航道交火**　锁定目标每拼对 1 字母降到 0.28× 速，其余在场敌机也吃 ×0.78 压制场；12 连击触发 4 秒超频，全场减速 45%、得分翻倍。旗舰带护盾，第 3 / 7 / 9 / 11 关逐步引入双词同航道、护航、干扰、静默航道。
+
+**词书战役**　7 本词书（初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT）共 **33,266 词**，按 BNC / COCA 词频从高到低每 20 词切一关（四级 224 关），各书进度独立；自定义词表导入后自动并入主线末尾。
+
+**真正记住**　连续击毁 3 次且期间不漏线才算掌握；SM-2 简化遗忘曲线安排到期复习，漏词更高频回归。支持显示单词 / 听力挑战 / 看义拼词三种答题模式。
+
+**五种玩法**　闯关 · 循环精学 · 上帝模式（沙盒，无敌/冻结/调速/刷词/跳关）· 无尽模式（速度渐近封顶）· 周挑战（固定种子 30 词）。
+
+**学习闭环**　航线星图 · 关卡预习（连续朗读 / 遮词自测）· 单词本（音标 / 词形 / 英中例句）· 错词本复习 · 打卡日历与补签 · 未来 7 天复习量 · 学习报告 · 等级称号 · 13 项成就 · 每日挑战。
+
+[数据重建](data/README.md)　·　[设计方案](docs/design-plan-v2.md)　·　[键位速查](#键位速查)
+
+## 数据与隐私[![](docs/images/rails/p-shield.svg)](#数据与隐私)
+
+**纯本地运行，不联网、不上传、不 tracking。** 浏览器打开即用，没有账号、没有服务器、没有埋点。
+
+- 进度保存在 `localStorage['wordstrike.v2']`，只存关卡星级、掌握与复习状态、打卡、成就与设置；词书正文不进存档。
+- 局域网服务只提供静态文件，不写日志、不收集任何数据；各设备存档**各自独立**，不会自动同步。
+- 发音依赖浏览器与系统语音包，听感因设备而异；**云端自动同步未启用**，跨设备请用「设置 → 导出存档 / 导入存档」搬运 JSON。
+- 导入的自定义词、导出的存档都在你自己的设备上，请自行备份。
+
+## 键位速查[![](docs/images/rails/p-keys.svg)](#键位速查)
 
 | 按键 | 功能 |
 |---|---|
-| `↑` `↓` / `1`–`5` / 点击航道 | 切换战机所在航道（切换后循环朗读该航道敌机单词） |
-| 直接键入字母 | 拼写当前锁定目标；每对 1 字母敌机受击减速，拼完整词击毁 |
+| `↑` `↓` / `1`–`5` / 点击航道 | 切换战机航道，切换后循环朗读该航道敌机单词 |
+| 直接键入字母 | 拼写锁定目标；拼对减速，拼完整词击毁 |
 | `Space` | 重听当前单词 |
-| `Backspace` | 清空当前单词的已拼进度 |
-| `Enter` | 首页出击 / 结算页进入下一关 |
+| `Backspace` | 清空当前单词已拼进度 |
+| `Enter` | 首页出击 / 结算页继续 |
 | `Esc` | 关闭最上层弹层；游戏中暂停 / 恢复 |
 
-**核心机制**
-- **锁定与压制场**：拼对字母时锁定目标降到 0.28× 速，其余在场敌机也会短暂减速（×0.78，12 连击后 ×0.70）；停手约 0.7 秒恢复。
-- **连击与超频**：每 10 连击得分倍率 +1（最高 ×5）；每 12 连击触发 4 秒超频，全场减速 45%、得分翻倍。
-- **关卡旗舰**：打完本关词表后出现重型词舰，词为本关最长词，带 2 层护盾；每 5 关出现 3 层护盾的章末强化旗舰。
-- **机制阶梯**：第 3 关双词同航道、第 7 关护航旗舰、第 9 关干扰机、第 11 关静默航道，首次出现会提示。
+## 开发与自查[![](docs/images/rails/p-tool.svg)](#开发与自查)
 
----
-
-## 功能一览
-
-- **词书战役**：7 本词书（初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT）按 BNC/COCA 词频从高到低排序，每 20 词为一关（如四级 224 关），各词书进度独立；支持导入自定义词表（自动追加到主线末尾）。
-- **三种答题模式**：显示单词 / 听力挑战（隐藏字母只听音）/ 看义拼词（给释义与词性）。
-- **五种玩法**：闯关、循环精学（本关词全部掌握才算完成）、上帝模式（沙盒，无敌/冻结/调速/刷词/跳关）、无尽模式（速度与密度渐近封顶）、周挑战（每周固定种子 30 词，不影响主线）。
-- **真正记住单词**：连续击毁 3 次且期间不漏线才算掌握；SM-2 简化遗忘曲线安排到期复习，漏过的词更高频回归。
-- **学习闭环**：航线星图、关卡预习（连续朗读 / 遮词自测 / 标记已掌握）、单词本（错词/未掌握/已掌握 + 音标/词形/例句）、错词本复习模式、打卡日历（连续天数、补签卡、未来 7 天复习量）、学习报告、等级称号、13 项成就、每日挑战。
-- **界面**：v4.0 Launchpad 极简启动页，设置收敛进「出击配置」弹层；窄屏主 CTA 固定在屏幕底部拇指热区，宽屏/横屏自适应；支持 4 种战机涂装与动效强弱切换。
-
----
-
-## 目录结构
-
-```
-index.html          入口与全部 UI 结构
-src/
-  style.css         设计令牌与全响应式样式
-  app.js            游戏主逻辑、渲染、音频、存档与界面交互
-  books.js          7 本词书（window.__BOOKS）
-  order.js          词频排名（window.__RANK）
-  dict.js           音标/标签/词形（window.__DICT）
-  sent.js           英中例句（window.__SENT）
-data/
-  README.md         数据来源、清洗规则与重建步骤
-  build_*.js        词书/词典/词频/例句构建脚本
-  books/*.txt       清洗后的词表文本
-tools/
-  build.js          内联 src/* 生成 dist/index.html（--verify 校验）
-  serve.js          零依赖局域网静态服务
-  smoke.js          无头 Chrome 冒烟回归（--quick 跳过完整通关）
-start-lan.bat       Windows 双击启动局域网服务
-docs/
-  design-plan-v2.md 详细设计与迭代方案
-```
-
----
-
-## 存档与跨设备
-
-- 进度保存在浏览器 `localStorage['wordstrike.v2']`，包含关卡星级、掌握与 SRS 状态、每日打卡、成就、设置等；词书正文不进存档。
-- **设置 → 导出存档 / 导入存档** 可在设备间搬运进度（JSON 文件）。
-- 局域网模式下各设备存档**各自独立**，不会自动同步；跨设备请使用导入导出。
-
----
-
-## 开发命令
+源码分层清晰，零第三方运行时依赖；改完执行下面两条即可确认无回归：
 
 ```bash
-node tools/build.js --verify     # 生成并校验单文件 dist/index.html
-node tools/serve.js              # 启动局域网服务（默认 37621）
-node tools/smoke.js --quick      # 13 项快速冒烟回归
-node tools/smoke.js              # 含完整通关的全量回归
+node tools/build.js --verify     # 内联 src/* 生成 dist/index.html 并校验
+node tools/smoke.js --quick      # 无头 Chrome 跑 13 项快速冒烟
+node tools/smoke.js              # 含「完整通关」的全量回归
 ```
 
-数据重建（仅在更新词库时执行，详见 `data/README.md`）：
+- 界面与样式：`index.html` + `src/style.css`（v4.0 Launchpad，设置收敛进出击配置弹层；窄屏主 CTA 吸底）
+- 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
+- 数据重建脚本与原始语料说明见 [`data/README.md`](data/README.md)
 
-```bash
-cd data
-node build_books.js --apply      # 重建 src/books.js
-node build_dict.js --apply       # 重建 src/dict.js（需 data/kb/_ecdict.csv）
-node build_rank.js --apply       # 重建 src/order.js（需 data/kb/_ecdict.csv）
-node build_sent.js --apply       # 重建 src/sent.js（需 data/kb/tatoeba/）
-```
-
----
-
-## 数据来源与许可
+## 数据来源与许可[![](docs/images/rails/p-license.svg)](#数据来源与许可)
 
 | 数据 | 来源 | 许可 |
 |---|---|---|
-| 7 本词书 | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
+| 7 本词书（33,266 词） | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
 | 音标 / 考试标签 / 词形 / BNC·COCA 词频 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT) | MIT |
-| 英中例句 | [Tatoeba](https://tatoeba.org/) | CC-BY 2.0 FR |
+| 英中例句（11,133 句对） | [Tatoeba](https://tatoeba.org/) | CC-BY 2.0 FR |
 
-原始大文件（`data/kb/_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 `data/README.md` 自行下载重建。
+原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 
----
+## 版本航迹[![](docs/images/rails/p-star.svg)](#版本航迹)
 
-## 已知限制
+- **v4.0**　Launchpad 重构：主视觉优先，设置收敛进出击配置弹层；弹层动态置顶、Esc 统一按最上层关闭
+- **v3.1**　移动优先：窄屏「开始战斗」改为底部吸底出击栏，适配安全区
+- **v2.3**　词书与词库合一为单一选择维度；ECDICT 音标 / 词性 / 例句全覆盖
+- **v2.0–v2.2**　P0 渲染预算优化、章节主题、HUD 图标化、涂装、战报图片、周挑战
+- **v1.9**　上帝模式 / 无尽模式；速度渐近封顶 210、刷新平滑趋近 0.8s
+- **v1.0–v1.8**　词频战役、关卡地图、预习、日历打卡、遗忘曲线、等级预览、局域网服务
 
-- 语音合成与音效听感依赖浏览器/系统语音包，需在实机确认；无头环境无法验证听感。
-- 暂不提供云端自动同步，跨设备通过存档 JSON 导入导出。
-- 词频排序对少量冷僻词缺失 BNC/COCA 排名，按字母序排在该词书末尾。
+## English[![](docs/images/rails/p-en.svg)](#english)
+
+**Word Strike** is a zero-dependency, offline-first English vocabulary typing game. Words fly in as enemies along 5 lanes; your fighter loops the pronunciation of the word in its lane, and each correct letter slows the enemy before the final hit destroys it.
+
+- **7 built-in books / 33,266 words** from [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) (BSD-3-Clause), sorted by BNC/COCA frequency with ECDICT phonetics and Tatoeba bilingual examples.
+- **5 play modes**: Campaign, Loop Mastery, God Mode (sandbox), Endless (capped speed), Weekly Challenge.
+- **Local only**: progress lives in `localStorage`; export/import JSON to move between devices.
+- **Quick start**: double-click `start-lan.bat` (Windows), open `index.html`, or open the single-file `dist/index.html`.
