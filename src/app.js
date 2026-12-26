@@ -3908,20 +3908,28 @@
   window.addEventListener('keydown', function (ev) {
     var k = ev.key;
     var tag = ev.target && ev.target.tagName;
-    if (tag === 'TEXTAREA') return;
+    if (tag === 'TEXTAREA' && k !== 'Escape') return;
     if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
 
     if (k === 'Escape') {
-      if (!overlays.lv.classList.contains('hidden')) { show(overlays.lv, false); return; }
-      if (!overlays.cal.classList.contains('hidden')) { show(overlays.cal, false); return; }
-      if (!overlays.config.classList.contains('hidden')) { show(overlays.config, false); return; }
-      if (!overlays.daily.classList.contains('hidden')) { show(overlays.daily, false); return; }
-      if (!overlays.preview.classList.contains('hidden')) { stopPreviewRead(); show(overlays.preview, false); return; }
-      if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
-      if (!overlays.lib.classList.contains('hidden')) { show(overlays.lib, false); return; }
-      if (!overlays.ach.classList.contains('hidden')) { show(overlays.ach, false); return; }
-      if (!overlays.how.classList.contains('hidden')) { show(overlays.how, false); return; }
-      if (G.state === 'playing' || G.state === 'paused') { ev.preventDefault(); togglePause(); }
+      ev.preventDefault();
+      // 统一按「最上层可见弹层」关闭，避免不同弹层 Esc 行为不一致
+      var vis = [].filter.call(document.querySelectorAll('.overlay'), function (e) { return !e.classList.contains('hidden'); });
+      vis.sort(function (a, b) {
+        var za = parseInt(a.style.zIndex, 10) || parseInt(getComputedStyle(a).zIndex, 10) || 10;
+        var zb = parseInt(b.style.zIndex, 10) || parseInt(getComputedStyle(b).zIndex, 10) || 10;
+        return zb - za;
+      });
+      var top = vis[0];
+      if (top && top.id !== 'homeScreen' && top.id !== 'clearScreen' && top.id !== 'overScreen' && top.id !== 'roundScreen') {
+        if (top.id === 'pauseScreen') { togglePause(); return; }
+        if (top.id === 'previewScreen') stopPreviewRead();
+        if (top.id === 'libScreen') renderHome();
+        show(top, false);
+        AudioSys.sfx('ui');
+        return;
+      }
+      if (G.state === 'playing' || G.state === 'paused') togglePause();
       return;
     }
     if (G.state === 'menu' && !overlays.preview.classList.contains('hidden')) {
