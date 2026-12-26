@@ -51,9 +51,9 @@ node build_books.js --apply    # 同时写回 ../index.html（替换 window.__BO
 
 ## 词典数据（音标 / 考试标签 / 词形变化）
 
-- 来源：[skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)（MIT），原始文件 `kb/_ecdict.csv`（约 58MB，未纳入 git，可用 `curl -o data/kb/_ecdict.csv https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv` 重新下载）
+- 来源：[skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)（MIT），原始文件 `kb/_ecdict.csv`（66,009,548 字节 / 770,612 行，未纳入 git，下载后务必核对大小，截断会丢失 t–z 段），可用 `curl -o data/kb/_ecdict.csv https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv` 重新下载）
 - `build_dict.js`：扫描 ECDICT，按 7 本词书顺序抽取 `音标|考试标签|词形变化`，内嵌为 `window.__DICT`（与 `window.__BOOKS` 平行数组，不重复存单词）
   - 考试标签压缩：z 中考 / g 高考 / 4 四级 / 6 六级 / k 考研 / t 托福 / i 雅思 / e GRE
   - 词形变化保留 s 复数 / p 过去式 / d 过去分词 / i 现在分词 / 3 三单 / r 比较级 / t 最高级，最多 4 项、总长 ≤40
-- 覆盖率（33,266 条词条）：音标 29,337（88%）、标签 26,617（80%）、词形 23,081（69%）
+- 覆盖率（33,266 条词条）：音标 32,947（99.0%）、标签 29,840（89.7%）、词形 25,646（77.1%）；仅 166 条无词典数据
 - 用法：`node build_dict.js`（统计） / `node build_dict.js --apply`（写回 index.html）
