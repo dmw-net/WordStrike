@@ -1384,3 +1384,10 @@
     .launch-ship { width: 30px; height: 30px; }
     .home-app .foot { display: none; }
   }
+
+  /* v4.0b：矮屏单词详情操作按钮吸底，避免「记住了/还模糊」落到滚动区外 */
+  @container (max-height: 520px) {
+    #wordScreen .wd-actions { position: sticky; bottom: -8px; z-index: 2;
+      padding: 8px 0 6px; margin: 4px -2px 0;
+      background: linear-gradient(180deg, transparent, rgba(8, 13, 27, .96) 28%); }
+  }
