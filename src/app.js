@@ -1436,6 +1436,50 @@
     p.timer = setTimeout(previewReadNext, 1000);
   }
 
+  /* =====================================================================
+     等级档案预览
+     ===================================================================== */
+  var RANK_TIERS = [
+    { min: 1, max: 2, name: '见习飞行员' },
+    { min: 3, max: 5, name: '初级飞行员' },
+    { min: 6, max: 9, name: '中级飞行员' },
+    { min: 10, max: 14, name: '高级飞行员' },
+    { min: 15, max: 99, name: '王牌飞行员' }
+  ];
+  function xpCumulative(level) {
+    var s = 0;
+    for (var i = 1; i < level; i++) s += xpNeed(i);
+    return s;
+  }
+  function openLevel() {
+    renderLevel();
+    show(overlays.lv, true);
+    AudioSys.sfx('ui');
+  }
+  function renderLevel() {
+    var lv = P.level, need = xpNeed(lv), pct = clamp(P.xp / need * 100, 0, 100);
+    $('lvHero').innerHTML =
+      '<div class="big-lv">Lv.' + lv + '</div><div class="hi">' +
+      '<div class="t">' + rankName(lv) + '<small>累计 ' + (xpCumulative(lv) + P.xp) + ' EXP</small></div>' +
+      '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '<div class="s">' + P.xp + ' / ' + need + ' EXP · 距 Lv.' + (lv + 1) + ' 还需 ' + (need - P.xp) + ' EXP</div></div>';
+    var rh = '', i, t, st;
+    for (i = 0; i < RANK_TIERS.length; i++) {
+      t = RANK_TIERS[i];
+      st = lv > t.max ? 'done' : (lv >= t.min ? 'cur' : '');
+      rh += '<div class="lv-rank ' + st + '"><div class="rl">Lv.' + t.min + (t.max > t.min ? ' – ' + t.max : '') + '</div>' +
+        '<div class="rn">' + t.name + '</div><div class="rx">' + (st === 'done' ? '✓ 已达成' : (st === 'cur' ? '当前称号' : xpCumulative(t.min) + ' EXP')) + '</div></div>';
+    }
+    $('lvRanks').innerHTML = rh;
+    var top = Math.max(15, Math.min(20, lv)), ph = '';
+    for (i = 1; i <= top; i++) {
+      st = i < lv ? 'done' : (i === lv ? 'cur' : '');
+      ph += '<div class="lv-p ' + st + '"><span>' + (st === 'done' ? '✓ ' : '') + 'Lv.' + i + '</span>' +
+        '<span class="need">' + (i < lv ? '达成' : xpNeed(i) + ' EXP') + '</span></div>';
+    }
+    $('lvPath').innerHTML = ph;
+  }
+
   function renderHome() {
     var totalSt = campaignTotalStages(), maxStage = Math.min(totalSt, P.cleared + 1);
     if (P.selStage < 1) P.selStage = 1;
@@ -1455,6 +1499,7 @@
     $('rankName').textContent = rankName(P.level);
     $('xpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%';
     $('xpText').textContent = P.xp + ' / ' + xpNeed(P.level) + ' EXP';
+    $('pilotBox').title = 'Lv.' + P.level + ' ' + rankName(P.level) + ' · 点击查看等级档案与经验来源';
 
     var today = dateStr();
     var sBox = $('streakBox');
@@ -3151,7 +3196,7 @@
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
-    show(overlays.map, false); show(overlays.cal, false); stopPreviewRead(); show(overlays.preview, false);
+    show(overlays.map, false); show(overlays.cal, false); show(overlays.lv, false); stopPreviewRead(); show(overlays.preview, false);
     show(elHud, true);
     G.state = 'playing';
     dispScore = 0; elScore.textContent = '0';
@@ -3393,6 +3438,7 @@
     if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
 
     if (k === 'Escape') {
+      if (!overlays.lv.classList.contains('hidden')) { show(overlays.lv, false); return; }
       if (!overlays.cal.classList.contains('hidden')) { show(overlays.cal, false); return; }
       if (!overlays.preview.classList.contains('hidden')) { stopPreviewRead(); show(overlays.preview, false); return; }
       if (!overlays.map.classList.contains('hidden')) { show(overlays.map, false); return; }
@@ -3485,6 +3531,8 @@
   });
   $('openMap').addEventListener('click', openMap);
   $('streakBox').addEventListener('click', openCalendar);
+  $('pilotBox').addEventListener('click', openLevel);
+  $('lvClose').addEventListener('click', function () { show(overlays.lv, false); AudioSys.sfx('ui'); });
   $('calClose').addEventListener('click', function () { show(overlays.cal, false); AudioSys.sfx('ui'); });
   $('calPrev').addEventListener('click', function () {
     calState.m--; if (calState.m < 0) { calState.m = 11; calState.y--; }
@@ -3830,7 +3878,7 @@
   });
 
   // 点击遮罩空白处关闭弹窗
-  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen', 'calScreen'].forEach(function (id) {
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen', 'calScreen', 'levelScreen'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) {
       if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); if (id === 'previewScreen') stopPreviewRead(); }
     });
@@ -3849,7 +3897,7 @@
   overlays = { home: $('homeScreen'), lib: $('libScreen'), ach: $('achScreen'), how: $('howScreen'),
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
-    map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen') };
+    map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen'), lv: $('levelScreen') };
 
   loadProfile();
   syncCampaign();
