@@ -188,6 +188,7 @@
   .stage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .stage-title { font-size: 21px; font-weight: 700; color: #f8fafc; margin: 3px 0 3px; letter-spacing: .03em; }
   .stage-title b { font-family: var(--font-num); font-size: 24px; color: #7dd3fc; margin: 0 2px; }
+  .diff-label { font-family: var(--font-num); font-size: 9.5px; font-weight: 600; letter-spacing: .16em; color: var(--text-3); margin-left: 10px; vertical-align: 3px; }
   .diff { font-size: 12px; color: var(--gold); letter-spacing: 2px; margin-left: 6px; vertical-align: 2px; }
   .stage-goal { font-size: 12px; color: var(--text-2); line-height: 1.5; }
   .stage-best { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--text-2); }
@@ -200,10 +201,11 @@
   .stepper { display: flex; gap: 5px; flex: none; padding-top: 4px; }
   .stepper .icon-btn { font-size: 16px; width: 32px; height: 32px; padding: 0; line-height: 1; border-radius: 10px; }
   .bank-row, .mode-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
-  .bank-row .eyebrow, .mode-row .eyebrow { width: 28px; flex: none; }
+  .bank-row .eyebrow, .mode-row .eyebrow { width: 28px; flex: none; color: #8ea4c8; }
+  .bank-row, .mode-row { gap: 9px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px;
-    border: 1px solid var(--line); background: rgba(255, 255, 255, .025); color: var(--text-2); font-size: 12px;
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 9px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .025); color: var(--text-2); font-size: 11.5px;
     cursor: pointer; transition: all .15s; font-family: var(--font-ui); }
   .chip:hover { border-color: var(--line-2); color: #fff; }
   .chip .cnt { font-family: var(--font-num); font-size: 11px; color: var(--text-3); }
@@ -288,6 +290,20 @@
 
   /* ---- 成就 ---- */
   .ach-list { display: grid; gap: 7px; }
+  .lib-stat { display: inline-flex; align-items: center; gap: 6px; margin: 3px 0 5px; padding: 3px 10px; border-radius: 999px;
+    background: rgba(56, 189, 248, .09); border: 1px solid rgba(56, 189, 248, .22); font-size: 11px; color: #bae6fd; letter-spacing: .02em; }
+  .lib-stat b { font-family: var(--font-num); font-weight: 700; color: #7dd3fc; }
+  .lib-stat .sep { opacity: .4; }
+  .ach-sum { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px;    background: linear-gradient(90deg, rgba(245, 197, 107, .09), rgba(245, 197, 107, .02)); border: 1px solid rgba(245, 197, 107, .18); }
+  .ach-sum .n { font-family: var(--font-num); font-size: 19px; font-weight: 700; color: #fde3ac; line-height: 1; }
+  .ach-sum .t { font-size: 11.5px; color: #c9b58a; line-height: 1.4; }
+  .ach-sum .t b { color: #fde3ac; font-weight: 600; }
+  .ach-sum .bar { flex: 1; min-width: 60px; }
+  .ach-list { display: flex; flex-direction: column; gap: 6px; }
+  .pause-info { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .pause-info .pi { flex: 1; padding: 8px 6px; border-radius: 11px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); text-align: center; }
+  .pause-info .pi .k { display: block; font-size: 9.5px; letter-spacing: .08em; color: var(--text-3); margin-bottom: 3px; }
+  .pause-info .pi .v { font-family: var(--font-num); font-size: 15px; font-weight: 700; color: #e8f0ff; font-variant-numeric: tabular-nums; }
   .ach { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, .028); border: 1px solid rgba(255, 255, 255, .05); }
   .ach.on { border-color: rgba(245, 197, 107, .3); background: linear-gradient(100deg, rgba(245, 197, 107, .08), rgba(255, 255, 255, .02)); }
   .ach-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
@@ -433,7 +449,7 @@
     .star { width: 38px; height: 38px; }
   }
   /* ============ v5：大厅布局 / 输入槽 / 每日挑战 ============ */
-  .sheet.home { width: min(790px, 100%); }
+  .sheet.home { width: min(840px, 100%); }
   .brand-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
   .streak { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     padding: 6px 11px; border-radius: 12px; min-width: 58px; line-height: 1.1;
@@ -455,9 +471,13 @@
     animation: launchShine 3.6s ease-in-out infinite; }
   @keyframes launchShine { 0%, 100% { transform: translateX(-58%); } 50% { transform: translateX(58%); } }
   .launch .l-sub { font-family: var(--font-num); font-size: 10px; letter-spacing: .26em; color: rgba(255, 255, 255, .78); position: relative; }
+  .launch-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .launch-ship { position: relative; width: 44px; height: 44px; margin-bottom: 1px; flex: none;
+    filter: drop-shadow(0 5px 12px rgba(4, 10, 40, .38)); transition: transform .25s ease; }
+  .launch:hover .launch-ship { transform: translateX(4px); }
   .launch .l-main { font-size: 23px; font-weight: 800; letter-spacing: .16em; position: relative; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
-  .launch .l-key { position: relative; font-family: var(--font-num); font-size: 10px; letter-spacing: .08em; color: rgba(255, 255, 255, .72);
-    border: 1px solid rgba(255, 255, 255, .32); border-radius: 5px; padding: 1px 7px; }
+  .launch .l-key { position: relative; font-family: var(--font-num); font-size: 10px; letter-spacing: .08em; color: rgba(255, 255, 255, .82);
+    padding: 2px 9px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); margin-top: 2px; }
   .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
   .mini-grid .mini { padding: 8px 9px; }
   .mini-grid .mini .v { font-size: 16px; }
@@ -519,6 +539,7 @@
     .home-grid { display: flex; flex-direction: column; gap: 8px; }
     .home-main, .home-side { display: contents; }
     .launch { order: 1; min-height: 0; padding: 12px; flex-direction: row; gap: 10px; border-radius: 14px; }
+    .launch-ship { display: none; }
     .home-main .stage-card { order: 2; flex: none; }
     .daily { order: 3; }
     .mini-grid { order: 4; }
@@ -536,6 +557,7 @@
     .daily { padding: 6px 10px 4px; }
     .daily-item { padding: 3px 0; }
     .launch { min-height: 92px; }
+    .launch-ship { width: 32px; height: 32px; }
     .home-links { margin-top: 6px; }
     .sheet.home .foot, .sheet.home .rot-tip { display: none; }
   }
@@ -683,7 +705,7 @@
             <div class="stage-head">
               <div>
                 <div class="eyebrow">MISSION</div>
-                <div class="stage-title">第 <b id="selStage">1</b> 关 <span class="diff" id="stageDiff">★☆☆☆☆</span></div>
+                <div class="stage-title">第 <b id="selStage">1</b> 关<span class="diff-label">难度</span><span class="diff" id="stageDiff">★☆☆☆☆</span></div>
                 <div class="stage-goal" id="stageGoalText">击毁 8 个单词，并击落关卡旗舰（长单词）</div>
                 <div class="stage-best" id="stageBest"></div>
               </div>
@@ -708,6 +730,20 @@
         </div>
         <div class="home-side">
           <button class="btn-primary launch" id="startBtn">
+            <svg class="launch-art" viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="none" stroke="#fff">
+                <circle cx="100" cy="58" r="54" stroke-opacity=".08"/>
+                <circle cx="100" cy="58" r="40" stroke-opacity=".14" stroke-dasharray="2 7"/>
+                <circle cx="100" cy="58" r="26" stroke-opacity=".10"/>
+              </g>
+            </svg>
+            <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M41 24 L19 13.5 L24.5 24 L19 34.5 Z" fill="rgba(255,255,255,.96)"/>
+              <path d="M34 24 L23 18.6 L26.4 24 L23 29.4 Z" fill="rgba(255,255,255,.42)"/>
+              <path d="M14 24 L7 24" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M11 19.5 L5 19.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+              <path d="M11 28.5 L5 28.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
             <span class="l-sub" id="launchSub">STAGE 1</span>
             <span class="l-main" id="launchMain">开始战斗</span>
             <span class="l-key">Enter</span>
@@ -736,6 +772,7 @@
         <div>
           <div class="eyebrow">LEXICON</div>
           <h2>词库与导入</h2>
+          <div class="lib-stat" id="libStat"></div>
           <p class="sub" style="margin-bottom:0">开启的词书会合并进入关卡，同名词自动去重。内置 7 本词书（初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT），也支持批量导入自己的词表。</p>
           <p class="foot" id="srcNote" style="text-align:left;margin:6px 0 0"></p>
         </div>
@@ -779,6 +816,7 @@
         </div>
         <button class="icon-btn" id="achClose" title="关闭">✕</button>
       </div>
+      <div class="ach-sum" id="achSum"></div>
       <div class="ach-list" id="achList"></div>
     </div>
   </div>
@@ -820,6 +858,7 @@
       <div class="eyebrow">PAUSED</div>
       <h2>已暂停</h2>
       <p class="sub">喘口气，敌机停在原地等你。</p>
+      <div class="pause-info" id="pauseInfo"></div>
       <button class="btn-primary" id="resumeBtn">继续战斗</button>
       <div class="pause-opts">
         <button class="icon-btn" id="pVoiceBtn" title="单词发音">发音</button>
@@ -1803,6 +1842,12 @@
         '</div></div>';
     }
     $('bankGrid').innerHTML = html;
+    var ls = $('libStat');
+    if (ls) {
+      var en = 0;
+      for (i = 0; i < BANK_ORDER.length; i++) if (P.banks[BANK_ORDER[i]].enabled && bankCount(BANK_ORDER[i])) en++;
+      ls.innerHTML = '已启用 <b>' + en + '</b> 本词书<span class="sep">·</span>当前词池 <b>' + fmtNum(enabledPool().length) + '</b> 词（已去重）';
+    }
     var sn = $('srcNote');
     if (sn) {
       var bookKeys = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'], parts = [], total = 0;
@@ -1822,9 +1867,10 @@
   }
 
   function renderAch() {
-    var html = '', i;
+    var html = '', i, doneN = 0, xpSum = 0;
     for (i = 0; i < ACHS.length; i++) {
       var a = ACHS[i], on = !!P.ach[a.id], pr = [0, 1];
+      if (on) { doneN++; xpSum += a.xp; }
       try { pr = a.prog() || [0, 1]; } catch (e) {}
       var pct = clamp(pr[0] / pr[1] * 100, 0, 100);
       html += '<div class="ach' + (on ? ' on' : '') + '">' +
@@ -1836,6 +1882,12 @@
         '<div class="ach-xp">' + (on ? '已达成' : '+' + a.xp + ' EXP') + '</div></div>';
     }
     $('achList').innerHTML = html;
+    var sum = $('achSum');
+    if (sum) {
+      sum.innerHTML = '<span class="n">' + doneN + ' / ' + ACHS.length + '</span>' +
+        '<div class="t">已解锁 <b>' + doneN + '</b> 项成就，累计获得 <b>+' + xpSum + '</b> EXP<br>未解锁的成就也会显示当前进度</div>' +
+        '<div class="bar xs gold"><i style="width:' + (doneN / ACHS.length * 100).toFixed(1) + '%"></i></div>';
+    }
   }
 
   function renderImportResult(rep) {
@@ -2440,6 +2492,15 @@
     var hz = ctx.createLinearGradient(0, BOT - 110, 0, BOT);
     hz.addColorStop(0, 'rgba(56,189,248,0)'); hz.addColorStop(1, 'rgba(56,189,248,0.075)');
     ctx.fillStyle = hz; ctx.fillRect(0, BOT - 110, W, 110);
+    // 底部操作台：分隔线 + 中心柔光（输入槽所在区域）
+    var sl2 = ctx.createLinearGradient(0, 0, W, 0);
+    sl2.addColorStop(0, 'rgba(125,211,252,0)'); sl2.addColorStop(0.5, 'rgba(125,211,252,0.26)'); sl2.addColorStop(1, 'rgba(125,211,252,0)');
+    ctx.fillStyle = sl2; ctx.fillRect(0, BOT, W, 1);
+    if (H - BOT > 8) {
+      var cg = ctx.createRadialGradient(W / 2, BOT + 4, 0, W / 2, BOT + 4, 240);
+      cg.addColorStop(0, 'rgba(56,189,248,0.10)'); cg.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = cg; ctx.fillRect(0, BOT, W, H - BOT);
+    }
     // 超频速度线
     if (G.overdrive > 0 && G.state === 'playing' && !G.reduceMotion) {
       ctx.strokeStyle = 'rgba(165,243,252,0.11)'; ctx.lineWidth = 1;
@@ -3125,6 +3186,13 @@
       if (G.pendingClear > 0) return;
       G.state = 'paused';
       stopSpeech(); AudioSys.musicStop();
+      var pi = $('pauseInfo');
+      if (pi) {
+        pi.innerHTML = '<div class="pi"><span class="k">关卡</span><span class="v">' + G.stage + '</span></div>' +
+          '<div class="pi"><span class="k">得分</span><span class="v">' + fmtNum(G.score) + '</span></div>' +
+          '<div class="pi"><span class="k">进度</span><span class="v">' + Math.min(G.kills, G.goal) + '/' + G.goal + '</span></div>' +
+          '<div class="pi"><span class="k">生命</span><span class="v">' + G.lives + '</span></div>';
+      }
       show(overlays.pause, true);
     } else if (G.state === 'paused') {
       show(overlays.pause, false);
