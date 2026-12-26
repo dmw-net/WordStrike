@@ -1243,8 +1243,13 @@
      界面渲染：首页 / 词库 / 成就
      ===================================================================== */
   var $ = function (id) { return document.getElementById(id); };
-  var overlays = {};
-  function show(el, on) { el.classList.toggle('hidden', !on); }
+  var overlays = {}, overlayZ = 10;
+  function show(el, on) {
+    el.classList.toggle('hidden', !on);
+    // 后打开的弹层始终置顶，避免 DOM 顺序导致同 z-index 弹层互相遮挡
+    // （例如：星图 → 预习本关词表、出击配置 → 词库/星图）
+    if (on && el.classList && el.classList.contains('overlay')) el.style.zIndex = String(++overlayZ);
+  }
 
   /* =====================================================================
      词书战役：按词频升序切 20 词/关，每本词书独立进度
@@ -4060,11 +4065,15 @@
   });
   $('mapDetail').addEventListener('click', function (ev) {
     if (!ev.target) return;
-    if (ev.target.id === 'mapGo') mapLaunch(mapState.stage);
-    if (ev.target.id === 'pvFromMap') openPreview(mapState.stage);
+    var t = ev.target.closest ? ev.target.closest('button') : ev.target;
+    if (!t) return;
+    if (t.id === 'mapGo') mapLaunch(mapState.stage);
+    if (t.id === 'pvFromMap') openPreview(mapState.stage);
   });
   $('stageBest').addEventListener('click', function (ev) {
-    if (ev.target && ev.target.id === 'openPreview') openPreview(P.selStage);
+    if (!ev.target) return;
+    var t = ev.target.closest ? ev.target.closest('#openPreview') : ev.target;
+    if (t) openPreview(P.selStage);
   });
   $('pvClose').addEventListener('click', function () { stopPreviewRead(); show(overlays.preview, false); AudioSys.sfx('ui'); });
   $('pvPlayAll').addEventListener('click', function () {
