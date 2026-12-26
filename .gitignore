@@ -1,0 +1,7 @@
+# 本地工具/记忆数据，不纳入版本管理
+.workbuddy-ai/
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,17 @@
+{
+  "4": {
+    "raw": 4543,
+    "ok": 4463,
+    "badWord": 7,
+    "badMeaning": 0,
+    "long": 73
+  },
+  "6": {
+    "raw": 3991,
+    "ok": 2049,
+    "badWord": 2,
+    "badMeaning": 0,
+    "long": 98
+  },
+  "overlap": 1842
+}
