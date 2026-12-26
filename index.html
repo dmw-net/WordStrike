@@ -122,6 +122,17 @@
   .od-bar { width: 120px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; }
   .od-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2dd4bf, #a7f3d0); }
 
+  /* 压制场提示：拼写时其余敌机弱减速 */
+  .field-chip { position: absolute; right: 18px; bottom: 92px; z-index: 6; pointer-events: none;
+    padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .08em;
+    color: #a7f3d0; background: rgba(6, 34, 44, .74); border: 1px solid rgba(94, 234, 212, .36);
+    box-shadow: 0 0 18px rgba(45, 212, 191, .14); font-variant-numeric: tabular-nums;
+    transition: opacity .2s ease, transform .2s ease; }
+  .field-chip b { color: #5eead4; font-family: var(--font-num); font-weight: 700; letter-spacing: .02em; }
+  .field-chip.hidden { opacity: 0; transform: translateY(5px); }
+  @container (max-width: 700px) { .field-chip { right: 10px; bottom: 62px; font-size: 10px; padding: 3px 9px; } }
+  @container (max-height: 450px) { .field-chip { bottom: 54px; } }
+
   .toast { position: absolute; left: 50%; bottom: 26px; transform: translate(-50%, 14px); opacity: 0; z-index: 30;
     display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 12px; pointer-events: none;
     background: linear-gradient(100deg, rgba(12, 22, 44, .96), rgba(22, 18, 44, .96));
@@ -616,6 +627,7 @@
   </div>
 
   <div class="od-badge hidden" id="odBadge">超频 ×2 · 敌机减速<span class="od-bar"><i id="odFill"></i></span></div>
+  <div class="field-chip hidden" id="fieldChip">压制场 <b>×0.78</b></div>
   <div class="wordslots hidden" id="wordSlots"></div>
   <div class="toast" id="toast"></div>
 
@@ -770,6 +782,7 @@
       <div class="how-grid">
         <div class="how-card"><div class="t"><i></i>连击倍率</div><p>每拼对一个字母连击 +1，每 10 连击倍率 +1（最高 ×5）；拼错或失守会清零。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>超频 OVERDRIVE</div><p>每 12 连击触发 4 秒：全场敌机减速 45%，得分翻倍。</p></div>
+        <div class="how-card"><div class="t"><i class="teal"></i>压制场</div><p>拼对字母时，锁定目标降到 0.28 倍速，其余在场敌机也会短暂减速（×0.78，12 连击后 ×0.70）；停手约 0.7 秒即恢复。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>关卡旗舰</div><p>击毁目标数量后出现重型词舰，词长 9 位以上；击毁即通关，漏掉扣 2 点生命。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>关卡与星级</div><p>每关目标为击毁指定数量单词并击落旗舰。正确率 ≥85%、全程不掉命各加 1 星。</p></div>
         <div class="how-card"><div class="t"><i></i>经验与等级</div><p>得分转化为经验，通关另有星级奖励；升级提升称号，并解锁更高关卡。</p></div>
@@ -876,7 +889,9 @@
   var W = 1000, H = 640, LANES = 5, TOP = 78, BOT = 628, LANE_H = (BOT - TOP) / LANES;
   var PLAYER_X = 118, BREACH_X = 142;
   var CFG = { odTime: 4.0, odEvery: 12, lives: 5, baseSpeed: 80, speedPerStage: 6,
-    baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2 };
+    baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2,
+    // 压制场：拼对字母时，除锁定目标外的其余敌机短暂弱减速
+    fieldSlow: 0.78, fieldSlowHi: 0.70, fieldComboAt: 12, fieldTime: 0.7 };
   var FONT_WORD = '700 24px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
   var FONT_BOSS = '700 27px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
   var FONT_UI = '"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif';
@@ -1785,7 +1800,7 @@
     score: 0, combo: 0, maxCombo: 0, lives: 5, destroyed: 0,
     lettersCorrect: 0, lettersWrong: 0, time: 0, spawnTimer: 0.9,
     bossPhase: 'none', pendingClear: 0, hitstop: 0, whiteFlash: 0, shareText: '', reduceMotion: false,
-    overdrive: 0, odFlash: 0, damageFlash: 0, wrongFlash: 0, shake: 0,
+    overdrive: 0, odFlash: 0, fieldSlow: 0, fieldPulse: 0, damageFlash: 0, wrongFlash: 0, shake: 0,
     banner: null, noTargetT: 0,
     enemies: [], particles: [], tracers: [], impacts: [], floats: [], used: [],
     target: null, wrongFloat: null, player: { lane: 2, y: 0, targetY: 0 },
@@ -1859,7 +1874,7 @@
     G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = CFG.lives;
     G.destroyed = 0; G.lettersCorrect = 0; G.lettersWrong = 0; G.time = 0;
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
-    G.overdrive = 0; G.odFlash = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
+    G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
     G.noTargetT = 0;
     G.banner = { text: 'STAGE ' + G.stage, sub: '击毁 ' + G.goal + ' 个单词 · 击落关卡旗舰', t: 0, kind: 'stage' };
     G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0;
@@ -2028,6 +2043,9 @@
       e.hitFlash = 1;
       e.errT = 0;
       e.slow = Math.min(2.6, e.slow + 0.8);
+      // 压制场：拼对字母的同时，全场其余敌机短暂弱减速（停手即恢复）
+      G.fieldSlow = CFG.fieldTime;
+      G.fieldPulse = 1;
       G.hitstop = Math.max(G.hitstop, 0.045);
       if (!G.reduceMotion) G.shake = Math.max(G.shake, 1.6);
       var ex = e.x + 14, ey = laneY(e.lane);
@@ -2158,6 +2176,8 @@
   function update(dt) {
     G.time += dt;
     if (G.overdrive > 0) G.overdrive = Math.max(0, G.overdrive - dt);
+    if (G.fieldSlow > 0) G.fieldSlow = Math.max(0, G.fieldSlow - dt);
+    if (G.fieldPulse > 0) G.fieldPulse = Math.max(0, G.fieldPulse - dt * 2.6);
     if (G.noTargetT > 0) G.noTargetT = Math.max(0, G.noTargetT - dt);
 
     var p = G.player;
@@ -2178,13 +2198,14 @@
     }
 
     var odMul = G.overdrive > 0 ? 0.55 : 1;
+    var fieldMul = G.fieldSlow > 0 ? (G.combo >= CFG.fieldComboAt ? CFG.fieldSlowHi : CFG.fieldSlow) : 1;
     for (var i = G.enemies.length - 1; i >= 0; i--) {
       var e = G.enemies[i];
       e.slow = Math.max(0, e.slow - dt);
       e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
       if (e.popT > 0) e.popT = Math.max(0, e.popT - dt);
       if (e.errT > 0) e.errT = Math.max(0, e.errT - dt);
-      var m = (e.slow > 0 ? 0.28 : 1) * odMul;
+      var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul;
       e.x -= e.speed * m * dt;
       if (e.x <= BREACH_X) breach(e);
     }
@@ -2483,6 +2504,13 @@
     rr(ctx, e.x + 2.5, y - half + 2.5, e.w - 5, e.h - 5, 13.5);
     ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.stroke();
 
+    // 压制场：非锁定敌机只叠一层淡青冷调（不画冰罩，避免满屏噪音）
+    if (!isTarget && G.fieldSlow > 0 && G.state === 'playing') {
+      rr(ctx, e.x, y - half, e.w, e.h, 16);
+      ctx.fillStyle = 'rgba(94,234,212,' + (0.045 + 0.035 * G.fieldPulse).toFixed(3) + ')';
+      ctx.fill();
+    }
+
     // 受击白闪
     if (e.hitFlash > 0) {
       rr(ctx, e.x, y - half, e.w, e.h, 16);
@@ -2752,6 +2780,31 @@
     ctx.textAlign = 'left';
   }
 
+  // 压制场：拼写时全场其余敌机弱减速的视觉反馈（右侧光幕 + 缓慢下移的时间刻度）
+  function drawField() {
+    if (G.state !== 'playing' || G.fieldSlow <= 0) return;
+    var k = clamp(G.fieldSlow / CFG.fieldTime, 0, 1);
+    var span = BOT - TOP;
+    ctx.save();
+    var eg = ctx.createLinearGradient(W - 200, 0, W, 0);
+    eg.addColorStop(0, 'rgba(94,234,212,0)');
+    eg.addColorStop(1, 'rgba(94,234,212,' + (0.085 * k).toFixed(3) + ')');
+    ctx.fillStyle = eg;
+    ctx.fillRect(W - 200, TOP, 200, span);
+    ctx.globalCompositeOperation = 'lighter';
+    var gap = 34, off = (G.time * 22) % gap;
+    ctx.lineWidth = 1;
+    for (var y = TOP + off; y < BOT; y += gap) {
+      var d = (y - TOP) / span;
+      var a = (0.08 + 0.14 * k) * (0.4 + 0.6 * Math.sin(Math.PI * d));
+      ctx.strokeStyle = 'rgba(153,246,228,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(W - 30, y); ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawBanner() {
     var b = G.banner;
     if (!b || G.state === 'menu') return;
@@ -2789,11 +2842,12 @@
       ctx.fillText('本航道暂无目标', PLAYER_X + 62, p.y + 34);
       ctx.globalAlpha = 1;
     }
-    if (G.stage === 1 && G.time < 15) {
+    if (G.stage === 1 && G.time < 20.5) {
       var tips = [
         [0, 4.8, '↑ ↓ 或点击航道，选择要攻击的敌机'],
         [4.8, 9.8, '跟着发音键入字母，拼对即开火'],
-        [9.8, 15, '拼对越多敌机越慢；拼完整词直接击毁']
+        [9.8, 15, '拼对越多敌机越慢；拼完整词直接击毁'],
+        [15, 20.5, '拼对字母会压制全场：其余敌机也会短暂减速']
       ];
       for (var ti = 0; ti < tips.length; ti++) {
         var tp = tips[ti];
@@ -2828,6 +2882,7 @@
     drawParticles();
     drawFloats();
     ctx.restore();
+    drawField();
     if (G.damageFlash > 0) {
       ctx.fillStyle = 'rgba(244,63,94,' + (0.24 * G.damageFlash).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
@@ -2851,6 +2906,7 @@
   var elMult = $('multText'), elComboFill = $('comboFill'), elGoalBox = $('goalBox'), elHudStage = $('hudStage');
   var elGoalText = $('goalText'), elGoalFill = $('goalFill'), elLives = $('lives');
   var elOd = $('odBadge'), elOdFill = $('odFill');
+  var elFieldChip = $('fieldChip');
   var kbd = $('kbd');
   var isTouch = false;
   try { isTouch = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
@@ -3419,6 +3475,19 @@
       elOdFill.style.width = Math.min(100, G.overdrive / CFG.odTime * 100) + '%';
     } else if (!elOd.classList.contains('hidden')) {
       elOd.classList.add('hidden');
+    }
+    if (elFieldChip) {
+      var fieldOn = G.fieldSlow > 0 && G.state === 'playing';
+      if (fieldOn) {
+        var fm = G.combo >= CFG.fieldComboAt ? CFG.fieldSlowHi : CFG.fieldSlow;
+        if (elFieldChip.getAttribute('data-m') !== String(fm)) {
+          elFieldChip.setAttribute('data-m', String(fm));
+          elFieldChip.innerHTML = '压制场 <b>×' + fm.toFixed(2) + '</b>';
+        }
+        elFieldChip.classList.remove('hidden');
+      } else if (!elFieldChip.classList.contains('hidden')) {
+        elFieldChip.classList.add('hidden');
+      }
     }
     draw();
     requestAnimationFrame(frame);
