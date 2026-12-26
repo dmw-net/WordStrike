@@ -1,17 +1,51 @@
 {
-  "4": {
+  "junior": {
+    "raw": 1987,
+    "ok": 1973,
+    "badWord": 5,
+    "badMeaning": 0,
+    "long": 9
+  },
+  "senior": {
+    "raw": 3743,
+    "ok": 3699,
+    "badWord": 9,
+    "badMeaning": 0,
+    "long": 35
+  },
+  "cet4": {
     "raw": 4543,
     "ok": 4463,
     "badWord": 7,
     "badMeaning": 0,
     "long": 73
   },
-  "6": {
+  "cet6": {
     "raw": 3991,
-    "ok": 2049,
+    "ok": 3891,
     "badWord": 2,
     "badMeaning": 0,
     "long": 98
   },
-  "overlap": 1842
+  "kaoyan": {
+    "raw": 5047,
+    "ok": 4990,
+    "badWord": 8,
+    "badMeaning": 0,
+    "long": 49
+  },
+  "toefl": {
+    "raw": 10367,
+    "ok": 9934,
+    "badWord": 10,
+    "badMeaning": 0,
+    "long": 423
+  },
+  "sat": {
+    "raw": 4464,
+    "ok": 4316,
+    "badWord": 33,
+    "badMeaning": 0,
+    "long": 115
+  }
 }
