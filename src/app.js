@@ -542,7 +542,7 @@
      ===================================================================== */
   var AudioSys = (function () {
     var actx = null, master = null, musicGain = null, sfxGain = null, noiseBuf = null;
-    var music = { on: false, timer: 0, step: 0, next: 0, bpm: 104 };
+    var music = { on: false, timer: 0, step: 0, next: 0, bpm: 104, key: 0 };
 
     function makeNoise() {
       var len = Math.floor(actx.sampleRate * 1.0);
@@ -689,11 +689,12 @@
     var ARP_NOTES = [220, 261.63, 329.63, 392, 329.63, 261.63, 440, 329.63, 220, 261.63, 329.63, 523.25, 392, 329.63, 261.63, 196];
     function schedule(i, t, spb) {
       var s = i % 16, bar = (i / 16) | 0;
+      var k = Math.pow(2, (music.key || 0) / 12);
       if (s % 4 === 0) kick(t);
       if (s % 4 === 2) hat(t);
-      if (s % 2 === 0) bass(t, BASS_NOTES[(s / 2) | 0], spb * 1.7);
-      if (s % 2 === 0) pluck(t, ARP_NOTES[s] * (bar % 2 ? 2 : 1), 0.085);
-      if (bar % 4 === 3 && s === 14) pluck(t, ARP_NOTES[11] * 2, 0.14);
+      if (s % 2 === 0) bass(t, BASS_NOTES[(s / 2) | 0] * k, spb * 1.7);
+      if (s % 2 === 0) pluck(t, ARP_NOTES[s] * k * (bar % 2 ? 2 : 1), 0.085);
+      if (bar % 4 === 3 && s === 14) pluck(t, ARP_NOTES[11] * k * 2, 0.14);
     }
     function tick() {
       if (!music.on || !actx) return;
@@ -713,6 +714,7 @@
     }
     function musicStop() { music.on = false; clearInterval(music.timer); }
     function musicTempo(bpm) { music.bpm = clamp(bpm, 80, 160); }
+    function musicKey(semitones) { music.key = semitones || 0; }
     function applyVolumes() {
       if (!actx) return;
       try {
@@ -720,7 +722,8 @@
         if (sfxGain) sfxGain.gain.value = P.settings.sfxVol;
       } catch (e) {}
     }
-    return { init: init, sfx: sfx, musicStart: musicStart, musicStop: musicStop, musicTempo: musicTempo, applyVolumes: applyVolumes };
+    return { init: init, sfx: sfx, musicStart: musicStart, musicStop: musicStop, musicTempo: musicTempo,
+      musicKey: musicKey, applyVolumes: applyVolumes };
   })();
 
   /* =====================================================================
@@ -1244,13 +1247,15 @@
      关卡地图（航线星图）
      ===================================================================== */
   var CHAPTERS = [
-    { name: '训练空域', color: '#38bdf8', en: 'TRAINING' },
-    { name: '磁暴带', color: '#a78bfa', en: 'MAGNETIC' },
-    { name: '冰晶星云', color: '#5eead4', en: 'CRYO NEBULA' },
-    { name: '熔核战区', color: '#fbbf24', en: 'MOLTEN CORE' },
-    { name: '深空回廊', color: '#fb7185', en: 'DEEP CORRIDOR' },
-    { name: '星门边界', color: '#818cf8', en: 'STAR GATE' }
+    { name: '训练空域', color: '#38bdf8', rgb: '56,189,248', rgb2: '129,140,248', en: 'TRAINING', key: 0, hue: 190 },
+    { name: '磁暴带', color: '#a78bfa', rgb: '167,139,250', rgb2: '236,72,153', en: 'MAGNETIC', key: 2, hue: 265 },
+    { name: '冰晶星云', color: '#5eead4', rgb: '94,234,212', rgb2: '56,189,248', en: 'CRYO NEBULA', key: -2, hue: 172 },
+    { name: '熔核战区', color: '#fbbf24', rgb: '251,191,36', rgb2: '251,113,133', en: 'MOLTEN CORE', key: 5, hue: 32 },
+    { name: '深空回廊', color: '#fb7185', rgb: '251,113,133', rgb2: '167,139,250', en: 'DEEP CORRIDOR', key: 3, hue: 340 },
+    { name: '星门边界', color: '#818cf8', rgb: '129,140,248', rgb2: '94,234,212', en: 'STAR GATE', key: -3, hue: 230 }
   ];
+  var TH = CHAPTERS[0];
+  function themeOf(stage) { return CHAPTERS[chapterOf(stage || 1) % CHAPTERS.length]; }
   var CHAPTER_SIZE = 5;
   var mapState = { chapter: 0, stage: 1 };
 
@@ -1868,20 +1873,27 @@
   var ctx = canvas.getContext('2d');
   var DPR = 1, VS = 1, PIX = 1, SPD = 1;
 
+  // 星空预烘焙为 3 层视差位图，避免每帧 142 次 arc + 字符串拼色
+  var starLayers = [];
   function initStars() {
-    G.stars.length = 0;
-    var i, s;
-    for (i = 0; i < 70; i++) {
-      s = { x: Math.random() * W, y: Math.random() * H, r: 0.5 + Math.random() * 0.7, sp: 8 + Math.random() * 12, a: 0.14 + Math.random() * 0.22, ph: Math.random() * 6.28 };
-      G.stars.push(s);
-    }
-    for (i = 0; i < 46; i++) {
-      s = { x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 0.9, sp: 20 + Math.random() * 22, a: 0.26 + Math.random() * 0.26, ph: Math.random() * 6.28 };
-      G.stars.push(s);
-    }
-    for (i = 0; i < 26; i++) {
-      s = { x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 1.1, sp: 46 + Math.random() * 42, a: 0.45 + Math.random() * 0.4, ph: Math.random() * 6.28 };
-      G.stars.push(s);
+    starLayers = [];
+    var specs = [
+      { count: 70, r0: 0.5, r1: 1.2, sp: 10, a: 0.22 },
+      { count: 46, r0: 0.8, r1: 1.7, sp: 26, a: 0.36 },
+      { count: 26, r0: 1.2, r1: 2.3, sp: 54, a: 0.62 }
+    ];
+    var cw = Math.max(1, Math.round(W * PIX)), ch = Math.max(1, Math.round(H * PIX));
+    for (var li = 0; li < specs.length; li++) {
+      var sp = specs[li], c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      var g = c.getContext('2d'); g.setTransform(PIX, 0, 0, PIX, 0, 0);
+      for (var i = 0; i < sp.count; i++) {
+        g.fillStyle = 'rgba(200,220,255,' + (sp.a * (0.6 + Math.random() * 0.7)).toFixed(3) + ')';
+        g.beginPath();
+        g.arc(Math.random() * W, Math.random() * H, sp.r0 + Math.random() * (sp.r1 - sp.r0), 0, 6.283);
+        g.fill();
+      }
+      starLayers.push({ canvas: c, ox: 0, sp: sp.sp });
     }
   }
 
@@ -1890,7 +1902,10 @@
     var stEl = $('stage');
     var cw = Math.max(300, (stEl && stEl.clientWidth) || window.innerWidth || 1000);
     var ch = Math.max(300, (stEl && stEl.clientHeight) || window.innerHeight || 640);
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    var rawDpr = Math.min(2, window.devicePixelRatio || 1);
+    // 像素预算自适应：高分屏手机/4K 显示器限制总帧缓冲像素，防止过度绘制
+    DPR = rawDpr;
+    if (cw * ch * rawDpr * rawDpr > 2600000) DPR = Math.max(1, Math.sqrt(2600000 / (cw * ch)));
     var aspect = cw / ch;
     if (aspect >= 1.15) {
       VS = ch / 640; W = cw / VS; H = 640;
@@ -1919,6 +1934,8 @@
     SPD = (W + 34 - BREACH_X) / 892;
 
     if (G.player) { G.player.y = laneY(G.player.lane); G.player.targetY = laneY(G.player.lane); }
+    bgKey = '';
+    laneGradKey = '';
     initStars();
   }
 
@@ -1931,6 +1948,8 @@
     G.stageList = buildStageWords(G.pool, 0, G.maxLen);
     G.goal = Math.max(2, G.stageList.length * 2);
     G.queue = buildQueue(G.stageList);
+    TH = themeOf(G.stage); bgKey = ''; laneGradKey = '';
+    AudioSys.musicKey(TH.key);
     G.stageTouched = {}; G.stageMiss = {}; G.stageBoss = {};
     G.loop = false; G.round = 1; G.roundMastered = []; G.loopEarly = false;
     G.god = false; G.endless = false; G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
@@ -1939,7 +1958,7 @@
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
     G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
     G.noTargetT = 0;
-    G.banner = { text: 'STAGE ' + G.stage, sub: '本关 ' + G.stageList.length + ' 词 × 2 遍 · 击落本关最长词旗舰', t: 0, kind: 'stage' };
+    G.banner = { text: 'STAGE ' + G.stage, sub: 'CH' + (chapterOf(G.stage) + 1) + ' ' + TH.name + ' · 本关 ' + G.stageList.length + ' 词 × 2 遍 · 击落最长词旗舰', t: 0, kind: 'stage' };
     G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0;
     G.floats.length = 0; G.used.length = 0;
     G.target = null; G.wrongFloat = null;
@@ -2074,15 +2093,17 @@
     G.floats.push({ x: x, y: y, text: text, color: color, size: size || 14, life: 0.7, max: 0.7, rise: rise || 48 });
   }
   function sparks(x, y, color, n) {
-    for (var i = 0; i < n; i++) {
+    if (G.particles.length >= 180) return;
+    for (var i = 0; i < n && G.particles.length < 180; i++) {
       var a = Math.random() * 6.283, sp = 40 + Math.random() * 150;
       G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: 0.16 + Math.random() * 0.22, max: 0.38, size: 1 + Math.random() * 1.8, color: color });
     }
   }
   function explosion(x, y, color, count, power) {
+    if (G.particles.length >= 180) return;
     power = power || 1;
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; i < count && G.particles.length < 180; i++) {
       var a = Math.random() * 6.283, sp = (50 + Math.random() * 290) * power;
       G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: 0.32 + Math.random() * 0.55, max: 0.87, size: 1.4 + Math.random() * 3.0,
@@ -2092,7 +2113,10 @@
   function pushImpact(x, y, max, r) { G.impacts.push({ x: x, y: y, t: 0, max: max, r: r }); }
   // 击毁时把单词拆成字母碎片飞散
   function letterShards(e, cx, cy) {
-    var w = e.word, n = w.length;
+    if (G.particles.length >= 180) return;
+    var w = e.word, shards = 0, k;
+    for (k = 0; k < G.particles.length; k++) if (G.particles[k].char) shards++;
+    var n = Math.min(w.length, Math.max(0, 40 - shards));
     for (var i = 0; i < n; i++) {
       var a = (Math.random() - 0.5) * 2.4, sp = 80 + Math.random() * 150;
       G.particles.push({
@@ -2525,10 +2549,8 @@
 
   function updateStars(dt) {
     var sp = G.state === 'playing' ? 1 : (G.state === 'menu' ? 0.45 : (G.state === 'over' || G.state === 'clear' ? 0.3 : 0));
-    for (var i = 0; i < G.stars.length; i++) {
-      var s = G.stars[i];
-      s.x -= s.sp * dt * sp;
-      if (s.x < -4) { s.x = W + 4; s.y = Math.random() * H; }
+    for (var i = 0; i < starLayers.length; i++) {
+      starLayers[i].ox = (starLayers[i].ox + starLayers[i].sp * dt * sp) % W;
     }
   }
 
@@ -2539,77 +2561,111 @@
   /* =====================================================================
      渲染
      ===================================================================== */
-  function drawBg() {
-    var R = Math.max(W, H);
-    var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#040814'); g.addColorStop(0.45, '#070d20'); g.addColorStop(1, '#0a0a22');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    var n1 = ctx.createRadialGradient(W * 0.16, H * 0.1, 0, W * 0.16, H * 0.1, R * 0.62);
-    n1.addColorStop(0, 'rgba(56,189,248,0.13)'); n1.addColorStop(1, 'rgba(56,189,248,0)');
-    ctx.fillStyle = n1; ctx.fillRect(0, 0, W, H);
-    var n2 = ctx.createRadialGradient(W * 0.86, H * 0.9, 0, W * 0.86, H * 0.9, R * 0.66);
-    n2.addColorStop(0, 'rgba(129,140,248,0.16)'); n2.addColorStop(1, 'rgba(129,140,248,0)');
-    ctx.fillStyle = n2; ctx.fillRect(0, 0, W, H);
-    var vg = ctx.createRadialGradient(W / 2, H / 2, R * 0.3, W / 2, H / 2, R * 0.92);
+  // 静态背景按「尺寸 + 章节主题」烘焙到离屏 canvas，运行时只需一次 drawImage
+  var bgCanvas = document.createElement('canvas'), bgCtx = bgCanvas.getContext('2d');
+  var bgKey = '', odGlow = null, odGlowKey = '', laneGradKey = '', laneGrads = [], hlGrad = null, blGrad = null;
+  function bakeScene() {
+    var key = [Math.round(W), Math.round(H), PIX.toFixed(2), Math.round(BOT), TH.name].join('|');
+    if (key === bgKey) return;
+    bgKey = key;
+    bgCanvas.width = Math.max(1, Math.round(W * PIX));
+    bgCanvas.height = Math.max(1, Math.round(H * PIX));
+    var g = bgCtx, R = Math.max(W, H), rgb = TH.rgb, rgb2 = TH.rgb2;
+    g.setTransform(PIX, 0, 0, PIX, 0, 0);
+    var base = g.createLinearGradient(0, 0, 0, H);
+    base.addColorStop(0, '#040814'); base.addColorStop(0.45, '#070d20'); base.addColorStop(1, '#0a0a22');
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    var n1 = g.createRadialGradient(W * 0.16, H * 0.1, 0, W * 0.16, H * 0.1, R * 0.62);
+    n1.addColorStop(0, 'rgba(' + rgb + ',0.14)'); n1.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = n1; g.fillRect(0, 0, W, H);
+    var n2 = g.createRadialGradient(W * 0.86, H * 0.9, 0, W * 0.86, H * 0.9, R * 0.66);
+    n2.addColorStop(0, 'rgba(' + rgb2 + ',0.16)'); n2.addColorStop(1, 'rgba(' + rgb2 + ',0)');
+    g.fillStyle = n2; g.fillRect(0, 0, W, H);
+    var vg = g.createRadialGradient(W / 2, H / 2, R * 0.3, W / 2, H / 2, R * 0.92);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    var hz = g.createLinearGradient(0, BOT - 110, 0, BOT);
+    hz.addColorStop(0, 'rgba(' + rgb + ',0)'); hz.addColorStop(1, 'rgba(' + rgb + ',0.085)');
+    g.fillStyle = hz; g.fillRect(0, BOT - 110, W, 110);
+    var sl2 = g.createLinearGradient(0, 0, W, 0);
+    sl2.addColorStop(0, 'rgba(' + rgb + ',0)'); sl2.addColorStop(0.5, 'rgba(' + rgb + ',0.28)'); sl2.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = sl2; g.fillRect(0, BOT, W, 1);
+    if (H - BOT > 8) {
+      var cg = g.createRadialGradient(W / 2, BOT + 4, 0, W / 2, BOT + 4, 240);
+      cg.addColorStop(0, 'rgba(' + rgb + ',0.11)'); cg.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.fillStyle = cg; g.fillRect(0, BOT, W, H - BOT);
+    }
+  }
+  function drawBg() {
+    bakeScene();
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    var R = Math.max(W, H);
     if (G.overdrive > 0 && G.state === 'playing') {
-      var pulse = 0.7 + 0.3 * Math.sin(G.time * 8);
-      var n3 = ctx.createRadialGradient(W / 2, H / 2, R * 0.18, W / 2, H / 2, R * 0.92);
-      n3.addColorStop(0, 'rgba(45,212,191,0)');
-      n3.addColorStop(1, 'rgba(45,212,191,' + (0.16 * pulse).toFixed(3) + ')');
-      ctx.fillStyle = n3; ctx.fillRect(0, 0, W, H);
+      var key = Math.round(W) + '|' + Math.round(H);
+      if (!odGlow || odGlowKey !== key) {
+        odGlow = ctx.createRadialGradient(W / 2, H / 2, R * 0.18, W / 2, H / 2, R * 0.92);
+        odGlow.addColorStop(0, 'rgba(45,212,191,0)');
+        odGlow.addColorStop(1, 'rgba(45,212,191,0.16)');
+        odGlowKey = key;
+      }
+      ctx.save();
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(G.time * 8);
+      ctx.fillStyle = odGlow; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
     }
     if (G.odFlash > 0) {
       ctx.fillStyle = 'rgba(204,251,241,' + (0.14 * G.odFlash).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
     }
-    // 底部地平线光带
-    var hz = ctx.createLinearGradient(0, BOT - 110, 0, BOT);
-    hz.addColorStop(0, 'rgba(56,189,248,0)'); hz.addColorStop(1, 'rgba(56,189,248,0.075)');
-    ctx.fillStyle = hz; ctx.fillRect(0, BOT - 110, W, 110);
-    // 底部操作台：分隔线 + 中心柔光（输入槽所在区域）
-    var sl2 = ctx.createLinearGradient(0, 0, W, 0);
-    sl2.addColorStop(0, 'rgba(125,211,252,0)'); sl2.addColorStop(0.5, 'rgba(125,211,252,0.26)'); sl2.addColorStop(1, 'rgba(125,211,252,0)');
-    ctx.fillStyle = sl2; ctx.fillRect(0, BOT, W, 1);
-    if (H - BOT > 8) {
-      var cg = ctx.createRadialGradient(W / 2, BOT + 4, 0, W / 2, BOT + 4, 240);
-      cg.addColorStop(0, 'rgba(56,189,248,0.10)'); cg.addColorStop(1, 'rgba(56,189,248,0)');
-      ctx.fillStyle = cg; ctx.fillRect(0, BOT, W, H - BOT);
-    }
     // 超频速度线
     if (G.overdrive > 0 && G.state === 'playing' && !G.reduceMotion) {
       ctx.strokeStyle = 'rgba(165,243,252,0.11)'; ctx.lineWidth = 1;
+      ctx.beginPath();
       for (var sl = 0; sl < 14; sl++) {
         var sy = TOP + Math.random() * (BOT - TOP), sx = Math.random() * W, slen = 40 + Math.random() * 130;
-        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + slen, sy); ctx.stroke();
+        ctx.moveTo(sx, sy); ctx.lineTo(sx + slen, sy);
       }
+      ctx.stroke();
     }
   }
 
   function drawStars() {
-    var t = G.time;
-    for (var i = 0; i < G.stars.length; i++) {
-      var s = G.stars[i];
-      var a = s.a * (0.72 + 0.28 * Math.sin(t * 2.2 + s.ph));
-      ctx.fillStyle = 'rgba(200,220,255,' + a.toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 0.88 + 0.12 * Math.sin(G.time * 2.2);
+    for (var i = 0; i < starLayers.length; i++) {
+      var l = starLayers[i];
+      ctx.drawImage(l.canvas, -l.ox, 0, W, H);
+      if (l.ox > 0) ctx.drawImage(l.canvas, W - l.ox, 0, W, H);
     }
+    ctx.globalAlpha = 1;
   }
 
   function drawLanes() {
     var lane = G.player.lane;
     var y0 = TOP + lane * LANE_H;
-    var lg = ctx.createLinearGradient(0, y0, 0, y0 + LANE_H);
-    lg.addColorStop(0, 'rgba(56,189,248,0.012)');
-    lg.addColorStop(0.5, 'rgba(56,189,248,0.075)');
-    lg.addColorStop(1, 'rgba(56,189,248,0.012)');
-    ctx.fillStyle = lg; ctx.fillRect(0, y0, W, LANE_H);
-
-    var hl = ctx.createLinearGradient(0, 0, W, 0);
-    hl.addColorStop(0, 'rgba(56,189,248,0)'); hl.addColorStop(0.25, 'rgba(125,211,252,0.5)');
-    hl.addColorStop(0.75, 'rgba(125,211,252,0.5)'); hl.addColorStop(1, 'rgba(56,189,248,0)');
-    ctx.strokeStyle = hl; ctx.lineWidth = 1;
+    var gk = [Math.round(W), Math.round(H), TOP.toFixed(1), BOT.toFixed(1), LANE_H.toFixed(1), TH.name].join('|');
+    if (laneGradKey !== gk) {
+      laneGradKey = gk;
+      laneGrads = [];
+      for (var q = 0; q < LANES; q++) {
+        var qy = TOP + q * LANE_H;
+        var g0 = ctx.createLinearGradient(0, qy, 0, qy + LANE_H);
+        g0.addColorStop(0, 'rgba(' + TH.rgb + ',0.012)');
+        g0.addColorStop(0.5, 'rgba(' + TH.rgb + ',0.075)');
+        g0.addColorStop(1, 'rgba(' + TH.rgb + ',0.012)');
+        laneGrads.push(g0);
+      }
+      hlGrad = ctx.createLinearGradient(0, 0, W, 0);
+      hlGrad.addColorStop(0, 'rgba(' + TH.rgb + ',0)');
+      hlGrad.addColorStop(0.25, 'rgba(' + TH.rgb + ',0.5)');
+      hlGrad.addColorStop(0.75, 'rgba(' + TH.rgb + ',0.5)');
+      hlGrad.addColorStop(1, 'rgba(' + TH.rgb + ',0)');
+      blGrad = ctx.createLinearGradient(0, 0, W, 0);
+      blGrad.addColorStop(0, 'rgba(140,170,255,0)');
+      blGrad.addColorStop(0.5, 'rgba(140,170,255,0.18)');
+      blGrad.addColorStop(1, 'rgba(140,170,255,0)');
+    }
+    ctx.fillStyle = laneGrads[lane]; ctx.fillRect(0, y0, W, LANE_H);
+    ctx.strokeStyle = hlGrad; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, y0 + 0.5); ctx.lineTo(W, y0 + 0.5);
     ctx.moveTo(0, y0 + LANE_H - 0.5); ctx.lineTo(W, y0 + LANE_H - 0.5); ctx.stroke();
 
@@ -2626,9 +2682,7 @@
       ctx.fillStyle = i === lane ? 'rgba(125,211,252,0.62)' : 'rgba(120,150,220,0.26)';
       ctx.fillText('0' + (i + 1), 13, laneY(i) - LANE_H / 2 + 17);
     }
-    var bl = ctx.createLinearGradient(0, 0, W, 0);
-    bl.addColorStop(0, 'rgba(140,170,255,0)'); bl.addColorStop(0.5, 'rgba(140,170,255,0.18)'); bl.addColorStop(1, 'rgba(140,170,255,0)');
-    ctx.strokeStyle = bl; ctx.lineWidth = 1;
+    ctx.strokeStyle = blGrad; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, BOT + 0.5); ctx.lineTo(W, BOT + 0.5); ctx.stroke();
   }
 
@@ -2663,7 +2717,7 @@
     var bob = Math.sin(G.time * 1.6 + e.wob) * 3;
     var y = laneY(e.lane) + bob;
     var danger = clamp(1 - (e.x - BREACH_X) / 640, 0, 1);
-    var hue = Math.round(190 + danger * 155);
+    var hue = Math.round(TH.hue + danger * 155);
     var col = e.boss ? 'hsl(' + Math.round(40 + danger * 8) + ',92%,64%)' : 'hsl(' + hue + ',86%,64%)';
     var colDim = e.boss ? 'hsl(40,70%,40%)' : 'hsl(' + hue + ',70%,40%)';
     var slowed = e.slow > 0;
@@ -2729,8 +2783,10 @@
 
     // 霓虹描边
     ctx.save();
-    ctx.shadowColor = col; ctx.shadowBlur = slowed ? 26 : (isTarget ? 20 : 13);
-    ctx.strokeStyle = col; ctx.lineWidth = isTarget ? 2 : 1.5;
+    ctx.strokeStyle = col; ctx.globalAlpha = slowed ? 0.24 : (isTarget ? 0.20 : 0.12);
+    ctx.lineWidth = slowed ? 7 : 5;
+    rr(ctx, e.x, y - half, e.w, e.h, 16); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.lineWidth = isTarget ? 2 : 1.5;
     rr(ctx, e.x, y - half, e.w, e.h, 16); ctx.stroke();
     ctx.restore();
     rr(ctx, e.x + 2.5, y - half + 2.5, e.w - 5, e.h - 5, 13.5);
@@ -2949,10 +3005,10 @@
 
     // 翼尖灯
     var blink = (Math.sin(t * 7) > 0.5) ? 1 : 0.22;
-    ctx.save(); ctx.shadowColor = '#f87171'; ctx.shadowBlur = 10 * blink;
-    ctx.fillStyle = 'rgba(248,113,113,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, -26, 2.2, 0, 6.283); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 10 * blink;
-    ctx.fillStyle = 'rgba(74,222,128,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, 26, 2.2, 0, 6.283); ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(248,113,113,' + (0.22 * blink) + ')'; ctx.beginPath(); ctx.arc(-22, -26, 6.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(248,113,113,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, -26, 2.2, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(74,222,128,' + (0.22 * blink) + ')'; ctx.beginPath(); ctx.arc(-22, 26, 6.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(74,222,128,' + blink + ')'; ctx.beginPath(); ctx.arc(-22, 26, 2.2, 0, 6.283); ctx.fill();
 
     // 尾翼
     var tg = ctx.createLinearGradient(0, -18, 0, -5);
@@ -3007,7 +3063,6 @@
         ctx.rotate((q.rot || 0) + (q.vr || 0) * age);
         ctx.font = '700 ' + q.size + 'px ' + FONT_WORD;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.shadowColor = q.color; ctx.shadowBlur = 10;
         ctx.fillStyle = q.color;
         ctx.fillText(q.char, 0, 0);
         ctx.restore();
@@ -3077,17 +3132,17 @@
     ctx.globalAlpha = a;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.font = '800 46px ' + FONT_UI;
-    ctx.shadowColor = isBoss ? 'rgba(245,197,107,0.85)' : 'rgba(56,189,248,0.85)';
-    ctx.shadowBlur = 28;
-    ctx.fillStyle = isBoss ? '#fde3ac' : '#e0f2fe';
+    ctx.strokeStyle = isBoss ? 'rgba(245,197,107,0.45)' : 'rgba(' + TH.rgb + ',0.45)';
+    ctx.lineWidth = 3;
     var cy = H * 0.44;
+    ctx.strokeText(b.text, W / 2, cy);
+    ctx.fillStyle = isBoss ? '#fde3ac' : '#e0f2fe';
     ctx.fillText(b.text, W / 2, cy);
-    ctx.shadowBlur = 0;
     ctx.font = '500 14px ' + FONT_UI;
     ctx.fillStyle = 'rgba(170,184,214,0.95)';
     ctx.fillText(b.sub, W / 2, cy + 32);
     var lw = Math.min(220, tt * 700);
-    ctx.strokeStyle = isBoss ? 'rgba(245,197,107,0.45)' : 'rgba(56,189,248,0.45)';
+    ctx.strokeStyle = isBoss ? 'rgba(245,197,107,0.45)' : 'rgba(' + TH.rgb + ',0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(W / 2 - lw / 2, cy + 52); ctx.lineTo(W / 2 + lw / 2, cy + 52); ctx.stroke();
     ctx.restore();
