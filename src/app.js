@@ -1207,7 +1207,7 @@
       bank.words = (bank.words || []).concat(added);
       bank.enabled = true;
       rep.ok = added.length;
-      campaignCache.custom = null;
+      campaignCache[bankKey] = null;
       persist();
     }
     return rep;
@@ -1260,9 +1260,18 @@
   function campaignOrder(book) {
     book = book || campaignBook();
     if (campaignCache[book]) return campaignCache[book];
-    var arr = book === 'custom' ? (P.banks.custom.words || []) : (BOOK_STOCK[book] || []);
+    var stock = book === 'custom' ? [] : (BOOK_STOCK[book] || []);
+    var extra = (P.banks[book] && P.banks[book].words) || [];
+    var arr = stock.slice(), seen = {}, i;
+    for (i = 0; i < stock.length; i++) seen[stock[i][0]] = 1;
+    for (i = 0; i < extra.length; i++) {
+      if (extra[i] && extra[i][0] && !seen[extra[i][0].toLowerCase()]) {
+        seen[extra[i][0].toLowerCase()] = 1;
+        arr.push(extra[i]);
+      }
+    }
     var ranks = (window.__RANK && window.__RANK[book]) || [];
-    var idx = [], i;
+    var idx = [];
     for (i = 0; i < arr.length; i++) idx.push(i);
     idx.sort(function (a, b) {
       var ra = ranks[a] || 999999, rb = ranks[b] || 999999;
@@ -1287,7 +1296,13 @@
     return P.campaign[book];
   }
   function syncCampaign() {
-    var cp = campaignState();
+    var cp = campaignState(), cur = campaignBook(), i;
+    // 词书与词库合一：当前词书 + 自定义补充词即为唯一启用词池
+    for (i = 0; i < BANK_ORDER.length; i++) {
+      var k = BANK_ORDER[i];
+      P.banks[k].enabled = (k === cur || k === 'custom');
+    }
+    campaignCache[cur] = null;
     P.cleared = cp.stage;
     P.stageStars = cp.stars;
     var maxS = campaignTotalStages();
@@ -1653,22 +1668,9 @@
     $('stagePrev').disabled = st <= 1;
     $('stageNext').disabled = st >= maxStage;
 
-    // 首页只显示已启用的词书（最多 3 个，其余收进"＋词库"），避免标签堆满关卡卡
-    var html = '', enabledN = 0;
-    for (i = 0; i < BANK_ORDER.length; i++) {
-      var key = BANK_ORDER[i], cnt = bankCount(key), on = P.banks[key].enabled;
-      if (!on || !cnt) continue;
-      enabledN++;
-      if (enabledN > 3) continue;
-      html += '<button class="chip on" data-bank="' + key + '" title="点击停用 · ' + esc(BANKS[key].desc) + '">' +
-        '<span class="dot"></span>' + BANKS[key].name + '<span class="cnt">' + cnt + '</span></button>';
-    }
-    if (enabledN > 3) html += '<span class="chip-more-n">+' + (enabledN - 3) + '</span>';
-    if (!enabledN) html += '<span class="chip-hint">未启用词库</span>';
-    html += '<button class="chip more" data-bank="__lib" title="管理词库"><span class="plus">＋</span>词库</button>';
-    html += '<button class="chip review' + (P.review && wrongN ? ' on' : '') + (wrongN ? '' : ' empty') + '" data-bank="__review" title="只练漏过且未掌握的单词">' +
-      '<span class="dot"></span>错词本<span class="cnt">' + wrongN + '</span></button>';
-    $('bankChips').innerHTML = html;
+    // 词书与词库已合一，首页只保留「词书」选择 + 管理入口
+    $('openLibFromHome').title = '词书管理 / 导入 / 错词本（' + wrongN + ' 词）' +
+      (P.review ? ' · 错词复习已开启' : '');
 
     var segBtns = $('modeSeg').querySelectorAll('button');
     for (i = 0; i < segBtns.length; i++) {
@@ -1701,7 +1703,7 @@
   function renderBankChips() { renderHome(); }
 
   function renderLibrary() {
-    var html = '', i, lastGroup = '';
+    var html = '', i, lastGroup = '', cur = campaignBook();
     for (i = 0; i < BANK_ORDER.length; i++) {
       var key = BANK_ORDER[i], b = P.banks[key], cnt = bankCount(key), mast = bankMastered(key);
       var g = BANKS[key].group || '';
@@ -1711,9 +1713,11 @@
       }
       var extra = (P.banks[key].words || []).length;
       var canClear = key === 'custom' ? cnt > 0 : (key !== 'builtin' && extra > 0);
-      html += '<div class="bank-card' + (b.enabled ? ' on' : '') + '" data-card="' + key + '">' +
+      var isCur = key === cur;
+      var canSelect = key !== 'builtin' && (key !== 'custom' || cnt > 0);
+      html += '<div class="bank-card' + (isCur ? ' cur on' : '') + '" data-card="' + key + '">' +
         '<div class="bank-top"><span class="bank-name"><span class="badge">' + BANKS[key].badge + '</span>' + BANKS[key].name + '</span>' +
-        '<button class="sw' + (b.enabled ? ' on' : '') + '" data-sw="' + key + '" title="启用/停用"></button></div>' +
+        (isCur ? '<span class="cur-tag">当前词书</span>' : (canSelect ? '<button class="sel-btn" data-select="' + key + '">选为当前</button>' : '')) + '</div>' +
         '<div class="bank-meta"><span>共 <b>' + cnt + '</b> 词</span><span>已掌握 <b>' + mast + '</b></span>' +
         (extra && key !== 'custom' ? '<span>导入 <b>' + extra + '</b></span>' : '') +
         (canClear ? '<button class="link-btn danger" data-clear="' + key + '">' + (key === 'custom' ? '清空' : '清空导入词') + '</button>' : '') +
@@ -1722,10 +1726,10 @@
     $('bankGrid').innerHTML = html;
     var ls = $('libStat');
     if (ls) {
-      var en = 0;
-      for (i = 0; i < BANK_ORDER.length; i++) if (P.banks[BANK_ORDER[i]].enabled && bankCount(BANK_ORDER[i])) en++;
-      ls.innerHTML = '已启用 <b>' + en + '</b> 本词书<span class="sep">·</span>当前词池 <b>' + fmtNum(enabledPool().length) + '</b> 词（已去重）';
+      ls.innerHTML = '当前词书 <b>' + BANKS[cur].name + '</b> · <b>' + fmtNum(campaignTotalStages(cur)) + '</b> 关' +
+        '<span class="sep">·</span>当前词池 <b>' + fmtNum(enabledPool().length) + '</b> 词（含导入补充词）';
     }
+    $('libReviewSw').classList.toggle('on', !!P.review);
     var sn = $('srcNote');
     if (sn) {
       var bookKeys = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'], parts = [], total = 0;
@@ -1736,12 +1740,12 @@
       }
       sn.textContent = '内置 7 本词书共 ' + fmtNum(total) + ' 词（' + parts.join(' / ') + '），来自开源词表 KyleBing/english-vocabulary（BSD-3-Clause），已清洗去重、释义压缩到 12 字内。';
     }
-    // 同步导入下拉
     var sel = $('impBank');
     for (i = 0; i < sel.options.length; i++) {
       var k = sel.options[i].value;
       sel.options[i].textContent = '导入到：' + BANKS[k].name + '（现有 ' + bankCount(k) + ' 词）';
     }
+    if (cur !== 'custom') sel.value = cur;
   }
 
   /* =====================================================================
@@ -4075,22 +4079,13 @@
     openWordDetail(w, '');
   });
 
-  $('bankChips').addEventListener('click', function (ev) {
-    var el = ev.target.closest ? ev.target.closest('.chip') : null;
-    if (!el) return;
-    var key = el.getAttribute('data-bank');
-    if (key === '__lib') { AudioSys.sfx('ui'); renderLibrary(); show(overlays.lib, true); return; }
-    if (key === '__review') {
-      if (!countWrong()) { toast('错词本为空 · 先打一局，漏掉的词会收进这里'); return; }
-      P.review = !P.review;
-      persist(); AudioSys.sfx('ui'); renderHome();
-      return;
-    }
-    if (!bankCount(key)) { renderLibrary(); show(overlays.lib, true); return; }
-    P.banks[key].enabled = !P.banks[key].enabled;
-    persist();
-    AudioSys.sfx('ui');
-    renderHome();
+  $('openLibFromHome').addEventListener('click', function () {
+    AudioSys.sfx('ui'); renderLibrary(); show(overlays.lib, true);
+  });
+  $('libReviewSw').addEventListener('click', function () {
+    if (!P.review && !countWrong()) { toast('错词本为空 · 先打一局，漏掉的词会收进这里'); return; }
+    P.review = !P.review;
+    persist(); AudioSys.sfx('ui'); renderLibrary(); renderHome();
   });
 
   $('modeSeg').addEventListener('click', function (ev) {
@@ -4279,13 +4274,16 @@
   var pendingClear = { key: null, timer: 0 };
   $('bankGrid').addEventListener('click', function (ev) {
     var t = ev.target;
-    var sw = t.closest ? t.closest('[data-sw]') : null;
-    if (sw) {
-      var k = sw.getAttribute('data-sw');
-      P.banks[k].enabled = !P.banks[k].enabled;
+    var sel = t.closest ? t.closest('[data-select]') : null;
+    if (sel) {
+      var k = sel.getAttribute('data-select');
+      if (k === 'custom' && !bankCount('custom')) return;
+      P.campaignBook = k;
+      syncCampaign();
       persist();
       AudioSys.sfx('ui');
       renderLibrary(); renderHome();
+      toast('已切换词书：<b>' + BANKS[k].name + '</b> · 共 ' + campaignTotalStages(k) + ' 关');
       return;
     }
     var cl = t.closest ? t.closest('[data-clear]') : null;
@@ -4293,7 +4291,7 @@
       var key = cl.getAttribute('data-clear');
       if (pendingClear.key === key) {
         P.banks[key].words = [];
-        if (key === 'custom') campaignCache.custom = null;
+        campaignCache[key] = null;
         pendingClear.key = null;
         clearTimeout(pendingClear.timer);
         persist();

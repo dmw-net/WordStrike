@@ -121,10 +121,7 @@
             <div class="mode-row book-row">
               <span class="eyebrow">词书</span>
               <select id="campaignBook" class="select"></select>
-            </div>
-            <div class="bank-row">
-              <span class="eyebrow">词库</span>
-              <div class="chips" id="bankChips"></div>
+              <button class="icon-btn" id="openLibFromHome" title="词书管理、导入与错词本">＋</button>
             </div>
             <div class="mode-row">
               <span class="eyebrow">玩法</span>
@@ -194,11 +191,12 @@
           <div class="eyebrow">LEXICON</div>
           <h2>词库与导入</h2>
           <div class="lib-stat" id="libStat"></div>
-          <p class="sub" style="margin-bottom:0">开启的词书会合并进入关卡，同名词自动去重。内置 7 本词书（初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT），也支持批量导入自己的词表。</p>
+          <p class="sub" style="margin-bottom:0">选一本词书作为当前主线，闯关、预习、无尽、单词本与复习共用这一词书；导入的补充词会自动并入主线末尾。</p>
           <p class="foot" id="srcNote" style="text-align:left;margin:6px 0 0"></p>
         </div>
         <button class="icon-btn" id="libClose" title="关闭">✕</button>
       </div>
+      <div class="lib-review"><span>错词本复习模式</span><button class="sw" id="libReviewSw" title="只出漏过且未掌握的单词"></button><span class="lr-tip">开启后「开始战斗」只出漏过且未掌握的词</span></div>
       <div class="bank-grid" id="bankGrid"></div>
       <div class="import-box">
         <div class="eyebrow">批量导入</div>
@@ -266,7 +264,7 @@
         <div class="how-card"><div class="t"><i class="gold"></i>关卡旗舰</div><p>打完本关词表后出现重型词舰，词为<b>本关最长的那个</b>（复习 hardest word），带 2 层护盾：破盾前不减速，普通敌机仍会来袭；击毁即通关，漏掉扣 2 点生命。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>战役与星级</div><p>每关 20 个词各出现 2 遍，再击落旗舰。正确率 ≥85%、全程不掉命各加 1 星。</p></div>
         <div class="how-card"><div class="t"><i></i>经验与等级</div><p>得分转化为经验，通关、星级、每日挑战与成就均奖励经验；点击首页等级卡可查看称号阶梯与各级经验要求。</p></div>
-        <div class="how-card"><div class="t"><i class="teal"></i>词书战役</div><p>首页「词书」可选初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT：每本词书按<b>词频从高到低</b>排序，每 20 词切一关，先学最常用；各词书进度独立，星图可查看航线。</p></div>
+        <div class="how-card"><div class="t"><i class="teal"></i>词书战役</div><p>首页「词书」选一本即作为全局主线：闯关、预习、无尽、单词本与复习共用这一词书。内嵌 7 本按<b>词频从高到低</b>每 20 词切一关；导入的补充词自动并入主线末尾，各词书进度独立。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>机制阶梯</div><p>随关号逐步引入变体：第 3 关「双词同航道」、每 5 关「章末强化旗舰」（3 层护盾、破盾加速、额外 +30 EXP）、第 7 关「护航旗舰」、第 9 关「干扰机」（周期清空已拼字母）、第 11 关「静默航道」（6 秒不发音）。每种机制首次出现时会提示。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>关卡预习</div><p>首页「预习本关」或星图「预习本关词表」可提前看 20 词：逐个或连续听发音、开「遮词自测」看义回忆、点 ✓ 标记已掌握（会降低该词在关内出现频率），也可直接出击。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>关内复现</div><p>本关 20 词<b>每个出现 2 次</b>（至少隔开 4 个位置）；漏过的词第二遍会更早回来。结算页会列出本关「待巩固」的词。</p></div>
@@ -279,7 +277,7 @@
         <div class="how-card"><div class="t"><i class="gold"></i>周挑战</div><p>每周一刷新固定种子 30 词（同一周所有人词表相同），击毁 2 遍并击落旗舰；记录本周最佳得分、用时与连击，额外 +60 EXP，不影响主线进度。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>错词复现</div><p>曾漏掉的单词会更高频出现，已掌握的单词出现频率降低，帮助巩固薄弱词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>每日挑战</div><p>每天 3 个小任务（击毁 10 词 / 通关 1 关 / 15 连击），完成即领经验；连续游玩会累计「连续天数」。</p></div>
-        <div class="how-card"><div class="t"><i class="rose"></i>错词本</div><p>首页词库栏的「错词本」可一键开启：只出你漏过且尚未掌握的单词，专攻薄弱项。</p></div>
+        <div class="how-card"><div class="t"><i class="rose"></i>错词本</div><p>「词库与导入」面板顶部的「错词本复习模式」可一键开启：只出当前词书里漏过且尚未掌握的单词，专攻薄弱项。</p></div>
       </div>
       <button class="btn-ghost" id="howDone">知道了</button>
     </div>

@@ -35,7 +35,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
 let app = fs.readFileSync(path.join(TMP, 'src/app.js'), 'utf8')
   .split('requestAnimationFrame(frame)').join('setTimeout(function(){frame(performance.now());},16)')
   .replace(/\}\)\(\);\s*$/,
-    'window.__G=G;window.__P=P;window.__type=typeChar;window.__setLane=setLane;window.__gameOver=gameOver;window.__stageClear=stageClear;window.__exportReport=exportReport;window.__skin=skinOf;window.__theme=function(){return TH;};})();\n');
+    'window.__G=G;window.__P=P;window.__type=typeChar;window.__setLane=setLane;window.__gameOver=gameOver;window.__stageClear=stageClear;window.__exportReport=exportReport;window.__skin=skinOf;window.__pool=enabledPool;window.__import=importInto;window.__order=campaignOrder;window.__theme=function(){return TH;};})();\n');
 fs.writeFileSync(path.join(TMP, 'src/app.js'), app, 'utf8');
 const baseHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
@@ -45,6 +45,12 @@ const CASES = [
     (o) => o.books === 7 && o.plays === 5 && o.opts >= 7 && o.sents > 5000 && o.icons === 4],
   ['设置与涂装', 3500, 'document.getElementById("openSet").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({skins:document.querySelectorAll("#skList .sk-btn").length,skin:window.__skin?window.__skin().name:""}));},250);',
     (o) => o.skins === 4],
+  ['词书词库联动', 3500, 'document.getElementById("campaignBook").value="junior";document.getElementById("campaignBook").dispatchEvent(new Event("change"));' +
+    'var a={bk:window.__P.campaignBook,pool:window.__pool().length,junior:window.__P.banks.junior.enabled,cet4:window.__P.banks.cet4.enabled};' +
+    'document.getElementById("campaignBook").value="cet4";document.getElementById("campaignBook").dispatchEvent(new Event("change"));' +
+    'window.__import("cet4","zzzzword 测试补充词");var o=window.__order("cet4");' +
+    'document.body.setAttribute("data-out",JSON.stringify({a:a,back:window.__P.campaignBook,pool:window.__pool().length,last:o[o.length-1][0],err:window.__err}));',
+    (o) => o.a.bk === 'junior' && o.a.pool === 1973 && o.a.junior && !o.a.cet4 && o.back === 'cet4' && o.pool === 4464 && o.last === 'zzzzword'],
   ['关卡地图', 3500, 'document.getElementById("openMap").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({nodes:document.querySelectorAll(".map-node").length}));},250);',
     (o) => o.nodes === 5],
   ['关卡预习', 3500, 'document.getElementById("openPreview").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({rows:document.querySelectorAll("#pvList .pv-row").length}));},250);',
