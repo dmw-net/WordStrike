@@ -190,6 +190,13 @@
   .stage-title b { font-family: var(--font-num); font-size: 24px; color: #7dd3fc; margin: 0 2px; }
   .diff { font-size: 12px; color: var(--gold); letter-spacing: 2px; margin-left: 6px; vertical-align: 2px; }
   .stage-goal { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+  .stage-best { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--text-2); }
+  .stage-best .bstars { display: inline-flex; gap: 2px; font-size: 13px; line-height: 1; }
+  .stage-best .bstars i { font-style: normal; color: rgba(148, 163, 184, .3); }
+  .stage-best .bstars i.on { color: var(--gold); text-shadow: 0 0 8px rgba(245, 197, 107, .45); }
+  .stage-best .sep { opacity: .35; }
+  .stage-best b { font-family: var(--font-num); color: #e2e8f0; font-weight: 600; }
+  @container (max-width: 540px) { .stage-best { margin-top: 4px; font-size: 10px; } }
   .stepper { display: flex; gap: 5px; flex: none; padding-top: 4px; }
   .stepper .icon-btn { font-size: 16px; width: 32px; height: 32px; padding: 0; line-height: 1; border-radius: 10px; }
   .bank-row, .mode-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
@@ -671,6 +678,7 @@
                 <div class="eyebrow">MISSION</div>
                 <div class="stage-title">第 <b id="selStage">1</b> 关 <span class="diff" id="stageDiff">★☆☆☆☆</span></div>
                 <div class="stage-goal" id="stageGoalText">击毁 8 个单词，并击落关卡旗舰（长单词）</div>
+                <div class="stage-best" id="stageBest"></div>
               </div>
               <div class="stepper">
                 <button class="icon-btn" id="stagePrev" title="上一关">‹</button>
@@ -783,7 +791,7 @@
         <div class="how-card"><div class="t"><i></i>连击倍率</div><p>每拼对一个字母连击 +1，每 10 连击倍率 +1（最高 ×5）；拼错或失守会清零。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>超频 OVERDRIVE</div><p>每 12 连击触发 4 秒：全场敌机减速 45%，得分翻倍。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>压制场</div><p>拼对字母时，锁定目标降到 0.28 倍速，其余在场敌机也会短暂减速（×0.78，12 连击后 ×0.70）；停手约 0.7 秒即恢复。</p></div>
-        <div class="how-card"><div class="t"><i class="gold"></i>关卡旗舰</div><p>击毁目标数量后出现重型词舰，词长 9 位以上；击毁即通关，漏掉扣 2 点生命。</p></div>
+        <div class="how-card"><div class="t"><i class="gold"></i>关卡旗舰</div><p>击毁目标数量后出现重型词舰（9 位以上长词），带 2 层护盾：破盾前不减速，且普通敌机仍会来袭；击毁即通关，漏掉扣 2 点生命。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>关卡与星级</div><p>每关目标为击毁指定数量单词并击落旗舰。正确率 ≥85%、全程不掉命各加 1 星。</p></div>
         <div class="how-card"><div class="t"><i></i>经验与等级</div><p>得分转化为经验，通关另有星级奖励；升级提升称号，并解锁更高关卡。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>错词复现</div><p>曾漏掉的单词会更高频出现，已掌握的单词出现频率降低，帮助巩固薄弱词。</p></div>
@@ -891,7 +899,9 @@
   var CFG = { odTime: 4.0, odEvery: 12, lives: 5, baseSpeed: 80, speedPerStage: 6,
     baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2,
     // 压制场：拼对字母时，除锁定目标外的其余敌机短暂弱减速
-    fieldSlow: 0.78, fieldSlowHi: 0.70, fieldComboAt: 12, fieldTime: 0.7 };
+    fieldSlow: 0.78, fieldSlowHi: 0.70, fieldComboAt: 12, fieldTime: 0.7,
+    // 关卡旗舰：护盾层数、速度倍率、旗舰战期间普通敌机的刷新放宽倍率
+    bossShield: 2, bossSpeedMul: 0.62, bossSpawnMul: 1.6 };
   var FONT_WORD = '700 24px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
   var FONT_BOSS = '700 27px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
   var FONT_UI = '"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif';
@@ -1279,6 +1289,12 @@
         for (i = 0; i < ns.length; i++) osc(ns[i], ns[i], 0.2, 'triangle', 0.07, sfxGain, t + i * 0.07);
       } else if (name === 'ui') {
         osc(660, 880, 0.045, 'sine', 0.04, sfxGain, t);
+      } else if (name === 'shield') {
+        osc(1240, 980, 0.10, 'triangle', 0.055, sfxGain, t);
+        noiseBurst(0.09, 0.05, 'highpass', 3000, sfxGain, t);
+      } else if (name === 'shieldbreak') {
+        osc(1400, 560, 0.2, 'triangle', 0.065, sfxGain, t);
+        noiseBurst(0.24, 0.11, 'highpass', 2400, sfxGain, t);
       } else if (name === 'gameover') {
         ns = [392, 329.6, 261.6, 196];
         for (i = 0; i < ns.length; i++) osc(ns[i], ns[i] * 0.98, 0.34, 'triangle', 0.08, sfxGain, t + i * 0.16);
@@ -1437,9 +1453,10 @@
       cands.push(pool[i]);
     }
     if (!cands.length) {
+      // 回退：放宽词长上限，避免词库全是长词时（如只启用六级/自定义）无词可出导致不刷怪
       for (i = 0; i < pool.length; i++) {
         w = pool[i][0];
-        if (w.length >= 2 && w.length <= G.maxLen) cands.push(pool[i]);
+        if (w.length >= 2 && w.length <= 12) cands.push(pool[i]);
       }
     }
     if (!cands.length) return null;
@@ -1674,6 +1691,13 @@
     $('stageDiff').textContent = starStr(stageDiffStars(st));
     $('stageGoalText').textContent = (P.review && wrongN ? '错词复习 · 只出漏过且未掌握的单词 · ' : '') +
       '击毁 ' + stageGoal(st) + ' 个单词，并击落关卡旗舰（长单词）';
+    // 本关最佳星级 + 全账号累计星数
+    var best = P.stageStars[st] || 0, totalStars = 0, starK;
+    for (starK in P.stageStars) { if (P.stageStars.hasOwnProperty(starK)) totalStars += P.stageStars[starK] || 0; }
+    var bsHtml = '';
+    for (i = 0; i < 3; i++) bsHtml += '<i' + (i < best ? ' class="on"' : '') + '>★</i>';
+    $('stageBest').innerHTML = '<span class="eyebrow">本关最佳</span><span class="bstars">' + bsHtml + '</span>' +
+      '<span class="sep">·</span><span class="eyebrow">累计</span><b>★ ' + totalStars + '</b>';
     $('stagePrev').disabled = st <= 1;
     $('stageNext').disabled = st >= maxStage;
 
@@ -1927,7 +1951,7 @@
     if (G.bossPhase === 'pending') {
       if (spawnBoss()) { G.bossPhase = 'active'; return; }
     }
-    if (G.bossPhase === 'active') return;
+    // 旗舰战期间普通敌机继续来袭（刷新间隔按 bossSpawnMul 放宽）
     var cand = [], l, i;
     for (l = 0; l < LANES; l++) {
       var busy = false;
@@ -1965,10 +1989,11 @@
     var e = {
       boss: true, word: pk[0], meaning: pk[1], lane: lane, x: W + 46,
       w: enemyWidth(pk[0], pk[1], true), h: 78, typed: 0, slow: 0, hitFlash: 0,
-      popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * 0.5
+      shield: CFG.bossShield, shieldFlash: 0,
+      popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul
     };
     G.enemies.push(e);
-    G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 击毁即通关', t: 0, kind: 'boss' };
+    G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 先破 ' + CFG.bossShield + ' 层护盾 · 击毁即通关', t: 0, kind: 'boss' };
     AudioSys.sfx('alarm');
     if (!G.target) refreshTarget();
     return true;
@@ -2042,7 +2067,15 @@
       if (G.combo > G.maxCombo) G.maxCombo = G.combo;
       e.hitFlash = 1;
       e.errT = 0;
-      e.slow = Math.min(2.6, e.slow + 0.8);
+      // 旗舰护盾：前 N 个字母只破盾，不触发减速
+      if (e.boss && e.shield > 0) {
+        e.shield--;
+        e.shieldFlash = 1;
+        AudioSys.sfx(e.shield > 0 ? 'shield' : 'shieldbreak');
+        addFloat(e.x + e.w / 2, laneY(e.lane) - 46, e.shield > 0 ? '护盾 -1' : '护盾击破', '#7dd3fc', 14, 34);
+      } else {
+        e.slow = Math.min(2.6, e.slow + 0.8);
+      }
       // 压制场：拼对字母的同时，全场其余敌机短暂弱减速（停手即恢复）
       G.fieldSlow = CFG.fieldTime;
       G.fieldPulse = 1;
@@ -2194,6 +2227,7 @@
     if (G.spawnTimer <= 0) {
       spawnEnemy();
       var base = Math.max(CFG.minSpawn, CFG.baseSpawn - CFG.spawnDecay * (G.stage - 1));
+      if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
       G.spawnTimer = base * (0.85 + Math.random() * 0.3);
     }
 
@@ -2203,6 +2237,7 @@
       var e = G.enemies[i];
       e.slow = Math.max(0, e.slow - dt);
       e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
+      if (e.shieldFlash > 0) e.shieldFlash = Math.max(0, e.shieldFlash - dt * 3);
       if (e.popT > 0) e.popT = Math.max(0, e.popT - dt);
       if (e.errT > 0) e.errT = Math.max(0, e.errT - dt);
       var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul;
@@ -2517,6 +2552,26 @@
       ctx.fillStyle = 'rgba(255,255,255,' + (0.55 * e.hitFlash).toFixed(3) + ')';
       ctx.fill();
     }
+    // 旗舰护盾：破盾前不减速，虚线护盾环 + 剩余层数刻度
+    if (e.boss && e.shield > 0) {
+      var sPulse = 0.5 + 0.5 * Math.sin(t * 5 + e.wob);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125,211,252,' + Math.min(1, 0.40 + 0.24 * sPulse + 0.34 * (e.shieldFlash || 0)).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([11, 7]); ctx.lineDashOffset = -t * 30;
+      rr(ctx, e.x - 9, y - half - 9, e.w + 18, e.h + 18, 22);
+      ctx.stroke();
+      ctx.restore();
+      for (d = 0; d < CFG.bossShield; d++) {
+        var spx = e.x + e.w - 8 - d * 15, spy = y - half - 18;
+        ctx.beginPath();
+        ctx.moveTo(spx, spy - 5); ctx.lineTo(spx + 4.4, spy); ctx.lineTo(spx, spy + 5); ctx.lineTo(spx - 4.4, spy);
+        ctx.closePath();
+        ctx.fillStyle = d < e.shield ? '#7dd3fc' : 'rgba(125,211,252,0.2)';
+        ctx.fill();
+      }
+    }
+
     // 减速冰罩 + 冰晶
     if (slowed) {
       rr(ctx, e.x, y - half, e.w, e.h, 16);
@@ -2594,6 +2649,10 @@
     if (e.boss) {
       var bx = e.x + 18, bw = e.w - 36, byy = y + half - 12;
       rr(ctx, bx, byy, bw, 4, 2); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+      if (e.shield > 0) {
+        var sbarX = bx + bw * e.typed / w.length, sbarW = bw * e.shield / w.length;
+        rr(ctx, sbarX, byy, Math.max(3, sbarW), 4, 2); ctx.fillStyle = 'rgba(125,211,252,0.6)'; ctx.fill();
+      }
       if (e.typed > 0) {
         rr(ctx, bx, byy, Math.max(4, bw * e.typed / w.length), 4, 2);
         ctx.fillStyle = '#f5c56b'; ctx.fill();
