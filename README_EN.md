@@ -9,6 +9,12 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 
 > **More than a vocabulary app with a skin.** A closed loop of *listen → distinguish → spell → shoot down → review* drives words into muscle memory.
 
+<p align="center">
+  <img src="docs/images/screenshots/home-desktop.png" width="620" alt="Desktop launchpad" />
+  <img src="docs/images/screenshots/home-mobile.png" width="210" alt="Mobile launchpad" />
+</p>
+<p align="center">Desktop launchpad · bottom-docked CTA on mobile · <a href="docs/images/screenshots/star-chart.png">Star chart screenshot</a></p>
+
 ---
 
 ## Launch in One Click <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
@@ -42,6 +48,8 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 **Study Loop**　Star chart · stage preview (continuous read-aloud / hide-and-recall) · word notebook (phonetics / inflections / bilingual examples) · wrong-word review · check-in calendar with makeup cards · 7-day review forecast · study report · pilot ranks · 13 achievements · daily missions.
 
 [Data rebuild](data/README.md)　·　[Design docs](docs/design-plan-v2.md)　·　[Controls](#controls)
+
+[Contributing](CONTRIBUTING.md)　·　[MIT License](LICENSE)　·　[Third-party Notices](NOTICE.md)
 
 ## Data and Privacy <img src="docs/images/rails/p-shield.svg" width="28" height="28" alt="" />
 **Runs locally, never phones home, no tracking.** No account, no server, no telemetry.

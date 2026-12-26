@@ -9,6 +9,12 @@
 
 > **不止是套了层皮的背词软件。** 用「听 → 辨 → 拼 → 击落 → 复习」的闭环，把单词打进肌肉记忆。
 
+<p align="center">
+  <img src="docs/images/screenshots/home-desktop.png" width="620" alt="桌面启动页" />
+  <img src="docs/images/screenshots/home-mobile.png" width="210" alt="手机竖屏首页" />
+</p>
+<p align="center">宽屏启动页 · 窄屏底部出击栏 · <a href="docs/images/screenshots/star-chart.png">航线星图截图</a></p>
+
 ---
 
 ## 双击出击 <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
@@ -42,6 +48,8 @@ node tools/serve.js 9000         # 端口被占用时自定义
 **学习闭环**　航线星图 · 关卡预习（连续朗读 / 遮词自测）· 单词本（音标 / 词形 / 英中例句）· 错词本复习 · 打卡日历与补签 · 未来 7 天复习量 · 学习报告 · 等级称号 · 13 项成就 · 每日挑战。
 
 [数据重建](data/README.md)　·　[设计方案](docs/design-plan-v2.md)　·　[键位速查](#键位速查)
+
+[贡献指南](CONTRIBUTING.md)　·　[MIT 许可证](LICENSE)　·　[第三方数据署名](NOTICE.md)
 
 ## 数据与隐私 <img src="docs/images/rails/p-shield.svg" width="28" height="28" alt="" />
 **纯本地运行，不联网、不上传、不 tracking。** 浏览器打开即用，没有账号、没有服务器、没有埋点。

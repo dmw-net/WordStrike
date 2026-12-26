@@ -93,7 +93,7 @@ CASES.forEach(([name, budget, body, check], i) => {
   let dom = '';
   try {
     dom = execFileSync(CHROME, [
-      '--headless=new', '--disable-gpu', '--no-first-run', '--mute-audio',
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--mute-audio',
       '--user-data-dir=' + profile, '--window-size=1440,900',
       '--virtual-time-budget=' + budget, '--dump-dom', 'file:///' + file.replace(/\\/g, '/')
     ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024, timeout: 400000 });
