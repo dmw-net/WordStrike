@@ -1195,48 +1195,60 @@
   @container (max-width: 620px) {
     .lib-review .lr-tip { display: none; }
   }
-
-  /* ============ v3.0：Command Deck · 首页与全局界面重构 ============
-     设计目标：
-     1. 主 CTA 固定比例，绝不随列高拉伸（宽屏 108–124px / 窄屏 62–68px）
-     2. 8px 间距基准 + 统一表面与字阶，弹窗与首页共用设计令牌
-     3. 宽屏扩展为任务指挥台；窄屏单栏纵向流，所有分段器与导航零溢出
-     ================================================================= */
-  .sheet { background: linear-gradient(180deg, rgba(16, 23, 44, .98), rgba(8, 13, 27, .99)); }
-  .sheet-head { margin-bottom: var(--sp-4); }
-  .btn-ghost { border-radius: var(--r-md); }
-
-  /* ---- 首页骨架 ---- */
-  .sheet.home { width: min(960px, 100%); padding: var(--sp-6) var(--sp-6) var(--sp-4); }
-  .home .brand { gap: var(--sp-3); margin-bottom: var(--sp-4); min-width: 0; }
+  /* ============ v3.1：首页布局重写 · 宽屏指挥台 / 窄屏底部出击栏 ============
+     移动优先原则：≤620px 主 CTA 固定在屏幕下方拇指热区，内容独立滚动；
+     ≥621px 使用 CSS Grid 命名区域，主 CTA 位于右栏顶部且高度恒定，不随列高拉伸。
+     ========================================================================= */
+  .home-scroll, .home-grid { min-width: 0; }
+  .sheet.home { width: min(960px, 100%); padding: var(--sp-6) var(--sp-6) var(--sp-4);
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(290px, .82fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "brand brand" "main cta" "main side" "foot foot";
+    column-gap: var(--sp-4); row-gap: var(--sp-3); }
+  .home-scroll, .home-grid { display: contents; }
+  .home .brand { grid-area: brand; margin-bottom: 0; gap: var(--sp-3); min-width: 0; }
   .home .brand-id { flex: 1; min-width: 0; }
   .home .brand h1 { font-size: 30px; }
   .home .tagline { margin: 4px 0 0; font-size: 10.5px; letter-spacing: .2em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .home .brand-right { gap: var(--sp-2); min-width: 0; }
-
-  .home-grid { grid-template-columns: minmax(0, 1.45fr) minmax(280px, .85fr); gap: var(--sp-4); align-items: stretch; }
-  .home-main, .home-side, .side-bottom { min-width: 0; }
-  .home-main { gap: var(--sp-3); }
-  .home-side { gap: var(--sp-3); justify-content: space-between; }
+  .home-main { grid-area: main; display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  .home-side { grid-area: side; display: flex; flex-direction: column; gap: var(--sp-3);
+    min-width: 0; justify-content: space-between; }
   .side-bottom { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: auto; }
+  .sheet.home .foot { grid-area: foot; margin: 4px 0 0; }
+  .sheet.home .rot-tip { display: none; }
 
-  /* ---- 任务简报卡 ---- */
+  /* 任务简报 */
   .home-main .stage-card { flex: none; display: flex; flex-direction: column; justify-content: space-between;
     gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg); margin-bottom: 0; }
-  .stage-head { gap: var(--sp-3); margin-bottom: 0; flex-wrap: nowrap; }
+  .stage-head { flex-wrap: nowrap; gap: var(--sp-3); margin-bottom: 0; }
   .stage-summary { flex: 1; min-width: 0; }
   .config-list { display: flex; flex-direction: column; gap: var(--sp-2); }
   .mode-row { margin-top: 0; gap: var(--sp-2); }
   .stepper { flex: none; padding-top: 0; }
   .daily { padding: var(--sp-3) var(--sp-4) var(--sp-2); }
+  .mini-grid { gap: var(--sp-2); }
+  .home-links { gap: var(--sp-2); margin-top: 0; }
+  .home-links .btn-ghost { margin: 0; padding: 9px 4px; font-size: 12.5px; }
 
-  /* ---- 主 CTA：固定高度与内容比例 ---- */
+  /* 右栏键位速查 */
+  .deck-help { padding: 12px 14px; border-radius: var(--r-md);
+    border: 1px solid rgba(140, 170, 255, .1); background: rgba(255, 255, 255, .022); }
+  .dh-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .dh-head span:last-child { font-size: 11px; color: var(--text-2); letter-spacing: .06em; }
+  .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 0; font-size: 11.5px; color: var(--text-3); }
+  .dh-row + .dh-row { border-top: 1px solid rgba(255, 255, 255, .04); }
+  .dh-row span:last-child { white-space: nowrap; }
+  .dh-row kbd { font-size: 10px; padding: 1px 5px; }
+
+  /* 主 CTA：横向构图，高度恒定 */
   .launch {
-    flex: none; min-height: 0; width: 100%; height: 108px; margin: 0; padding: 0 var(--sp-5);
-    border-radius: var(--r-lg); letter-spacing: 0; isolation: isolate;
-    display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-3);
-    text-align: left;
+    grid-area: cta; align-self: start; flex: none; min-height: 0; width: 100%; height: 108px;
+    margin: 0; padding: 0 var(--sp-5); border-radius: var(--r-lg); letter-spacing: 0;
+    isolation: isolate; display: flex; flex-direction: row; align-items: center;
+    justify-content: space-between; gap: var(--sp-3); text-align: left;
   }
   .launch::before { inset: 0; pointer-events: none;
     background: radial-gradient(200px 130px at 76% 50%, rgba(255, 255, 255, .2), transparent 72%);
@@ -1251,21 +1263,16 @@
   .launch .l-desc { font-size: 11.5px; color: rgba(255, 255, 255, .76); letter-spacing: .04em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .launch-action { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .launch-ship { width: 44px; height: 44px; margin: 0; flex: none;
+  .launch-ship { display: block; width: 44px; height: 44px; margin: 0; flex: none;
     filter: drop-shadow(0 5px 12px rgba(4, 10, 40, .38)); transition: transform .25s ease; }
   .launch:hover .launch-ship { transform: translateX(4px); }
   .launch .l-key { margin: 0; font-size: 9.5px; padding: 2px 8px; }
 
-  /* ---- 统计与快捷入口 ---- */
-  .mini-grid { gap: var(--sp-2); }
-  .home-links { gap: var(--sp-2); margin-top: 0; }
-  .home-links .btn-ghost { margin: 0; padding: 9px 4px; font-size: 12.5px; }
-
-  /* ---- 宽屏：扩展指挥台，维持健康留白 ---- */
+  /* ---- 宽屏：扩大指挥台 ---- */
   @container (min-width: 1200px) {
-    .sheet.home { width: min(1120px, 100%); padding: var(--sp-8) var(--sp-8) var(--sp-5); }
-    .home-grid { grid-template-columns: minmax(0, 1.4fr) minmax(330px, .8fr); gap: var(--sp-5); }
-    .home .brand { margin-bottom: var(--sp-5); }
+    .sheet.home { width: min(1120px, 100%); padding: var(--sp-8) var(--sp-8) var(--sp-5);
+      grid-template-columns: minmax(0, 1.4fr) minmax(330px, .8fr); column-gap: var(--sp-5); }
+    .home .brand { margin-bottom: var(--sp-2); }
     .home .brand h1 { font-size: 34px; }
     .home .stage-title b { font-size: 30px; }
     .home .stage-title { font-size: 21px; }
@@ -1276,57 +1283,33 @@
     .mini-grid .mini .v { font-size: 17px; }
   }
   @container (min-width: 1600px) {
-    .sheet.home { width: min(1240px, 100%); }
-    .home-grid { grid-template-columns: minmax(0, 1.35fr) minmax(360px, .8fr); }
+    .sheet.home { width: min(1240px, 100%); grid-template-columns: minmax(0, 1.35fr) minmax(360px, .8fr); }
     .launch { min-height: 0; height: 124px; }
   }
 
-  /* ---- 中等屏：紧凑双栏 ---- */
+  /* ---- 中等屏：紧凑双栏，CTA 仍在右栏 ---- */
   @container (max-width: 980px) {
     .sheet.home { padding: var(--sp-5); }
-    .home-grid { grid-template-columns: minmax(0, 1.2fr) minmax(240px, .9fr); gap: var(--sp-3); }
     .launch { min-height: 0; height: 96px; padding: 0 16px; }
     .launch .l-main { font-size: 21px; }
     .launch .l-desc, .launch .l-key { display: none; }
     .launch-ship { width: 36px; height: 36px; }
     .stage-head { flex-wrap: wrap; row-gap: 8px; }
     .stepper { margin-left: auto; }
+    .deck-help { padding: 9px 12px; }
   }
 
-  /* ---- 窄屏：单栏纵向流，主 CTA 置顶且一屏可见 ---- */
+  /* ---- 窄屏 ≤620px：全屏移动布局 + 底部固定出击栏 ---- */
   @container (max-width: 620px) {
-    .sheet.home { width: 100%; padding: var(--sp-4); }
-    .home .brand { margin-bottom: var(--sp-3); }
-    .home-grid { display: flex; flex-direction: column; gap: var(--sp-2); }
-    .home-main, .home-side, .side-bottom { display: contents; }
-    .launch { order: 1; min-height: 0; height: 68px; padding: 0 var(--sp-4); border-radius: var(--r-md); }
-    .launch .l-main { font-size: 19px; letter-spacing: .1em; }
-    .launch .l-sub { font-size: 9px; letter-spacing: .18em; }
-    .launch .l-desc, .launch .l-key { display: none; }
-    .launch-action { flex-direction: row; }
-    .launch-ship { width: 30px; height: 30px; }
-    .home-main .stage-card { order: 2; flex: none; padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
-    .daily { order: 3; }
-    .mini-grid { order: 4; }
-    .home-links { order: 5; }
-    .stage-head { flex-wrap: nowrap; }
-    .stepper { margin-left: 0; }
-    .stepper .icon-btn { width: 26px; height: 26px; font-size: 15px; }
-    .stepper .map-btn { height: 26px; padding: 0 7px; font-size: 10.5px; }
-    .stepper .map-btn svg { width: 13px; height: 13px; }
-    .home .stage-title b { font-size: 22px; }
-    .home .stage-title { font-size: 18px; }
-    .mini-grid .mini { padding: 7px 8px; }
-    .mini-grid .mini .v { font-size: 14px; }
-    .home-links .btn-ghost { padding: 8px 2px; font-size: 11.5px; }
-  }
-
-  /* ---- 超窄手机：品牌收紧 + 玩法 3+2 均衡分段 ---- */
-  @container (max-width: 470px) {
-    .sheet.home { padding: 14px; }
-    .home .brand { gap: 9px; }
+    #homeScreen { padding: 0; align-items: stretch; justify-content: stretch; }
+    .sheet.home { display: flex; flex-direction: column; width: 100%; height: 100%; max-height: 100%;
+      padding: 0; border: none; border-radius: 0; overflow: hidden;
+      background: linear-gradient(180deg, #0d1529 0%, #070b18 100%); }
+    .home-scroll { display: block; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 16px; }
+    .home .brand { margin-bottom: 12px; gap: 9px; }
     .home .logo { width: 36px; height: 36px; }
-    .home .brand h1 { font-size: 22px; }
+    .home .brand h1 { font-size: 23px; }
     .home .tagline { font-size: 9px; letter-spacing: .12em; }
     .home .brand-right { gap: 6px; }
     .streak { min-width: 46px; padding: 5px 8px; }
@@ -1334,14 +1317,51 @@
     .streak span { font-size: 8.5px; }
     .pilot-info { display: none; }
     .lv { height: 30px; min-width: 38px; font-size: 13px; }
-    .launch { min-height: 0; height: 62px; padding: 0 14px; }
-    .launch .l-main { font-size: 18px; }
-    .launch-ship { width: 26px; height: 26px; }
+
+    .home-grid { display: flex; flex-direction: column; gap: 10px; }
+    .home-main, .home-side, .side-bottom { display: contents; }
+    .deck-help { display: none; }
+    .home-main .stage-card { order: 1; flex: none; padding: 14px; gap: 10px; }
+    .daily { order: 2; padding: 12px 14px 8px; }
+    .mini-grid { order: 3; gap: 8px; }
+    .home-links { order: 4; gap: 8px; }
     .stage-head { flex-wrap: wrap; row-gap: 8px; }
+    .stage-head .stage-summary { flex: 1 1 100%; }
     .stepper { margin-left: auto; }
+    .stepper .icon-btn { width: 28px; height: 28px; font-size: 15px; }
+    .stepper .map-btn { height: 28px; padding: 0 8px; font-size: 11px; }
+    .stepper .map-btn svg { width: 13px; height: 13px; }
+    .home .stage-title b { font-size: 22px; }
+    .home .stage-title { font-size: 18px; }
+    .stage-best .pv-link { margin-left: auto; }
+    .mini-grid .mini { padding: 8px 8px; }
+    .mini-grid .mini .v { font-size: 14px; }
+    .home-links .btn-ghost { padding: 8px 2px; font-size: 11.5px; }
+    .sheet.home .rot-tip { display: block; text-align: center; margin: 14px 0 4px; font-size: 10px; }
+    .sheet.home .foot { margin: 0 0 4px; font-size: 10px; text-align: center; }
+
+    /* 吸底出击栏：单手拇指可达，随安全区适配 */
+    .launch { grid-area: auto; flex: none; width: 100%; height: auto; min-height: 76px;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+      border-radius: 0; border: none; border-top: 1px solid rgba(165, 213, 255, .28);
+      box-shadow: 0 -14px 40px rgba(3, 8, 24, .68); }
+    .launch .l-main { font-size: 21px; letter-spacing: .1em; }
+    .launch .l-sub { font-size: 9.5px; letter-spacing: .18em; }
+    .launch .l-desc, .launch .l-key { display: none; }
+    .launch-action { flex-direction: row; }
+    .launch-ship { width: 32px; height: 32px; }
+  }
+
+  /* ---- 超窄手机 ≤470px ---- */
+  @container (max-width: 470px) {
+    .home-scroll { padding-left: 12px; padding-right: 12px; }
+    .home-main .stage-card { padding: 12px; }
+    .stage-best { gap: 5px; font-size: 10px; }
+    .stage-best .bstars { font-size: 11.5px; }
+    .stage-best .sep, .stage-best .sep + .eyebrow { display: none; }
+    .stage-best .pv-link { padding: 3px 8px; font-size: 10.5px; }
     .home .stage-title b { font-size: 20px; }
     .home .stage-title { font-size: 17px; }
-    .stage-best { flex-wrap: wrap; row-gap: 5px; }
     .mode-row .eyebrow { width: 26px; font-size: 9.5px; }
     .mode-row { gap: 6px; }
     #playSeg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
@@ -1355,69 +1375,22 @@
     .mini-grid .mini { padding: 7px 6px; }
     .mini-grid .mini .k { font-size: 9.5px; }
     .mini-grid .mini .v { font-size: 13.5px; }
-    .sheet.home .foot { margin-top: 8px; font-size: 10px; }
   }
 
-  /* ---- 矮横屏（手机横屏）：一屏完整呈现 ---- */
-  @container (max-height: 520px) and (min-width: 701px) {
-    .sheet.home { padding: 12px 16px 10px; }
-    .home .brand { margin-bottom: 8px; }
-    .home .logo { width: 34px; height: 34px; }
-    .home .brand h1 { font-size: 22px; }
-    .home .tagline { font-size: 9px; }
-    .pilot-info { display: none; }
-    .lv { height: 28px; min-width: 36px; font-size: 12px; }
-    .home-grid { grid-template-columns: minmax(0, 1.25fr) minmax(220px, .8fr); gap: 10px; }
-    .home-main .stage-card { padding: 10px 12px; gap: 6px; }
-    .home .stage-title { font-size: 17px; }
-    .home .stage-title b { font-size: 20px; }
-    .stage-goal { font-size: 11px; line-height: 1.35; }
-    .stage-best { margin-top: 3px; }
-    .config-list { gap: 4px; }
-    .mode-row { gap: 6px; }
-    .book-row .select { padding: 3px 8px; font-size: 11px; }
-    .seg button { padding: 4px 5px; font-size: 11px; }
-    .launch { min-height: 0; height: 68px; padding: 0 16px; }
-    .launch .l-main { font-size: 20px; }
-    .launch .l-desc, .launch .l-key { display: none; }
-    .launch-ship { width: 32px; height: 32px; }
-    .mini-grid .mini { padding: 6px 8px; }
-    .mini-grid .mini .v { font-size: 14px; }
-    .home-links .btn-ghost { padding: 6px 2px; font-size: 11px; }
-    .daily { padding: 7px 10px 4px; }
-    .daily-item { padding: 3px 0; }
-    .sheet.home .foot, .sheet.home .rot-tip { display: none; }
-  }
-
-  /* ---- v3.0b：右栏键位速查 + 窄屏/矮横屏精修 ---- */
-  .deck-help { padding: 12px 14px; border-radius: var(--r-md);
-    border: 1px solid rgba(140, 170, 255, .1); background: rgba(255, 255, 255, .022); }
-  .dh-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-  .dh-head span:last-child { font-size: 11px; color: var(--text-2); letter-spacing: .06em; }
-  .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 4px 0; font-size: 11.5px; color: var(--text-3); }
-  .dh-row + .dh-row { border-top: 1px solid rgba(255, 255, 255, .04); }
-  .dh-row span:last-child { white-space: nowrap; }
-  .dh-row kbd { font-size: 10px; padding: 1px 5px; }
-  @container (max-width: 620px), (max-height: 520px) {
-    .deck-help { display: none; }
-  }
-  /* 超窄手机：星级行收敛为单行，减少纵向占用 */
-  @container (max-width: 470px) {
-    .stage-best { gap: 5px; font-size: 10px; }
-    .stage-best .bstars { font-size: 11.5px; }
-    .stage-best .sep, .stage-best .sep + .eyebrow { display: none; }
-    .stage-best .pv-link { margin-left: auto; padding: 3px 8px; font-size: 10.5px; }
-  }
-  /* 极矮横屏（手机横屏）：压缩一屏内完整显示 */
-  @container (max-height: 420px) and (min-width: 701px) {
-    .sheet.home { padding: 9px 14px; }
-    .home .brand { margin-bottom: 6px; }
+  /* ---- 矮横屏（手机横屏）：双栏紧凑，CTA 在右栏 ---- */
+  @container (max-height: 520px) and (min-width: 621px) {
+    .sheet.home { padding: 9px 14px; gap: 8px; column-gap: 10px; }
+    .home .brand { margin-bottom: 4px; }
     .home .logo { width: 30px; height: 30px; }
     .home .brand h1 { font-size: 20px; }
     .home .tagline { font-size: 8.5px; }
-    .home-grid { gap: 8px; }
+    .pilot-info { display: none; }
+    .lv { height: 28px; min-width: 36px; font-size: 12px; }
+    .home-main { gap: 6px; }
+    .home-side { gap: 6px; }
     .home-main .stage-card { padding: 8px 11px; gap: 4px; }
+    .home .stage-title { font-size: 17px; }
+    .home .stage-title b { font-size: 20px; }
     .stage-goal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }
     .stage-best { display: none; }
     .config-list { gap: 3px; }
@@ -1425,9 +1398,11 @@
     .book-row .select { height: 28px; padding: 2px 8px; font-size: 10.5px; }
     .book-row .icon-btn { width: 28px; height: 28px; }
     .seg button { padding: 3px 5px; font-size: 10.5px; }
-    .launch { min-height: 0; height: 60px; }
+    .launch { min-height: 0; height: 60px; padding: 0 14px; }
     .launch .l-main { font-size: 18px; }
+    .launch .l-desc, .launch .l-key { display: none; }
     .launch-ship { width: 28px; height: 28px; }
+    .deck-help { display: none; }
     .mini-grid .mini { padding: 5px 7px; }
     .mini-grid .mini .k { font-size: 9px; }
     .mini-grid .mini .v { font-size: 13px; }
@@ -1436,10 +1411,5 @@
     .daily-head { margin-bottom: 2px; }
     .daily-item { padding: 2px 0; }
     .daily-item .txt { font-size: 10.5px; }
-  }
-
-  /* 超窄屏：任务摘要独占一行，避免被关卡步进器挤成窄列 */
-  @container (max-width: 470px) {
-    .stage-head .stage-summary { flex: 1 1 100%; }
-    .stepper { margin-left: auto; }
+    .sheet.home .foot { display: none; }
   }

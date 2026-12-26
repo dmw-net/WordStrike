@@ -61,9 +61,10 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <!-- ===== 首页 · Command Deck ===== -->
+  <!-- ===== 首页 · 移动优先 / 出击栏吸底 ===== -->
   <div class="overlay" id="homeScreen">
     <div class="sheet home">
+      <div class="home-scroll">
       <header class="brand">
         <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
           <defs>
@@ -148,30 +149,6 @@
         </div>
 
         <aside class="home-side">
-          <button class="btn-primary launch" id="startBtn">
-            <svg class="launch-art" viewBox="0 0 200 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-              <g fill="none" stroke="#fff">
-                <circle cx="148" cy="70" r="62" stroke-opacity=".09"/>
-                <circle cx="148" cy="70" r="46" stroke-opacity=".16" stroke-dasharray="2 7"/>
-                <circle cx="148" cy="70" r="30" stroke-opacity=".11"/>
-              </g>
-            </svg>
-            <span class="launch-copy">
-              <span class="l-sub" id="launchSub">STAGE 1</span>
-              <span class="l-main" id="launchMain">开始战斗</span>
-              <span class="l-desc">锁定航道 · 听音拼写 · 击落词舰</span>
-            </span>
-            <span class="launch-action">
-              <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
-                <path d="M41 24 L19 13.5 L24.5 24 L19 34.5 Z" fill="rgba(255,255,255,.96)"/>
-                <path d="M34 24 L23 18.6 L26.4 24 L23 29.4 Z" fill="rgba(255,255,255,.42)"/>
-                <path d="M14 24 L7 24" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
-                <path d="M11 19.5 L5 19.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
-                <path d="M11 28.5 L5 28.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-              <span class="l-key">Enter</span>
-            </span>
-          </button>
           <div class="deck-help" aria-label="键位速查">
             <div class="dh-head"><span class="eyebrow">QUICK CONTROLS</span><span>键位速查</span></div>
             <div class="dh-row"><span>切换航道</span><span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>1</kbd>–<kbd>5</kbd></span></div>
@@ -196,6 +173,32 @@
       </div>
       <p class="rot-tip">竖屏可直接游玩，横屏视野更宽</p>
       <p class="foot" id="voiceNote">发音使用浏览器语音合成，建议用 Chrome / Edge 打开。</p>
+      </div>
+
+      <button class="btn-primary launch" id="startBtn">
+        <svg class="launch-art" viewBox="0 0 200 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <g fill="none" stroke="#fff">
+            <circle cx="148" cy="70" r="62" stroke-opacity=".09"/>
+            <circle cx="148" cy="70" r="46" stroke-opacity=".16" stroke-dasharray="2 7"/>
+            <circle cx="148" cy="70" r="30" stroke-opacity=".11"/>
+          </g>
+        </svg>
+        <span class="launch-copy">
+          <span class="l-sub" id="launchSub">STAGE 1</span>
+          <span class="l-main" id="launchMain">开始战斗</span>
+          <span class="l-desc">锁定航道 · 听音拼写 · 击落词舰</span>
+        </span>
+        <span class="launch-action">
+          <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M41 24 L19 13.5 L24.5 24 L19 34.5 Z" fill="rgba(255,255,255,.96)"/>
+            <path d="M34 24 L23 18.6 L26.4 24 L23 29.4 Z" fill="rgba(255,255,255,.42)"/>
+            <path d="M14 24 L7 24" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M11 19.5 L5 19.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M11 28.5 L5 28.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="l-key">Enter</span>
+        </span>
+      </button>
     </div>
   </div>
 
