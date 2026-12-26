@@ -11,8 +11,7 @@
 
 ---
 
-## 双击出击[[image](docs/images/rails/p-launch.svg)](#双击出击)
-
+## 双击出击 <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
 **不想装任何东西？** 三条路径，挑一条起飞。
 
 - **Windows 双击启动**　双击 [`start-lan.bat`](start-lan.bat)，自动起本地服务并打印局域网地址；浏览器打开 `http://localhost:37621` 即可，同 Wi-Fi 的手机、平板可直接访问。
@@ -21,8 +20,7 @@
 
 > 发音由浏览器 `speechSynthesis` 调用系统语音包，推荐 Chrome / Edge；首次交互后即可循环朗读。
 
-## 局域网同玩[[image](docs/images/rails/p-lan.svg)](#局域网同玩)
-
+## 局域网同玩 <img src="docs/images/rails/p-lan.svg" width="28" height="28" alt="" />
 同一 Wi-Fi 下，手机横屏、平板、电脑各玩各的，进度互不干扰。
 
 ```bash
@@ -32,8 +30,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 服务零依赖，只白名单开放 `index.html / src / data / docs`；终端会打印本机与局域网访问地址。端口 `37621` 特意避开常见服务端口。
 
-## 核心能力[[image](docs/images/rails/p-core.svg)](#核心能力)
-
+## 核心能力 <img src="docs/images/rails/p-core.svg" width="28" height="28" alt="" />
 **航道交火**　锁定目标每拼对 1 字母降到 0.28× 速，其余在场敌机也吃 ×0.78 压制场；12 连击触发 4 秒超频，全场减速 45%、得分翻倍。旗舰带护盾，第 3 / 7 / 9 / 11 关逐步引入双词同航道、护航、干扰、静默航道。
 
 **词书战役**　7 本词书（初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT）共 **33,266 词**，按 BNC / COCA 词频从高到低每 20 词切一关（四级 224 关），各书进度独立；自定义词表导入后自动并入主线末尾。
@@ -46,8 +43,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 [数据重建](data/README.md)　·　[设计方案](docs/design-plan-v2.md)　·　[键位速查](#键位速查)
 
-## 数据与隐私[[image](docs/images/rails/p-shield.svg)](#数据与隐私)
-
+## 数据与隐私 <img src="docs/images/rails/p-shield.svg" width="28" height="28" alt="" />
 **纯本地运行，不联网、不上传、不 tracking。** 浏览器打开即用，没有账号、没有服务器、没有埋点。
 
 - 进度保存在 `localStorage['wordstrike.v2']`，只存关卡星级、掌握与复习状态、打卡、成就与设置；词书正文不进存档。
@@ -55,8 +51,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 - 发音依赖浏览器与系统语音包，听感因设备而异；**云端自动同步未启用**，跨设备请用「设置 → 导出存档 / 导入存档」搬运 JSON。
 - 导入的自定义词、导出的存档都在你自己的设备上，请自行备份。
 
-## 键位速查[[image](docs/images/rails/p-keys.svg)](#键位速查)
-
+## 键位速查 <img src="docs/images/rails/p-keys.svg" width="28" height="28" alt="" />
 | 按键                       | 功能                    |
 | ------------------------ | --------------------- |
 | `↑` `↓` / `1`–`5` / 点击航道 | 切换战机航道，切换后循环朗读该航道敌机单词 |
@@ -66,8 +61,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 | `Enter`                  | 首页出击 / 结算页继续          |
 | `Esc`                    | 关闭最上层弹层；游戏中暂停 / 恢复    |
 
-## 开发与自查[[image](docs/images/rails/p-tool.svg)](#开发与自查)
-
+## 开发与自查 <img src="docs/images/rails/p-tool.svg" width="28" height="28" alt="" />
 源码分层清晰，零第三方运行时依赖；改完执行下面两条即可确认无回归：
 
 ```bash
@@ -80,8 +74,7 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 - 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
 - 数据重建脚本与原始语料说明见 [`data/README.md`](data/README.md)
 
-## 数据来源与许可[[image](docs/images/rails/p-license.svg)](#数据来源与许可)
-
+## 数据来源与许可 <img src="docs/images/rails/p-license.svg" width="28" height="28" alt="" />
 | 数据                           | 来源                                                                            | 许可           |
 | ---------------------------- | ----------------------------------------------------------------------------- | ------------ |
 | 7 本词书（33,266 词）              | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
@@ -90,20 +83,10 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 
 原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 
-## 版本航迹[[image](docs/images/rails/p-star.svg)](#版本航迹)
-
+## 版本航迹 <img src="docs/images/rails/p-star.svg" width="28" height="28" alt="" />
 - **v4.0**　Launchpad 重构：主视觉优先，设置收敛进出击配置弹层；弹层动态置顶、Esc 统一按最上层关闭
 - **v3.1**　移动优先：窄屏「开始战斗」改为底部吸底出击栏，适配安全区
 - **v2.3**　词书与词库合一为单一选择维度；ECDICT 音标 / 词性 / 例句全覆盖
 - **v2.0–v2.2**　P0 渲染预算优化、章节主题、HUD 图标化、涂装、战报图片、周挑战
 - **v1.9**　上帝模式 / 无尽模式；速度渐近封顶 210、刷新平滑趋近 0.8s
 - **v1.0–v1.8**　词频战役、关卡地图、预习、日历打卡、遗忘曲线、等级预览、局域网服务
-
-## English[[image](docs/images/rails/p-en.svg)](#english)
-
-**Word Strike** is a zero-dependency, offline-first English vocabulary typing game. Words fly in as enemies along 5 lanes; your fighter loops the pronunciation of the word in its lane, and each correct letter slows the enemy before the final hit destroys it.
-
-- **7 built-in books / 33,266 words** from [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) (BSD-3-Clause), sorted by BNC/COCA frequency with ECDICT phonetics and Tatoeba bilingual examples.
-- **5 play modes**: Campaign, Loop Mastery, God Mode (sandbox), Endless (capped speed), Weekly Challenge.
-- **Local only**: progress lives in `localStorage`; export/import JSON to move between devices.
-- **Quick start**: double-click `start-lan.bat` (Windows), open `index.html`, or open the single-file `dist/index.html`.

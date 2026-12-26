@@ -11,8 +11,7 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 
 ---
 
-## Launch in One Click[![](docs/images/rails/p-launch.svg)](#launch-in-one-click)
-
+## Launch in One Click <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
 **No install required.** Pick any of three ways to take off.
 
 - **Windows double-click**　Double-click [`start-lan.bat`](start-lan.bat). It starts a local server and prints the LAN URL; open `http://localhost:37621` in your browser, and phones/tablets on the same Wi-Fi can join directly.
@@ -21,8 +20,7 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 
 > Pronunciation uses the browser's `speechSynthesis` with the system voice pack. Chrome / Edge recommended; looping starts after the first interaction.
 
-## Play over LAN[![](docs/images/rails/p-lan.svg)](#play-over-lan)
-
+## Play over LAN <img src="docs/images/rails/p-lan.svg" width="28" height="28" alt="" />
 Phones in landscape, tablets, and laptops on the same Wi-Fi each play independently without sharing progress.
 
 ```bash
@@ -32,8 +30,7 @@ node tools/serve.js 9000         # custom port if occupied
 
 Zero-dependency static server, whitelisted to `index.html / src / data / docs` only. It prints both local and LAN URLs. Port `37621` was chosen to avoid common service ports.
 
-## Core Features[![](docs/images/rails/p-core.svg)](#core-features)
-
+## Core Features <img src="docs/images/rails/p-core.svg" width="28" height="28" alt="" />
 **Lane Combat**　Each correct letter on the locked target drops it to 0.28× speed, while all other enemies catch a ×0.78 suppression field; every 12 combos triggers a 4-second Overdrive (45% global slow, 2× score). Flagships carry shields, and stages 3 / 7 / 9 / 11 progressively introduce dual-word lanes, escorts, jammers, and silent lanes.
 
 **Wordbook Campaigns**　7 built-in books (Junior / Senior / CET-4 / CET-6 / Postgraduate / TOEFL / SAT), **33,266 words** sorted by BNC / COCA frequency, one stage per 20 words (224 stages for CET-4). Progress is per-book; your imported word lists append to the end of the active campaign.
@@ -46,8 +43,7 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 
 [Data rebuild](data/README.md)　·　[Design docs](docs/design-plan-v2.md)　·　[Controls](#controls)
 
-## Data and Privacy[![](docs/images/rails/p-shield.svg)](#data-and-privacy)
-
+## Data and Privacy <img src="docs/images/rails/p-shield.svg" width="28" height="28" alt="" />
 **Runs locally, never phones home, no tracking.** No account, no server, no telemetry.
 
 - Progress is stored in `localStorage['wordstrike.v2']` — stage stars, mastery/SRS state, check-ins, achievements and settings. Wordbook contents are not duplicated in the save.
@@ -55,8 +51,7 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 - Pronunciation depends on the browser and system voice pack, so audio quality varies by device. **Cloud sync is not enabled**; use *Settings → Export Save / Import Save* to move a JSON save between devices.
 - Imported words and exported saves stay on your machine — back them up yourself.
 
-## Controls[![](docs/images/rails/p-keys.svg)](#controls)
-
+## Controls <img src="docs/images/rails/p-keys.svg" width="28" height="28" alt="" />
 | Key | Action |
 |---|---|
 | `↑` `↓` / `1`–`5` / click lane | Move fighter; the new lane's enemy word loops aloud |
@@ -66,8 +61,7 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 | `Enter` | Launch from home / continue from results |
 | `Esc` | Close the topmost overlay; pause / resume in game |
 
-## Development and Checks[![](docs/images/rails/p-tool.svg)](#development-and-checks)
-
+## Development and Checks <img src="docs/images/rails/p-tool.svg" width="28" height="28" alt="" />
 Layered source, zero third-party runtime dependencies. After editing, run:
 
 ```bash
@@ -80,8 +74,7 @@ node tools/smoke.js              # full suite including a complete stage clear
 - Logic & data: `src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
 - Data pipeline and raw corpus notes: [`data/README.md`](data/README.md)
 
-## Data Sources and Licenses[![](docs/images/rails/p-license.svg)](#data-sources-and-licenses)
-
+## Data Sources and Licenses <img src="docs/images/rails/p-license.svg" width="28" height="28" alt="" />
 | Data | Source | License |
 |---|---|---|
 | 7 wordbooks (33,266 words) | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
@@ -90,8 +83,7 @@ node tools/smoke.js              # full suite including a complete stage clear
 
 Large raw corpora (`_ecdict.csv` ~66 MB, Tatoeba pairs ~135 MB) are not committed; see [`data/README.md`](data/README.md) to download and rebuild.
 
-## Changelog[![](docs/images/rails/p-star.svg)](#changelog)
-
+## Changelog <img src="docs/images/rails/p-star.svg" width="28" height="28" alt="" />
 - **v4.0**　Launchpad rebuild: hero-first home, settings moved to Mission Setup; dynamic overlay stacking and unified topmost-overlay Esc handling
 - **v3.1**　Mobile-first layout: bottom-docked "Start Battle" bar with safe-area support on narrow screens
 - **v2.3**　Merged wordbook and word bank into one dimension; full ECDICT phonetics / POS / bilingual examples
