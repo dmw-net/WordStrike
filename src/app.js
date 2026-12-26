@@ -1463,7 +1463,7 @@
     $('streakN').textContent = P.streak.n;
     sBox.title = '连续 ' + (P.streak.n || 0) + ' 天 · 今日待复习 ' + dueStats().today + ' 词 · 点击查看打卡日历';
 
-    $('hBestStage').textContent = '第 ' + Math.min(totalSt, P.cleared) + ' / ' + totalSt + ' 关';
+    $('hBestStage').textContent = Math.min(totalSt, P.cleared) + ' / ' + totalSt + ' 关';
     $('hTotal').textContent = fmtNum(P.totalScore);
     $('hKills').textContent = fmtNum(P.kills);
     var unlocked = 0, i;
@@ -1486,7 +1486,7 @@
     for (i = 0; i < 3; i++) bsHtml += '<i' + (i < best ? ' class="on"' : '') + '>★</i>';
     $('stageBest').innerHTML = '<span class="eyebrow">本关最佳</span><span class="bstars">' + bsHtml + '</span>' +
       '<span class="sep">·</span><span class="eyebrow">累计</span><b>★ ' + totalStars + '</b>' +
-      '<button class="pv-link" id="openPreview">预习本关 ' + indepN + ' 词 ▸</button>';
+      '<button class="pv-link" id="openPreview" title="预习本关 ' + indepN + ' 个词">预习 ▸</button>';
     $('stagePrev').disabled = st <= 1;
     $('stageNext').disabled = st >= maxStage;
 

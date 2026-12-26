@@ -691,11 +691,19 @@
   }
 
   /* ============ v1.7：关卡地图 ============ */
-  .stepper .map-btn { height: 32px; padding: 0 10px; border-radius: 10px; flex: none;
-    border: 1px solid rgba(245, 197, 107, .32); background: rgba(245, 197, 107, .09); color: #fde68a;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; cursor: pointer;
+  .stepper { padding: 3px; gap: 3px; border-radius: 13px; border: 1px solid var(--line);
+    background: rgba(13, 20, 40, .62); align-items: center; }
+  .stepper .icon-btn { width: 28px; height: 28px; border-radius: 9px; background: transparent; border-color: transparent; font-size: 17px; }
+  .stepper .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .07); border-color: transparent; }
+  .stepper .icon-btn:disabled { opacity: .5; }
+  .stepper .map-btn { height: 28px; padding: 0 10px; border-radius: 9px; flex: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid rgba(125, 211, 252, .28); background: linear-gradient(100deg, rgba(56, 189, 248, .14), rgba(129, 140, 248, .12));
+    color: #dbeafe; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; white-space: nowrap; cursor: pointer;
     transition: background .16s, border-color .16s, transform .16s; }
-  .stepper .map-btn:hover { background: rgba(245, 197, 107, .18); border-color: rgba(245, 197, 107, .6); transform: translateY(-1px); }
+  .stepper .map-btn svg { width: 15px; height: 15px; flex: none; color: #7dd3fc; }
+  .stepper .map-btn:hover { background: linear-gradient(100deg, rgba(56, 189, 248, .26), rgba(129, 140, 248, .22));
+    border-color: rgba(125, 211, 252, .65); color: #fff; transform: translateY(-1px); }
   .map-sheet { width: min(980px, 100%); }
   .map-sum { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 8px; }
   .map-sum .ms { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
@@ -970,4 +978,14 @@
   }
   @container (max-height: 450px) {
     .cal-review { padding: 5px 8px 10px; }
+  }
+
+  /* ============ v1.8.1：关卡导航与首页按钮精修 ============ */
+  .stage-best > span, .stage-best > b { white-space: nowrap; flex: none; }
+  .mini { min-width: 0; overflow: hidden; }
+  .mini .v { overflow: hidden; text-overflow: ellipsis; }
+  .link-cnt { font-size: 9px; margin-left: 2px; }
+  @container (max-height: 450px) and (min-width: 541px) {
+    .stepper .map-btn { padding: 0 7px; font-size: 10.5px; }
+    .stepper .map-btn svg { width: 13px; height: 13px; }
   }
