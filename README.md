@@ -1,6 +1,9 @@
 # 拼词战机 · Word Strike
 
-![logo](docs/images/logo.svg) **简体中文** | [English](#english)　[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#版本航迹)
+![logo](docs/images/logo.svg) **简体中文** | [English](README_EN.md)
+
+[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#版本航迹)
+
 
 把「听音拼写」变成一场空战：单词敌机沿 5 条航道逼近，战机所在航道循环朗读该词，拼对一个字母就打一发减速弹，拼完整词直接击落。
 
@@ -8,7 +11,7 @@
 
 ---
 
-## 双击出击[![](docs/images/rails/p-launch.svg)](#双击出击)
+## 双击出击[[image](docs/images/rails/p-launch.svg)](#双击出击)
 
 **不想装任何东西？** 三条路径，挑一条起飞。
 
@@ -18,7 +21,7 @@
 
 > 发音由浏览器 `speechSynthesis` 调用系统语音包，推荐 Chrome / Edge；首次交互后即可循环朗读。
 
-## 局域网同玩[![](docs/images/rails/p-lan.svg)](#局域网同玩)
+## 局域网同玩[[image](docs/images/rails/p-lan.svg)](#局域网同玩)
 
 同一 Wi-Fi 下，手机横屏、平板、电脑各玩各的，进度互不干扰。
 
@@ -29,7 +32,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 服务零依赖，只白名单开放 `index.html / src / data / docs`；终端会打印本机与局域网访问地址。端口 `37621` 特意避开常见服务端口。
 
-## 核心能力[![](docs/images/rails/p-core.svg)](#核心能力)
+## 核心能力[[image](docs/images/rails/p-core.svg)](#核心能力)
 
 **航道交火**　锁定目标每拼对 1 字母降到 0.28× 速，其余在场敌机也吃 ×0.78 压制场；12 连击触发 4 秒超频，全场减速 45%、得分翻倍。旗舰带护盾，第 3 / 7 / 9 / 11 关逐步引入双词同航道、护航、干扰、静默航道。
 
@@ -43,7 +46,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 [数据重建](data/README.md)　·　[设计方案](docs/design-plan-v2.md)　·　[键位速查](#键位速查)
 
-## 数据与隐私[![](docs/images/rails/p-shield.svg)](#数据与隐私)
+## 数据与隐私[[image](docs/images/rails/p-shield.svg)](#数据与隐私)
 
 **纯本地运行，不联网、不上传、不 tracking。** 浏览器打开即用，没有账号、没有服务器、没有埋点。
 
@@ -52,18 +55,18 @@ node tools/serve.js 9000         # 端口被占用时自定义
 - 发音依赖浏览器与系统语音包，听感因设备而异；**云端自动同步未启用**，跨设备请用「设置 → 导出存档 / 导入存档」搬运 JSON。
 - 导入的自定义词、导出的存档都在你自己的设备上，请自行备份。
 
-## 键位速查[![](docs/images/rails/p-keys.svg)](#键位速查)
+## 键位速查[[image](docs/images/rails/p-keys.svg)](#键位速查)
 
-| 按键 | 功能 |
-|---|---|
+| 按键                       | 功能                    |
+| ------------------------ | --------------------- |
 | `↑` `↓` / `1`–`5` / 点击航道 | 切换战机航道，切换后循环朗读该航道敌机单词 |
-| 直接键入字母 | 拼写锁定目标；拼对减速，拼完整词击毁 |
-| `Space` | 重听当前单词 |
-| `Backspace` | 清空当前单词已拼进度 |
-| `Enter` | 首页出击 / 结算页继续 |
-| `Esc` | 关闭最上层弹层；游戏中暂停 / 恢复 |
+| 直接键入字母                   | 拼写锁定目标；拼对减速，拼完整词击毁    |
+| `Space`                  | 重听当前单词                |
+| `Backspace`              | 清空当前单词已拼进度            |
+| `Enter`                  | 首页出击 / 结算页继续          |
+| `Esc`                    | 关闭最上层弹层；游戏中暂停 / 恢复    |
 
-## 开发与自查[![](docs/images/rails/p-tool.svg)](#开发与自查)
+## 开发与自查[[image](docs/images/rails/p-tool.svg)](#开发与自查)
 
 源码分层清晰，零第三方运行时依赖；改完执行下面两条即可确认无回归：
 
@@ -77,17 +80,17 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 - 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
 - 数据重建脚本与原始语料说明见 [`data/README.md`](data/README.md)
 
-## 数据来源与许可[![](docs/images/rails/p-license.svg)](#数据来源与许可)
+## 数据来源与许可[[image](docs/images/rails/p-license.svg)](#数据来源与许可)
 
-| 数据 | 来源 | 许可 |
-|---|---|---|
-| 7 本词书（33,266 词） | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
-| 音标 / 考试标签 / 词形 / BNC·COCA 词频 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT) | MIT |
-| 英中例句（11,133 句对） | [Tatoeba](https://tatoeba.org/) | CC-BY 2.0 FR |
+| 数据                           | 来源                                                                            | 许可           |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------ |
+| 7 本词书（33,266 词）              | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
+| 音标 / 考试标签 / 词形 / BNC·COCA 词频 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)                   | MIT          |
+| 英中例句（11,133 句对）              | [Tatoeba](https://tatoeba.org/)                                               | CC-BY 2.0 FR |
 
 原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 
-## 版本航迹[![](docs/images/rails/p-star.svg)](#版本航迹)
+## 版本航迹[[image](docs/images/rails/p-star.svg)](#版本航迹)
 
 - **v4.0**　Launchpad 重构：主视觉优先，设置收敛进出击配置弹层；弹层动态置顶、Esc 统一按最上层关闭
 - **v3.1**　移动优先：窄屏「开始战斗」改为底部吸底出击栏，适配安全区
@@ -96,7 +99,7 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 - **v1.9**　上帝模式 / 无尽模式；速度渐近封顶 210、刷新平滑趋近 0.8s
 - **v1.0–v1.8**　词频战役、关卡地图、预习、日历打卡、遗忘曲线、等级预览、局域网服务
 
-## English[![](docs/images/rails/p-en.svg)](#english)
+## English[[image](docs/images/rails/p-en.svg)](#english)
 
 **Word Strike** is a zero-dependency, offline-first English vocabulary typing game. Words fly in as enemies along 5 lanes; your fighter loops the pronunciation of the word in its lane, and each correct letter slows the enemy before the final hit destroys it.
 
