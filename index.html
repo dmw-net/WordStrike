@@ -125,6 +125,7 @@
                 <button data-play="loop">循环精学</button>
                 <button data-play="god">上帝模式</button>
                 <button data-play="endless">无尽模式</button>
+                <button data-play="weekly">周挑战</button>
               </div>
             </div>
             <div class="mode-row">
@@ -258,6 +259,7 @@
         <div class="how-card"><div class="t"><i class="rose"></i>战役与星级</div><p>每关 20 个词各出现 2 遍，再击落旗舰。正确率 ≥85%、全程不掉命各加 1 星。</p></div>
         <div class="how-card"><div class="t"><i></i>经验与等级</div><p>得分转化为经验，通关、星级、每日挑战与成就均奖励经验；点击首页等级卡可查看称号阶梯与各级经验要求。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>词书战役</div><p>首页「词书」可选初中 / 高中 / 四级 / 六级 / 考研 / 托福 / SAT：每本词书按<b>词频从高到低</b>排序，每 20 词切一关，先学最常用；各词书进度独立，星图可查看航线。</p></div>
+        <div class="how-card"><div class="t"><i class="gold"></i>机制阶梯</div><p>随关号逐步引入变体：第 3 关「双词同航道」、每 5 关「章末强化旗舰」（3 层护盾、破盾加速、额外 +30 EXP）、第 7 关「护航旗舰」、第 9 关「干扰机」（周期清空已拼字母）、第 11 关「静默航道」（6 秒不发音）。每种机制首次出现时会提示。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>关卡预习</div><p>首页「预习本关」或星图「预习本关词表」可提前看 20 词：逐个或连续听发音、开「遮词自测」看义回忆、点 ✓ 标记已掌握（会降低该词在关内出现频率），也可直接出击。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>关内复现</div><p>本关 20 词<b>每个出现 2 次</b>（至少隔开 4 个位置）；漏过的词第二遍会更早回来。结算页会列出本关「待巩固」的词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>怎样才算掌握</div><p>一个词<b>连续击毁 3 次且期间不漏线</b>才算掌握；漏线会把连续计数清零。已掌握的词出现频率大幅降低。</p></div>
@@ -266,6 +268,7 @@
         <div class="how-card"><div class="t"><i class="gold"></i>打卡日历</div><p>点首页「连续天数」打开月历：每日完成任意任务即打卡，满勤点亮金星；连续 3 天送 1 张补签卡可补签近 30 天，并查看未来 7 天复习量。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>上帝模式</div><p>首页「玩法」切到上帝模式：右下角控制台可开关无敌、冻结敌机、调节速度、一键清屏、补满生命、刷出指定单词与自由跳关；沙盒不写入任何进度。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>无尽模式</div><p>敌机从当前启用词库持续涌来，速度与密度随时间不断上升，每击毁 15 词进入下一波；生命归零结算，记录最佳得分、存活时长、击毁数与连击。</p></div>
+        <div class="how-card"><div class="t"><i class="gold"></i>周挑战</div><p>每周一刷新固定种子 30 词（同一周所有人词表相同），击毁 2 遍并击落旗舰；记录本周最佳得分、用时与连击，额外 +60 EXP，不影响主线进度。</p></div>
         <div class="how-card"><div class="t"><i class="teal"></i>错词复现</div><p>曾漏掉的单词会更高频出现，已掌握的单词出现频率降低，帮助巩固薄弱词。</p></div>
         <div class="how-card"><div class="t"><i class="gold"></i>每日挑战</div><p>每天 3 个小任务（击毁 10 词 / 通关 1 关 / 15 连击），完成即领经验；连续游玩会累计「连续天数」。</p></div>
         <div class="how-card"><div class="t"><i class="rose"></i>错词本</div><p>首页词库栏的「错词本」可一键开启：只出你漏过且尚未掌握的单词，专攻薄弱项。</p></div>
@@ -407,24 +410,39 @@
         </div>
         <button class="icon-btn" id="calClose" title="关闭">✕</button>
       </div>
-      <div class="cal-top">
-        <div class="cal-month">
-          <button class="icon-btn" id="calPrev" title="上个月">‹</button>
-          <b id="calMonth">2026-12</b>
-          <button class="icon-btn" id="calNext" title="下个月">›</button>
+      <div class="seg cal-tabs" id="calTabs">
+        <button data-tab="cal" class="on">打卡日历</button>
+        <button data-tab="report">学习报告</button>
+      </div>
+      <div id="calPane">
+        <div class="cal-top">
+          <div class="cal-month">
+            <button class="icon-btn" id="calPrev" title="上个月">‹</button>
+            <b id="calMonth">2026-12</b>
+            <button class="icon-btn" id="calNext" title="下个月">›</button>
+          </div>
+          <div class="cal-badges" id="calBadges"></div>
         </div>
-        <div class="cal-badges" id="calBadges"></div>
+        <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><i class="lg full"></i>满勤</span><span><i class="lg done"></i>已打卡</span>
+          <span><i class="lg makeup"></i>补签</span><span><i class="lg today"></i>今日</span>
+          <span class="cal-tip">点击空白近 30 天可用补签卡补签</span>
+        </div>
+        <div class="cal-review">
+          <div class="cr-head"><span class="eyebrow">遗忘曲线 · 未来 7 天复习量</span><span id="crStat"></span></div>
+          <div class="cr-bars" id="crBars"></div>
+        </div>
       </div>
-      <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-      <div class="cal-grid" id="calGrid"></div>
-      <div class="cal-legend">
-        <span><i class="lg full"></i>满勤</span><span><i class="lg done"></i>已打卡</span>
-        <span><i class="lg makeup"></i>补签</span><span><i class="lg today"></i>今日</span>
-        <span class="cal-tip">点击空白近 30 天可用补签卡补签</span>
-      </div>
-      <div class="cal-review">
-        <div class="cr-head"><span class="eyebrow">遗忘曲线 · 未来 7 天复习量</span><span id="crStat"></span></div>
-        <div class="cr-bars" id="crBars"></div>
+      <div id="reportPane" class="hidden">
+        <div class="rp-top">
+          <div class="seg rp-seg" id="rpRange"><button data-r="week" class="on">本周</button><button data-r="month">本月</button></div>
+          <span class="rp-label" id="rpLabel"></span>
+        </div>
+        <div class="rp-grid" id="rpGrid"></div>
+        <div class="rp-sec"><span class="eyebrow">每日击毁</span><div class="rp-bars" id="rpBars"></div></div>
+        <div class="rp-sec"><span class="eyebrow">各词书掌握进度</span><div class="rp-books" id="rpBooks"></div></div>
       </div>
     </div>
   </div>
@@ -488,6 +506,7 @@
       <div class="wd-tags" id="wdTags"></div>
       <div class="wd-sec"><div class="wd-k">释义</div><div class="wd-mean" id="wdMean"></div></div>
       <div class="wd-sec hidden" id="wdExSec"><div class="wd-k">词形变化</div><div class="wd-ex" id="wdEx"></div></div>
+      <div class="wd-sec hidden" id="wdSentSec"><div class="wd-k">例句</div><div class="wd-sent" id="wdSent"></div></div>
       <div class="wd-sec"><div class="wd-k">本词战绩</div><div class="wd-stats" id="wdStats"></div></div>
       <div class="wd-actions">
         <button class="btn-primary sm" id="wdKnow">记住了</button>
@@ -554,6 +573,7 @@
 
 <script src="src/books.js"></script>
 <script src="src/order.js"></script>
+<script src="src/sent.js"></script>
 <script src="src/dict.js"></script>
 <script src="src/app.js"></script>
 </body>

@@ -41,8 +41,8 @@ const baseHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 const AUTO = 'setInterval(function(){var G=window.__G;if(!G||G.state!=="playing")return;var best=null;for(var k=0;k<G.enemies.length;k++){var e=G.enemies[k];if(!best||e.x<best.x)best=e;}if(best&&G.player.lane!==best.lane)window.__setLane(best.lane);if(G.target)window.__type(G.target.word.charAt(G.target.typed));},110);';
 const CASES = [
-  ['首页与词库', 3500, 'setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({books:Object.keys(window.__BOOKS).length,plays:document.querySelectorAll("#playSeg button").length,opts:document.querySelectorAll("#campaignBook option").length}));},250);',
-    (o) => o.books === 7 && o.plays === 4 && o.opts >= 7],
+  ['首页与词库', 3500, 'setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({books:Object.keys(window.__BOOKS).length,plays:document.querySelectorAll("#playSeg button").length,opts:document.querySelectorAll("#campaignBook option").length,sents:Object.keys(window.__SENT||{}).length}));},250);',
+    (o) => o.books === 7 && o.plays === 5 && o.opts >= 7 && o.sents > 5000],
   ['关卡地图', 3500, 'document.getElementById("openMap").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({nodes:document.querySelectorAll(".map-node").length}));},250);',
     (o) => o.nodes === 5],
   ['关卡预习', 3500, 'document.getElementById("openPreview").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({rows:document.querySelectorAll("#pvList .pv-row").length}));},250);',
@@ -51,6 +51,12 @@ const CASES = [
     (o) => o.cells === 42 && o.out > 0],
   ['等级档案', 3500, 'document.getElementById("pilotBox").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({ranks:document.querySelectorAll(".lv-rank").length,path:document.querySelectorAll(".lv-p").length}));},250);',
     (o) => o.ranks === 5 && o.path >= 15],
+  ['学习报告', 3500, 'document.getElementById("streakBox").click();setTimeout(function(){document.querySelector("#calTabs button[data-tab=report]").click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({cells:document.querySelectorAll("#rpGrid .rp-cell").length,books:document.querySelectorAll("#rpBooks .rp-bk").length,bars:document.querySelectorAll("#rpBars .rp-col").length}));},200);},250);',
+    (o) => o.cells === 4 && o.books === 7 && o.bars >= 6],
+  ['单词例句', 4000, 'document.getElementById("openWords").click();setTimeout(function(){var inp=document.getElementById("wdSearch");inp.value="abandon";inp.dispatchEvent(new Event("input"));setTimeout(function(){var r=document.querySelector("#wdList .wd-row");if(r)r.click();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({shown:!document.getElementById("wdSentSec").classList.contains("hidden"),items:document.querySelectorAll("#wdSent .wd-sent-item").length}));},200);},200);},250);',
+    (o) => o.shown && o.items >= 1],
+  ['周挑战', 4000, 'document.querySelector("#playSeg button[data-play=weekly]").click();setTimeout(function(){document.getElementById("startBtn").click();setTimeout(function(){var G=window.__G;document.body.setAttribute("data-out",JSON.stringify({weekly:G.weekly,list:G.stageList.length,goal:G.goal,err:window.__err}));},250);},150);',
+    (o) => o.weekly && o.list === 30 && o.goal === 60],
   ['上帝模式', 4500, 'document.querySelector("#playSeg button[data-play=god]").click();setTimeout(function(){document.getElementById("startBtn").click();setTimeout(function(){var G=window.__G;document.getElementById("godWord").value="resilience";document.getElementById("godSpawn").click();var ok=G.enemies.some(function(e){return e.word==="resilience";});document.getElementById("godExit").click();document.body.setAttribute("data-out",JSON.stringify({spawned:ok,panel:document.getElementById("godPanel").classList.contains("hidden"),kills:window.__P.kills}));},400);},150);',
     (o) => o.spawned && o.panel && o.kills === 0],
   ['无尽模式', 12000, 'document.querySelector("#playSeg button[data-play=endless]").click();setTimeout(function(){document.getElementById("startBtn").click();' + AUTO + 'setTimeout(function(){var G=window.__G;G.lives=0;window.__gameOver();setTimeout(function(){document.body.setAttribute("data-out",JSON.stringify({endless:G.endless,title:document.getElementById("overTitle").innerText,best:window.__P.endless.bestKills>=0,cleared:window.__P.cleared}));},200);},4000);},150);',

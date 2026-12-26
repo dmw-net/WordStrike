@@ -15,3 +15,7 @@ dist/
 # WorkBuddy 平台应用标记与本地清单（不纳入项目版本库）
 .wbapp_*.genie
 .workbuddy/
+
+# Tatoeba 原始句对（约 135MB，可由 data/build_sent.js 重新下载）
+data/kb/tatoeba/*.tsv
+data/kb/tatoeba/*.bz2

@@ -165,8 +165,9 @@
   function defaultProfile() {
     return {
       dataVer: 7,
-      campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0,
+      campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0, seenMech: {},
       endless: { bestScore: 0, bestTime: 0, bestKills: 0, bestCombo: 0 },
+      loopClears: 0, weeklyClears: 0, weekly: {},
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
@@ -210,7 +211,7 @@
           }
           if (so.mode === undefined && so.listenMode) P.settings.mode = 'listen';
           if (['word', 'listen', 'meaning'].indexOf(P.settings.mode) < 0) P.settings.mode = 'word';
-          if (['stage', 'loop', 'god', 'endless'].indexOf(P.settings.playMode) < 0) P.settings.playMode = 'stage';
+          if (['stage', 'loop', 'god', 'endless', 'weekly'].indexOf(P.settings.playMode) < 0) P.settings.playMode = 'stage';
           if (['auto', 'us', 'uk'].indexOf(P.settings.accent) < 0) P.settings.accent = 'auto';
           P.settings.rate = clamp(Number(P.settings.rate) || 0.78, 0.6, 1.15);
           var mv = Number(P.settings.musicVol), sv = Number(P.settings.sfxVol), vv = Number(P.settings.voiceVol);
@@ -230,6 +231,10 @@
         if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
         if (o.checkins && typeof o.checkins === 'object') P.checkins = o.checkins;
         P.makeup = Math.max(0, Number(o.makeup) || 0);
+        if (o.seenMech && typeof o.seenMech === 'object') P.seenMech = o.seenMech;
+        if (o.weekly && typeof o.weekly === 'object') P.weekly = o.weekly;
+        P.loopClears = Math.max(0, Number(o.loopClears) || 0);
+        P.weeklyClears = Math.max(0, Number(o.weeklyClears) || 0);
         if (o.endless && typeof o.endless === 'object') {
           P.endless = { bestScore: o.endless.bestScore || 0, bestTime: o.endless.bestTime || 0,
             bestKills: o.endless.bestKills || 0, bestCombo: o.endless.bestCombo || 0 };
@@ -391,6 +396,12 @@
     if (field === 'full') c.full = true;
     else c[field] = Math.max(c[field] || 0, val);
   }
+  function bumpCheckin(field, n) {
+    var today = dateStr();
+    if (!P.checkins[today]) P.checkins[today] = { kills: 0, clears: 0, full: false };
+    var c = P.checkins[today];
+    c[field] = (c[field] || 0) + n;
+  }
   function recalcStreak() {
     var d = new Date(), today = dateStr(d), n = 0, last = '';
     if (!P.checkins[today]) d.setDate(d.getDate() - 1);
@@ -435,13 +446,79 @@
     return { today: today, week7: week7, total: total, byDay: byDay };
   }
 
-  var calState = { y: 0, m: 0 };
+  var calState = { y: 0, m: 0 }, reportState = { tab: 'cal', range: 'week' };
   function openCalendar() {
     var now = new Date();
     calState.y = now.getFullYear(); calState.m = now.getMonth();
     renderCalendar();
+    if (reportState.tab === 'report') renderReport();
     show(overlays.cal, true);
     AudioSys.sfx('ui');
+  }
+  function renderReport() {
+    var now = new Date(), range = reportState.range, days = [], i, j, d, key, c;
+    if (range === 'week') {
+      var lead = (now.getDay() + 6) % 7;
+      for (i = 0; i < 7; i++) {
+        d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - lead + i);
+        days.push({ key: dateStr(d), label: ['一', '二', '三', '四', '五', '六', '日'][i], future: d > now });
+      }
+    } else {
+      var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      for (i = 1; i <= dim; i++) {
+        d = new Date(now.getFullYear(), now.getMonth(), i);
+        days.push({ key: dateStr(d), label: String(i), future: d > now });
+      }
+    }
+    var kills = 0, clears = 0, full = 0, mastered = 0, correct = 0, total = 0, checkinDays = 0;
+    for (i = 0; i < days.length; i++) {
+      if (days[i].future) continue;
+      c = P.checkins[days[i].key];
+      if (!c) continue;
+      checkinDays++;
+      kills += c.kills || 0; clears += c.clears || 0; mastered += c.mastered || 0;
+      correct += c.correct || 0; total += c.total || 0;
+      if (c.full) full++;
+    }
+    var acc = total ? Math.round(correct / total * 100) : 0;
+    $('rpLabel').textContent = range === 'week' ? '本周学习概览 · 数据来自每日打卡' : '本月学习概览 · 数据来自每日打卡';
+    $('rpGrid').innerHTML =
+      '<div class="rp-cell hl"><span class="k">击毁单词</span><span class="v">' + kills + '</span></div>' +
+      '<div class="rp-cell"><span class="k">新增掌握</span><span class="v">' + mastered + '</span></div>' +
+      '<div class="rp-cell gold"><span class="k">字母正确率</span><span class="v">' + acc + '%</span></div>' +
+      '<div class="rp-cell"><span class="k">打卡 / 满勤</span><span class="v">' + checkinDays + '/' + full + '</span></div>';
+    var groups = [];
+    if (range === 'week') {
+      for (i = 0; i < days.length; i++) {
+        var dc = P.checkins[days[i].key];
+        groups.push({ label: days[i].label, v: dc ? (dc.kills || 0) : 0 });
+      }
+    } else {
+      for (i = 0; i < days.length; i += 5) {
+        var sum = 0;
+        for (j = i; j < Math.min(i + 5, days.length); j++) {
+          var cc = P.checkins[days[j].key];
+          if (cc) sum += cc.kills || 0;
+        }
+        groups.push({ label: (i + 1) + '-' + Math.min(i + 5, days.length), v: sum });
+      }
+    }
+    var mx = 0;
+    for (i = 0; i < groups.length; i++) mx = Math.max(mx, groups[i].v);
+    var bh = '';
+    for (i = 0; i < groups.length; i++) {
+      var h = mx ? Math.max(3, Math.round(groups[i].v / mx * 56)) : 3;
+      bh += '<div class="rp-col"><b>' + (groups[i].v || '') + '</b><i style="height:' + h + 'px"></i><span>' + groups[i].label + '</span></div>';
+    }
+    $('rpBars').innerHTML = bh;
+    var bk = '', bkKeys = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'];
+    for (i = 0; i < bkKeys.length; i++) {
+      var bkId = bkKeys[i], tot = bankCount(bkId), ms = bankMastered(bkId), pct = tot ? Math.round(ms / tot * 100) : 0;
+      bk += '<div class="rp-bk"><span class="nm">' + BANKS[bkId].name.replace('词汇', '') + '</span>' +
+        '<div class="bar xs"><i style="width:' + pct + '%"></i></div>' +
+        '<span class="num">' + ms + '/' + tot + '</span></div>';
+    }
+    $('rpBooks').innerHTML = bk;
   }
   function renderCalendar() {
     var y = calState.y, m = calState.m, now = new Date();
@@ -512,8 +589,21 @@
     { id: 'acc95', name: '神枪手', desc: '单局正确率达到 95%（击毁 ≥8 词）', xp: 80, test: function () { return P.bestAcc >= 95; }, prog: function () { return [Math.min(P.bestAcc, 95), 95]; } },
     { id: 'star3', name: '满星通关', desc: '以三星评价通关任意一关', xp: 80, test: function () { return P.threeStars >= 1; }, prog: function () { return [Math.min(P.threeStars, 1), 1]; } },
     { id: 'listen1', name: '闭眼也能打', desc: '在听力挑战模式下通关 1 关', xp: 100, test: function () { return P.listenClears >= 1; }, prog: function () { return [Math.min(P.listenClears, 1), 1]; } },
-    { id: 'lv5', name: '渐入佳境', desc: '飞行员等级达到 Lv.5', xp: 60, test: function () { return P.level >= 5; }, prog: function () { return [Math.min(P.level, 5), 5]; } }
+    { id: 'lv5', name: '渐入佳境', desc: '飞行员等级达到 Lv.5', xp: 60, test: function () { return P.level >= 5; }, prog: function () { return [Math.min(P.level, 5), 5]; } },
+    { id: 'm50', name: '铭记于心', desc: '累计掌握 50 个单词', xp: 80, test: function () { return countMastered() >= 50; }, prog: function () { return [Math.min(countMastered(), 50), 50]; } },
+    { id: 'm200', name: '词汇基石', desc: '累计掌握 200 个单词', xp: 160, test: function () { return countMastered() >= 200; }, prog: function () { return [Math.min(countMastered(), 200), 200]; } },
+    { id: 'm500', name: '词典活页', desc: '累计掌握 500 个单词', xp: 300, test: function () { return countMastered() >= 500; }, prog: function () { return [Math.min(countMastered(), 500), 500]; } },
+    { id: 'streak7', name: '持之以恒', desc: '连续打卡 7 天', xp: 180, test: function () { return (P.streak.n || 0) >= 7; }, prog: function () { return [Math.min(P.streak.n || 0, 7), 7]; } },
+    { id: 'end180', name: '持久巡航', desc: '无尽模式存活 180 秒', xp: 200, test: function () { return (P.endless.bestTime || 0) >= 180; }, prog: function () { return [Math.min(P.endless.bestTime || 0, 180), 180]; } },
+    { id: 'end100', name: '无尽词潮', desc: '无尽模式单局击毁 100 词', xp: 240, test: function () { return (P.endless.bestKills || 0) >= 100; }, prog: function () { return [Math.min(P.endless.bestKills || 0, 100), 100]; } },
+    { id: 'loop1', name: '逐词攻克', desc: '循环精学完成 1 关全掌握', xp: 150, test: function () { return (P.loopClears || 0) >= 1; }, prog: function () { return [Math.min(P.loopClears || 0, 1), 1]; } },
+    { id: 'week1', name: '周挑战者', desc: '完成 1 次每周挑战', xp: 150, test: function () { return (P.weeklyClears || 0) >= 1; }, prog: function () { return [Math.min(P.weeklyClears || 0, 1), 1]; } }
   ];
+  function countMastered() {
+    var n = 0, w;
+    for (w in P.words) if (P.words.hasOwnProperty(w) && isMastered(P.words[w])) n++;
+    return n;
+  }
   function achUnlocked(id) { return !!P.ach[id]; }
   function checkAch() {
     var unlocked = [];
@@ -1126,6 +1216,12 @@
      提示条
      ===================================================================== */
   var toastQ = [], toastBusy = false;
+  function mechNotice(key, text) {
+    if (P.seenMech[key]) return;
+    P.seenMech[key] = 1;
+    persist();
+    toast('<b>新机制 · ' + text + '</b>');
+  }
   function toast(html) {
     toastQ.push(html);
     pumpToast();
@@ -1535,6 +1631,10 @@
       $('stageGoalText').textContent = '上帝模式 · 无敌 / 冻结 / 调速 / 刷词 · 沙盒不写入任何进度';
     } else if (P.settings.playMode === 'endless') {
       $('stageGoalText').textContent = '无尽模式 · 敌机持续加速 · 最佳 ' + P.endless.bestScore + ' 分 / ' + P.endless.bestTime + ' 秒';
+    } else if (P.settings.playMode === 'weekly') {
+      var wr = P.weekly[weekKey()];
+      $('stageGoalText').textContent = '周挑战 ' + weekKey() + ' · 固定 30 词 × 2 遍 · ' +
+        (wr ? '本周最佳 ' + wr.bestScore + ' 分 / ' + wr.bestTime + ' 秒' : '本周尚未挑战');
     } else {
       $('stageGoalText').textContent = P.settings.playMode === 'loop'
         ? (P.review && wrongN ? '错词复习 · ' : '') + '循环精学 · 把本关 ' + indepN + ' 个词全部掌握（连对 ' + MASTERY_NEED + ' 次）'
@@ -1671,6 +1771,13 @@
     var ex = exHtml(word);
     $('wdEx').innerHTML = ex;
     $('wdExSec').classList.toggle('hidden', !ex);
+    var sents = (window.__SENT && window.__SENT[word]) || [], sh = '';
+    for (var si = 0; si < sents.length; si++) {
+      sh += '<div class="wd-sent-item"><button class="pv-say" data-say="' + esc(sents[si][0]) + '" title="朗读例句">🔊</button>' +
+        '<div><div class="en">' + esc(sents[si][0]) + '</div><div class="zh">' + esc(sents[si][1]) + '</div></div></div>';
+    }
+    $('wdSent').innerHTML = sh;
+    $('wdSentSec').classList.toggle('hidden', !sents.length);
     var dueTxt = '';
     if (isMastered(st) && st.due) {
       var dd = Math.ceil((st.due - Date.now()) / DAY_MS);
@@ -1863,7 +1970,8 @@
     enemies: [], particles: [], tracers: [], impacts: [], floats: [], used: [],
     stageList: [], queue: [], stageTouched: {}, stageMiss: {}, stageBoss: {}, reviewSet: {},
     loop: false, round: 1, roundMastered: [], loopEarly: false,
-    god: false, endless: false, godInv: true, godFreeze: false, godSpeed: 1, endlessWave: 1,
+    god: false, endless: false, weekly: false, godInv: true, godFreeze: false, godSpeed: 1, endlessWave: 1,
+    mechs: {}, jamLeft: 0, jamTimer: 0, silentLane: -1, silentT: 0, silentCd: 0,
     target: null, wrongFloat: null, player: { lane: 2, y: 0, targetY: 0 },
     listenMode: false, meaningMode: false, voiceOn: true, sfxOn: true, musicOn: true,
     stars: [], exT: 0, demoTimer: 0, demoLaneT: 0
@@ -1952,12 +2060,18 @@
     AudioSys.musicKey(TH.key);
     G.stageTouched = {}; G.stageMiss = {}; G.stageBoss = {};
     G.loop = false; G.round = 1; G.roundMastered = []; G.loopEarly = false;
-    G.god = false; G.endless = false; G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
+    G.god = false; G.endless = false; G.weekly = false; G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
     G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = CFG.lives;
     G.destroyed = 0; G.lettersCorrect = 0; G.lettersWrong = 0; G.time = 0;
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
     G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
     G.noTargetT = 0;
+    G.mechs = {
+      twin: G.stage >= 3, escort: G.stage >= 7, jammer: G.stage >= 9,
+      silent: G.stage >= 11, enhanced: G.stage >= 5 && G.stage % 5 === 0
+    };
+    G.jamLeft = G.mechs.jammer ? 2 : 0; G.jamTimer = 7;
+    G.silentLane = -1; G.silentT = 0; G.silentCd = 12;
     G.banner = { text: 'STAGE ' + G.stage, sub: 'CH' + (chapterOf(G.stage) + 1) + ' ' + TH.name + ' · 本关 ' + G.stageList.length + ' 词 × 2 遍 · 击落最长词旗舰', t: 0, kind: 'stage' };
     G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0;
     G.floats.length = 0; G.used.length = 0;
@@ -1990,7 +2104,7 @@
     if (t === G.target) { updateSlots(); return; }
     G.target = t;
     stopSpeech();
-    if (t && G.voiceOn && !G.meaningMode) startSpeechLoop(t.word);
+    if (t && G.voiceOn && !G.meaningMode && !(G.silentLane === G.player.lane && G.silentT > 0)) startSpeechLoop(t.word);
     updateSlots();
   }
 
@@ -2061,7 +2175,22 @@
         : (G.god ? stageSpeed(1) : stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1))) *
         G.godSpeed * (0.92 + Math.random() * 0.16)
     };
+    if (G.mechs.jammer && G.jamLeft > 0 && Math.random() < 0.28) {
+      e.jammer = true; G.jamLeft--;
+      mechNotice('jammer', '干扰机登场 · 在场时每隔 7 秒清空一次已拼字母');
+    }
     G.enemies.push(e);
+    // 第 3 关起：双词同航道，后方再跟随一架
+    if (G.mechs.twin && Math.random() < 0.28) {
+      var pk2 = nextStageWord();
+      if (pk2) {
+        G.enemies.push({ word: pk2[0], meaning: pk2[1], bank: pk2[2], lane: lane, x: W + 340,
+          w: enemyWidth(pk2[0], pk2[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
+          errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
+          speed: e.speed * 0.96 });
+        mechNotice('twin', '双词同航道 · 同一条航道会连续逼近两架敌机');
+      }
+    }
     if (!G.target) refreshTarget();
   }
 
@@ -2079,8 +2208,8 @@
     var e = {
       boss: true, word: pk[0], meaning: pk[1], lane: lane, x: W + 46,
       w: enemyWidth(pk[0], pk[1], true), h: 78, typed: 0, slow: 0, hitFlash: 0,
-      shield: CFG.bossShield, shieldFlash: 0,
-      errs: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul
+      shield: G.mechs.enhanced ? 3 : CFG.bossShield, shieldFlash: 0,
+      errs: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul * (G.mechs.enhanced ? 1.1 : 1)
     };
     G.enemies.push(e);
     G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 先破 ' + CFG.bossShield + ' 层护盾 · 击毁即通关', t: 0, kind: 'boss' };
@@ -2168,6 +2297,10 @@
         e.shieldFlash = 1;
         AudioSys.sfx(e.shield > 0 ? 'shield' : 'shieldbreak');
         addFloat(e.x + e.w / 2, laneY(e.lane) - 46, e.shield > 0 ? '护盾 -1' : '护盾击破', '#7dd3fc', 14, 34);
+        if (G.mechs.enhanced && e.shield === 0) {
+          e.speed *= 1.2;
+          toast('章末旗舰 <b>护盾击破 · 敌机加速</b>');
+        }
       } else {
         e.slow = Math.min(2.6, e.slow + 0.8);
       }
@@ -2246,6 +2379,7 @@
       }
       G.stageTouched[e.word] = e.meaning || '';
       if (!wasMastered && st.s >= MASTERY_NEED && !e.boss) {
+        bumpCheckin('mastered', 1);
         addFloat(cx, cy - 42, '已掌握', '#5eead4', 16, 30);
         AudioSys.sfx('star');
         G.roundMastered.push([e.word, e.meaning || '']);
@@ -2288,6 +2422,8 @@
       ensureDaily();
       P.daily.kills++;
       recordCheckin('kills', P.daily.kills);
+      recordCheckin('correct', G.lettersCorrect);
+      recordCheckin('total', G.lettersCorrect + G.lettersWrong);
       dailyCheck();
     }
     if (!G.loop && !G.endless && !G.god && G.kills >= G.goal && G.bossPhase === 'none') {
@@ -2309,6 +2445,7 @@
       st.m++;
       srsReset(st);
       G.stageTouched[e.word] = e.meaning || '';
+      recordCheckin('total', G.lettersCorrect + G.lettersWrong);
     }
     G.stageMiss[e.word] = (G.stageMiss[e.word] || 0) + 1;
     if (e.boss) G.stageBoss[e.word] = 1;
@@ -2348,6 +2485,37 @@
 
   function update(dt) {
     G.time += dt;
+    // 机制阶梯：干扰机与静默航道
+    if (G.mechs.jammer) {
+      G.jamTimer -= dt;
+      if (G.jamTimer <= 0) {
+        G.jamTimer = 7;
+        var hasJam = false;
+        for (var ji = 0; ji < G.enemies.length; ji++) if (G.enemies[ji].jammer) { hasJam = true; break; }
+        if (hasJam && G.target && G.target.typed > 0) {
+          G.target.typed = 0; G.target.popIdx = -1; G.target.errT = 0.35;
+          G.wrongFlash = 0.25; G.combo = 0;
+          addFloat(PLAYER_X + 28, G.player.y - 26, '干扰!', '#c084fc', 16, 24);
+          AudioSys.sfx('err');
+          mechNotice('jammerHit', '干扰机清空了当前拼写进度');
+          updateSlots();
+        }
+      }
+    }
+    if (G.mechs.silent) {
+      if (G.silentT > 0) {
+        G.silentT -= dt;
+        if (G.silentT <= 0) { G.silentLane = -1; refreshTarget(); }
+      } else {
+        G.silentCd -= dt;
+        if (G.silentCd <= 0) {
+          G.silentCd = 18; G.silentT = 6;
+          G.silentLane = (Math.random() * LANES) | 0;
+          mechNotice('silent', '静默航道 · 第 ' + (G.silentLane + 1) + ' 条航道 6 秒不发音');
+          refreshTarget();
+        }
+      }
+    }
     if (G.overdrive > 0) G.overdrive = Math.max(0, G.overdrive - dt);
     if (G.fieldSlow > 0) G.fieldSlow = Math.max(0, G.fieldSlow - dt);
     if (G.fieldPulse > 0) G.fieldPulse = Math.max(0, G.fieldPulse - dt * 2.6);
@@ -2369,7 +2537,7 @@
       var base = G.endless ? (0.8 + 1.8 * Math.exp(-G.time / 70))
         : (G.god ? Math.max(0.8, 2.6 / G.godSpeed)
           : Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4)));
-      if (G.bossPhase === 'active') base *= CFG.bossSpawnMul;
+      if (G.bossPhase === 'active') base *= (G.mechs.escort ? 1.15 : CFG.bossSpawnMul);
       G.spawnTimer = base * (0.85 + Math.random() * 0.3);
     }
 
@@ -2484,6 +2652,42 @@
     G.goal = 999999; G.kills = 0;
     G.spawnTimer = 0.5; G.endlessWave = 1;
     G.banner = { text: 'ENDLESS', sub: '无尽挑战 · 敌机持续加速，撑到最后一刻', t: 0, kind: 'stage' };
+    updateHUD(true);
+  }
+  function weekKey(d) {
+    d = d || new Date();
+    var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    t.setDate(t.getDate() - ((t.getDay() + 6) % 7) + 3);
+    var year = t.getFullYear(), first = new Date(year, 0, 4);
+    first.setDate(first.getDate() - ((first.getDay() + 6) % 7) + 3);
+    var w = 1 + Math.round((t - first) / (7 * DAY_MS));
+    return year + '-W' + (w < 10 ? '0' + w : w);
+  }
+  function weekSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function weeklyWords() {
+    var arr = campaignOrder('cet4'), s = weekSeed(weekKey()), out = [], taken = {}, i = 0;
+    while (out.length < 30 && i < arr.length) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      var idx = s % arr.length;
+      if (taken[idx]) continue;
+      taken[idx] = 1; out.push(arr[idx]); i++;
+    }
+    return out;
+  }
+  function setupWeekly() {
+    G.weekly = true;
+    G.stage = 5;
+    TH = CHAPTERS[weekSeed(weekKey()) % CHAPTERS.length];
+    bgKey = ''; laneGradKey = ''; AudioSys.musicKey(TH.key);
+    G.stageList = weeklyWords();
+    G.goal = Math.max(2, G.stageList.length * 2);
+    G.queue = buildQueue(G.stageList);
+    G.kills = 0; G.spawnTimer = 0.6;
+    G.banner = { text: 'WEEKLY ' + weekKey(), sub: '本周固定 ' + G.stageList.length + ' 词 × 2 遍 · 记录本周最佳', t: 0, kind: 'stage' };
     updateHUD(true);
   }
   function syncGodUI() {
@@ -2679,8 +2883,9 @@
 
     ctx.font = '600 10px ' + FONT_NUM; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     for (i = 0; i < LANES; i++) {
-      ctx.fillStyle = i === lane ? 'rgba(125,211,252,0.62)' : 'rgba(120,150,220,0.26)';
-      ctx.fillText('0' + (i + 1), 13, laneY(i) - LANE_H / 2 + 17);
+      var silent = (i === G.silentLane && G.silentT > 0);
+      ctx.fillStyle = silent ? 'rgba(192,132,252,0.95)' : (i === lane ? 'rgba(125,211,252,0.62)' : 'rgba(120,150,220,0.26)');
+      ctx.fillText(silent ? '静默' : '0' + (i + 1), 13, laneY(i) - LANE_H / 2 + 17);
     }
     ctx.strokeStyle = blGrad; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, BOT + 0.5); ctx.lineTo(W, BOT + 0.5); ctx.stroke();
@@ -2896,11 +3101,11 @@
       drawMeaningLine(e.meaning, cx, baseY + (e.boss ? 26 : 20), 'rgba(148,163,184,0.92)');
     }
 
-    // 复习机标识（间隔复习到期的已掌握词）
-    if (G.reviewSet && G.reviewSet[e.word] && G.state !== 'menu') {
+    // 复习机 / 干扰机标识
+    if (G.state !== 'menu' && (G.reviewSet && G.reviewSet[e.word] || e.jammer)) {
       ctx.font = '600 10px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = 'rgba(94,234,212,0.95)';
-      ctx.fillText('复习', e.x + 6, y - half - 12);
+      ctx.fillStyle = e.jammer ? 'rgba(192,132,252,0.98)' : 'rgba(94,234,212,0.95)';
+      ctx.fillText(e.jammer ? '干扰' : '复习', e.x + 6, y - half - 12);
     }
 
     // 旗舰血条
@@ -3267,7 +3472,7 @@
       lastCombo = G.combo; lastMult = m;
     }
     if (G.stage !== lastStage || G.loop || G.god || G.endless) {
-      elHudStage.textContent = G.god ? 'GOD MODE' : (G.endless ? 'ENDLESS · W' + G.endlessWave : (G.loop ? 'STAGE ' + G.stage + ' · R' + G.round : 'STAGE ' + G.stage));
+      elHudStage.textContent = G.god ? 'GOD MODE' : (G.weekly ? 'WEEKLY · ' + weekKey() : (G.endless ? 'ENDLESS · W' + G.endlessWave : (G.loop ? 'STAGE ' + G.stage + ' · R' + G.round : 'STAGE ' + G.stage)));
       lastStage = G.stage;
     }
     var bossOn = G.bossPhase !== 'none';
@@ -3316,11 +3521,12 @@
     ensureDaily();
     G.reduceMotion = !!P.settings.reduceMotion;
     resetGame(stage, pool);
-    G.god = mode === 'god'; G.endless = mode === 'endless';
+    G.god = mode === 'god'; G.endless = mode === 'endless'; G.weekly = mode === 'weekly';
     G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
     if (mode === 'loop') setupLoop();
     if (mode === 'god') setupGod();
     if (mode === 'endless') setupEndless();
+    if (mode === 'weekly') setupWeekly();
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
@@ -3405,13 +3611,24 @@
     var o2 = acc >= 85, o3 = G.lives === CFG.lives;
     var stars = 1 + (o2 ? 1 : 0) + (o3 ? 1 : 0);
     var isLoop = !!G.loop, masteredN = isLoop ? loopMasteredCount() : 0, allMastered = isLoop && masteredN >= G.goal;
-    var xpGain = Math.round(G.score * 0.1) + 20 + G.stage * 10 + stars * 15;
-    if (allMastered) xpGain += 40;
+    var xpGain = Math.round(G.score * 0.1) + 20 + G.stage * 10 + stars * 15 + (G.mechs.enhanced ? 30 : 0);
+    if (allMastered) { xpGain += 40; P.loopClears++; }
+    if (G.weekly) {
+      xpGain += 60;
+      var wk = weekKey(), rec = P.weekly[wk] || { bestScore: 0, bestTime: 0, bestCombo: 0, cleared: false };
+      rec.bestScore = Math.max(rec.bestScore, G.score);
+      rec.bestTime = Math.max(rec.bestTime, Math.round(G.time));
+      rec.bestCombo = Math.max(rec.bestCombo, G.maxCombo);
+      rec.cleared = true;
+      P.weekly[wk] = rec;
+      P.weeklyClears++;
+      toast('周挑战完成 · 本周最佳 ' + rec.bestScore + ' 分');
+    }
     if (G.listenMode) xpGain = Math.round(xpGain * 1.2);
     var lvBefore = P.level;
     addXP(xpGain);
 
-    if (!isLoop) {
+    if (!isLoop && !G.weekly) {
       var cp = campaignState();
       if (G.stage > cp.stage) cp.stage = G.stage;
       if (stars > (cp.stars[G.stage] || 0)) cp.stars[G.stage] = stars;
@@ -3425,13 +3642,15 @@
     if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
     if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
     if (G.listenMode) P.listenClears++;
-    if (!isLoop) { if (stars === 3) P.threeStars++; }
+    if (!isLoop && !G.weekly) { if (stars === 3) P.threeStars++; }
     ensureDaily();
     if (!isLoop || allMastered) { P.daily.clears++; recordCheckin('clears', P.daily.clears); }
     dailyCheck();
     persist();
     checkAch();
-    G.shareText = isLoop
+    G.shareText = G.weekly
+      ? '【拼词战机】' + weekKey() + ' 周挑战 · 得分 ' + G.score + ' · 用时 ' + Math.round(G.time) + 's · 正确率 ' + acc + '% · Lv.' + P.level + ' ' + rankName(P.level)
+      : isLoop
       ? '【拼词战机】第 ' + G.stage + ' 关 循环精学 · 掌握 ' + masteredN + '/' + G.goal + ' 词 · 得分 ' + G.score + ' · 正确率 ' + acc + '% · Lv.' + P.level + ' ' + rankName(P.level)
       : '【拼词战机】第 ' + G.stage + ' 关通关 ' + '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars) +
         ' · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo + ' · Lv.' + P.level + ' ' + rankName(P.level);
@@ -3439,7 +3658,7 @@
 
     G.state = 'clear';
     $('clrStage').textContent = G.stage;
-    $('clrSuffix').textContent = isLoop ? (allMastered ? '精学完成' : '精学结算') : '完成';
+    $('clrSuffix').textContent = G.weekly ? '周挑战完成' : (isLoop ? (allMastered ? '精学完成' : '精学结算') : '完成');
     $('clrScore').textContent = fmtNum(G.score);
     $('clrKills').textContent = G.destroyed;
     $('clrCombo').textContent = G.maxCombo;
@@ -3523,12 +3742,13 @@
     $('stCombo').textContent = G.maxCombo;
     $('stAcc').textContent = acc + '%';
     $('stLetters').textContent = G.lettersCorrect;
-    $('overTitle').textContent = G.endless ? '无尽挑战结束' : (G.god ? '沙盒结束' : '战机坠毁');
+    $('overTitle').textContent = G.endless ? '无尽挑战结束' : (G.weekly ? '周挑战结束' : (G.god ? '沙盒结束' : '战机坠毁'));
     $('stGoal').textContent = G.endless ? Math.round(G.time) + ' 秒' : (G.god ? '沙盒' : Math.min(G.kills, G.goal) + ' / ' + G.goal);
     $('rankTitle').textContent = rankName(P.level);
     show($('newRecord'), nr);
     var sub = nr ? '刷新了个人最佳，下一局守住它。' : '再来一次，把没拼完的词拿下。';
     if (G.endless) sub = nr ? '刷新了无尽模式最佳记录！' : '坚持了 ' + Math.round(G.time) + ' 秒 · 击毁 ' + G.destroyed + ' 词，再来一局！';
+    else if (G.weekly) sub = '本周固定 30 词 · 击毁 ' + G.destroyed + ' 次 · 再试一次冲击本周最佳！';
     else if (G.god) sub = '沙盒模式不写入战绩，切换玩法即可正常记录进度。';
     else if (!nr) {
       if (G.bossPhase === 'active' || G.bossPhase === 'pending' || G.bossPhase === 'done') sub = '距离通关只差击落关卡旗舰，再来一次！';
@@ -3692,6 +3912,25 @@
     var cell = ev.target.closest ? ev.target.closest('.cal-cell.can-makeup') : null;
     if (cell) makeupCheckin(cell.getAttribute('data-key'));
   });
+  $('calTabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b) return;
+    reportState.tab = b.getAttribute('data-tab');
+    var bs = this.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i] === b);
+    $('calPane').classList.toggle('hidden', reportState.tab !== 'cal');
+    $('reportPane').classList.toggle('hidden', reportState.tab !== 'report');
+    if (reportState.tab === 'report') renderReport();
+    AudioSys.sfx('ui');
+  });
+  $('rpRange').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b) return;
+    reportState.range = b.getAttribute('data-r');
+    var bs = this.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i] === b);
+    renderReport(); AudioSys.sfx('ui');
+  });
   $('mapClose').addEventListener('click', function () { show(overlays.map, false); AudioSys.sfx('ui'); });
   $('mapChapters').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('.ch-tab') : null;
@@ -3801,6 +4040,10 @@
   $('wdClose').addEventListener('click', function () { show(overlays.word, false); });
   $('wdKnow').addEventListener('click', function () { markWord(curWord, true); show(overlays.word, false); });
   $('wdVague').addEventListener('click', function () { markWord(curWord, false); show(overlays.word, false); });
+  $('wdSent').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-say]') : null;
+    if (b) speakPreview(b.getAttribute('data-say'));
+  });
   ['clrReview', 'overReview', 'rdNew'].forEach(function (id) {
     var el = $(id);
     if (!el) return;
@@ -3859,7 +4102,7 @@
     var b = ev.target.closest ? ev.target.closest('button') : null;
     if (!b) return;
     var mode = b.getAttribute('data-play');
-    P.settings.playMode = ['stage', 'loop', 'god', 'endless'].indexOf(mode) >= 0 ? mode : 'stage';
+    P.settings.playMode = ['stage', 'loop', 'god', 'endless', 'weekly'].indexOf(mode) >= 0 ? mode : 'stage';
     persist(); AudioSys.sfx('ui'); renderHome();
   });
   $('godHide').addEventListener('click', function () {

@@ -63,3 +63,10 @@ node build_books.js --apply    # 同时写回 ../src/books.js（替换 window.__
 - `build_rank.js`：扫描 `kb/_ecdict.csv`，取 `bnc`（BNC 语料库排名）优先、缺失时用 `frq`（COCA 排名）补位，生成 `src/order.js`（`window.__RANK`，与 `window.__BOOKS` 平行数组，数字越小越常用）。
 - 覆盖率：初中 97.1% / 高中 96.9% / 四级 98.4% / 六级 99.4% / 考研 99.2% / 托福 94.6% / SAT 95.4%；无词频的词按字母序排在该书末尾。
 - 用法：`node build_rank.js`（统计） / `node build_rank.js --apply`（写回 `src/order.js`）。
+
+## 例句数据（英中对照）
+
+- 来源：[Tatoeba](https://tatoeba.org/)（CC-BY 2.0 FR），下载 `eng_sentences.tsv.bz2`、`cmn_sentences.tsv.bz2`、`eng-cmn_links.tsv.bz2` 到 `data/kb/tatoeba/` 并解压（原始文件约 135MB，已加入 `.gitignore`）
+- `build_sent.js`：按词库唯一词（14,031 词）匹配英中句对，过滤长度与质量，每词保留最多 2 句；输出 `src/sent.js`（`window.__SENT`）
+- 覆盖率：**6,449 / 14,031 词（46.0%）**，11,133 句对，约 0.77MB；无例句的词在详情卡自动隐藏例句区块，改为展示词形变化与考试标签
+- 用法：`node build_sent.js`（统计） / `node build_sent.js --apply`（写回 `src/sent.js`）
