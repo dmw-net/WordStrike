@@ -61,10 +61,10 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <!-- ===== 首页 ===== -->
+  <!-- ===== 首页 · Command Deck ===== -->
   <div class="overlay" id="homeScreen">
     <div class="sheet home">
-      <div class="brand">
+      <header class="brand">
         <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
           <defs>
             <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
@@ -76,7 +76,7 @@
           <path d="M15 24 L10 24" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity=".55"/>
           <path d="M27.5 24 L17 24" stroke="#0b1224" stroke-width="1.2" opacity=".5"/>
         </svg>
-        <div>
+        <div class="brand-id">
           <h1>拼词战机</h1>
           <p class="tagline">WORD STRIKE · 听音拼写射击</p>
         </div>
@@ -91,14 +91,14 @@
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       <div class="home-grid">
         <div class="home-main">
-          <div class="stage-card">
+          <section class="stage-card">
             <div class="stage-head">
-              <div>
-                <div class="eyebrow">MISSION</div>
+              <div class="stage-summary">
+                <div class="eyebrow">MISSION BRIEF</div>
                 <div class="stage-title">第 <b id="selStage">1</b> 关<span class="diff-label">难度</span><span class="diff" id="stageDiff">★☆☆☆☆</span></div>
                 <div class="stage-goal" id="stageGoalText">击毁 8 个单词，并击落关卡旗舰（长单词）</div>
                 <div class="stage-best" id="stageBest"></div>
@@ -118,65 +118,81 @@
                 <button class="icon-btn" id="stageNext" title="下一关">›</button>
               </div>
             </div>
-            <div class="mode-row book-row">
-              <span class="eyebrow">词书</span>
-              <select id="campaignBook" class="select"></select>
-              <button class="icon-btn" id="openLibFromHome" title="词书管理、导入与错词本">＋</button>
-            </div>
-            <div class="mode-row">
-              <span class="eyebrow">玩法</span>
-              <div class="seg" id="playSeg">
-                <button data-play="stage" class="on">闯关</button>
-                <button data-play="loop">循环精学</button>
-                <button data-play="god">上帝模式</button>
-                <button data-play="endless">无尽模式</button>
-                <button data-play="weekly">周挑战</button>
+            <div class="config-list">
+              <div class="mode-row book-row">
+                <span class="eyebrow">词书</span>
+                <select id="campaignBook" class="select"></select>
+                <button class="icon-btn" id="openLibFromHome" title="词书管理、导入与错词本">＋</button>
+              </div>
+              <div class="mode-row">
+                <span class="eyebrow">玩法</span>
+                <div class="seg" id="playSeg">
+                  <button data-play="stage" class="on">闯关</button>
+                  <button data-play="loop">循环精学</button>
+                  <button data-play="god">上帝模式</button>
+                  <button data-play="endless">无尽模式</button>
+                  <button data-play="weekly">周挑战</button>
+                </div>
+              </div>
+              <div class="mode-row">
+                <span class="eyebrow">模式</span>
+                <div class="seg" id="modeSeg">
+                  <button data-mode="word" class="on">显示单词</button>
+                  <button data-mode="listen">听力挑战</button>
+                  <button data-mode="meaning">看义拼词</button>
+                </div>
               </div>
             </div>
-            <div class="mode-row">
-              <span class="eyebrow">模式</span>
-              <div class="seg" id="modeSeg">
-                <button data-mode="word" class="on">显示单词</button>
-                <button data-mode="listen">听力挑战</button>
-                <button data-mode="meaning">看义拼词</button>
-              </div>
-            </div>
-          </div>
+          </section>
           <div class="daily" id="dailyBox"></div>
         </div>
-        <div class="home-side">
+
+        <aside class="home-side">
           <button class="btn-primary launch" id="startBtn">
-            <svg class="launch-art" viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <svg class="launch-art" viewBox="0 0 200 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
               <g fill="none" stroke="#fff">
-                <circle cx="100" cy="58" r="54" stroke-opacity=".08"/>
-                <circle cx="100" cy="58" r="40" stroke-opacity=".14" stroke-dasharray="2 7"/>
-                <circle cx="100" cy="58" r="26" stroke-opacity=".10"/>
+                <circle cx="148" cy="70" r="62" stroke-opacity=".09"/>
+                <circle cx="148" cy="70" r="46" stroke-opacity=".16" stroke-dasharray="2 7"/>
+                <circle cx="148" cy="70" r="30" stroke-opacity=".11"/>
               </g>
             </svg>
-            <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
-              <path d="M41 24 L19 13.5 L24.5 24 L19 34.5 Z" fill="rgba(255,255,255,.96)"/>
-              <path d="M34 24 L23 18.6 L26.4 24 L23 29.4 Z" fill="rgba(255,255,255,.42)"/>
-              <path d="M14 24 L7 24" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
-              <path d="M11 19.5 L5 19.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
-              <path d="M11 28.5 L5 28.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <span class="l-sub" id="launchSub">STAGE 1</span>
-            <span class="l-main" id="launchMain">开始战斗</span>
-            <span class="l-key">Enter</span>
+            <span class="launch-copy">
+              <span class="l-sub" id="launchSub">STAGE 1</span>
+              <span class="l-main" id="launchMain">开始战斗</span>
+              <span class="l-desc">锁定航道 · 听音拼写 · 击落词舰</span>
+            </span>
+            <span class="launch-action">
+              <svg class="launch-ship" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M41 24 L19 13.5 L24.5 24 L19 34.5 Z" fill="rgba(255,255,255,.96)"/>
+                <path d="M34 24 L23 18.6 L26.4 24 L23 29.4 Z" fill="rgba(255,255,255,.42)"/>
+                <path d="M14 24 L7 24" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M11 19.5 L5 19.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+                <path d="M11 28.5 L5 28.5" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="l-key">Enter</span>
+            </span>
           </button>
-          <div class="mini-grid">
-            <div class="mini"><span class="k">最高关卡</span><span class="v" id="hBestStage">第 1 关</span></div>
-            <div class="mini"><span class="k">总积分</span><span class="v" id="hTotal">0</span></div>
-            <div class="mini"><span class="k">累计击毁</span><span class="v" id="hKills">0</span></div>
+          <div class="deck-help" aria-label="键位速查">
+            <div class="dh-head"><span class="eyebrow">QUICK CONTROLS</span><span>键位速查</span></div>
+            <div class="dh-row"><span>切换航道</span><span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>1</kbd>–<kbd>5</kbd></span></div>
+            <div class="dh-row"><span>重听单词</span><span><kbd>Space</kbd></span></div>
+            <div class="dh-row"><span>暂停 / 出击</span><span><kbd>Esc</kbd> / <kbd>Enter</kbd></span></div>
           </div>
-          <div class="home-links">
-            <button class="btn-ghost" id="openLib">词库</button>
-            <button class="btn-ghost" id="openWords">单词本</button>
-            <button class="btn-ghost" id="openAch">成就 <span class="link-cnt" id="hAch">0/13</span></button>
-            <button class="btn-ghost" id="openHow">说明</button>
-            <button class="btn-ghost" id="openSet">设置</button>
+          <div class="side-bottom">
+            <div class="mini-grid">
+              <div class="mini"><span class="k">最高关卡</span><span class="v" id="hBestStage">第 1 关</span></div>
+              <div class="mini"><span class="k">总积分</span><span class="v" id="hTotal">0</span></div>
+              <div class="mini"><span class="k">累计击毁</span><span class="v" id="hKills">0</span></div>
+            </div>
+            <nav class="home-links" aria-label="快捷入口">
+              <button class="btn-ghost" id="openLib">词库</button>
+              <button class="btn-ghost" id="openWords">单词本</button>
+              <button class="btn-ghost" id="openAch">成就 <span class="link-cnt" id="hAch">0/13</span></button>
+              <button class="btn-ghost" id="openHow">说明</button>
+              <button class="btn-ghost" id="openSet">设置</button>
+            </nav>
           </div>
-        </div>
+        </aside>
       </div>
       <p class="rot-tip">竖屏可直接游玩，横屏视野更宽</p>
       <p class="foot" id="voiceNote">发音使用浏览器语音合成，建议用 Chrome / Edge 打开。</p>
