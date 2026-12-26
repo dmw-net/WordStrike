@@ -22,7 +22,8 @@ const BOOKS = [
   { key: 'sat', file: '7_sat.txt', name: 'SAT 词汇' }
 ];
 
-function cleanMeaning(raw) {
+function cleanMeaning(raw, maxLen) {
+  maxLen = maxLen || 12;
   let s = String(raw || '');
   // 词性标记（n. v. vt. adj. modalverb. 等任意小写词+.）→ 分隔符（若前面已有内容），保证多个词性组之间不断句
   s = s.replace(/\b[a-z]{1,12}\.\s*/gi, (m, off, str) => {
@@ -47,10 +48,61 @@ function cleanMeaning(raw) {
   const parts = s.split('；').filter((x) => x.length > 0);
   let out = parts.slice(0, 2).join('；');
   // 超长截断，优先在标点处断句
-  if (out.length > 12) {
-    const cut = out.slice(0, 12);
+  if (out.length > maxLen) {
+    const cut = out.slice(0, maxLen);
     const p = Math.max(cut.lastIndexOf('，'), cut.lastIndexOf('；'), cut.lastIndexOf('、'));
-    out = p >= 6 ? cut.slice(0, p) : cut.replace(/[，；、]$/, '');
+    out = p >= Math.max(4, maxLen - 6) ? cut.slice(0, p) : cut.replace(/[，；、]$/, '');
+  }
+  return out;
+}
+
+/* ---------- 词性解析 ---------- */
+const POS_RE = /\b(n|v|vt|vi|adj|adv|prep|conj|pron|num|art|int|interj|aux|modal|abbr|pl)\.\s*/g;
+const POS_NORM = { vt: 'v', vi: 'v', interj: 'int', pl: 'n' };
+
+function truncText(txt, room) {
+  if (txt.length <= room) return txt;
+  const cut = txt.slice(0, room);
+  const p = Math.max(cut.lastIndexOf('，'), cut.lastIndexOf('；'), cut.lastIndexOf('、'));
+  return p >= Math.max(2, room - 3) ? cut.slice(0, p) : cut.replace(/[，；、]$/, '');
+}
+
+function parseSenses(raw) {
+  const s = String(raw || '');
+  const ms = Array.from(s.matchAll(POS_RE));
+  const out = [];
+  if (!ms.length) return out;
+  for (let k = 0; k < ms.length; k++) {
+    const pos = POS_NORM[ms[k][1]] || ms[k][1];
+    const start = ms[k].index + ms[k][0].length;
+    const end = k + 1 < ms.length ? ms[k + 1].index : s.length;
+    const txt = cleanMeaning(s.slice(start, end), 10);
+    if (txt) out.push({ pos, text: txt });
+  }
+  return out;
+}
+
+// 输出格式：`n. 小船；轮船 v. 划船`（最多两个不同词性；无词性时退化为纯释义）
+function composeMeaning(raw) {
+  const senses = parseSenses(raw);
+  if (!senses.length) return cleanMeaning(raw, 12);
+  const merged = [];
+  for (const sn of senses) {
+    const last = merged[merged.length - 1];
+    if (last && last.pos === sn.pos && (last.text.length + sn.text.length + 1) <= 10) last.text += '；' + sn.text;
+    else merged.push({ pos: sn.pos, text: sn.text });
+  }
+  const first = merged[0];
+  let head = first.pos + '. ' + first.text;
+  if (head.length > 14) head = first.pos + '. ' + truncText(first.text, Math.max(2, 14 - first.pos.length - 2));
+  let out = head;
+  for (let i = 1; i < merged.length && out.length < 18; i++) {
+    const sn = merged[i];
+    if (sn.pos === first.pos) continue;
+    const room = 18 - out.length - 1 - (sn.pos.length + 2);
+    if (room < 2) break;
+    out += ' ' + sn.pos + '. ' + truncText(sn.text, room);
+    break;
   }
   return out;
 }
@@ -75,7 +127,7 @@ function convert(map) {
   for (const [w, raw] of map) {
     if (!/^[a-z]+$/.test(w) || w.length < 2) { st.badWord++; continue; }
     if (w.length > 12) { st.long++; continue; }
-    const m = cleanMeaning(raw);
+    const m = composeMeaning(raw);
     if (!m) { st.badMeaning++; if (badSamples.length < 5) badSamples.push(w + ' <= ' + raw); continue; }
     out.push([w, m]);
   }
