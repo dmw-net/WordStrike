@@ -55,7 +55,7 @@ if (process.argv.includes('--verify')) {
   const checks = [
     ['__BOOKS', /window\.__BOOKS = /],
     ['__DICT', /window\.__DICT = /],
-    ['主逻辑 IIFE', /\(function \(\) \{\n  'use strict';/],
+    ['主逻辑 IIFE', /\(function \(\) \{\r?\n  'use strict';/],
     ['核心函数', /function typeChar\(/],
     ['循环精学', /function setupLoop\(/],
     ['单词详情', /function openWordDetail\(/],
