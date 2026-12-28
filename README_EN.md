@@ -15,7 +15,7 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
   <img src="assets/screenshots/home-desktop.png" width="620" alt="Desktop launchpad" />
   <img src="assets/screenshots/home-mobile.png" width="210" alt="Mobile launchpad" />
 </p>
-<p align="center">Desktop launchpad · bottom-docked CTA on mobile · <a href="assets/screenshots/star-chart.png">Star chart screenshot</a></p>
+<p align="center">Radar launchpad · bottom-docked CTA on mobile · <a href="assets/screenshots/gameplay.png">In-game view</a> · <a href="assets/screenshots/star-chart.png">Star chart</a></p>
 
 ---
 

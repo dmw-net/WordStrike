@@ -15,7 +15,7 @@
   <img src="assets/screenshots/home-desktop.png" width="620" alt="桌面启动页" />
   <img src="assets/screenshots/home-mobile.png" width="210" alt="手机竖屏首页" />
 </p>
-<p align="center">宽屏启动页 · 窄屏底部出击栏 · <a href="assets/screenshots/star-chart.png">航线星图截图</a></p>
+<p align="center">宽屏雷达战术台 · 窄屏底部出击栏 · <a href="assets/screenshots/gameplay.png">实战界面</a> · <a href="assets/screenshots/star-chart.png">航线星图</a></p>
 
 ---
 
