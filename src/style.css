@@ -1727,3 +1727,30 @@
     .summary-row::before { display: none; }
     .launch { box-shadow: 0 -4px 0 rgba(0, 0, 0, .35); }
   }
+
+  /* ============ v4.1：本地安装与版本信息 ============ */
+  .install-link { border-color: rgba(94, 234, 212, .38) !important; background: rgba(94, 234, 212, .08) !important;
+    color: #a7f3d0 !important; }
+  .install-link:hover { border-color: rgba(94, 234, 212, .7) !important; background: rgba(94, 234, 212, .16) !important; }
+  .ver-link { border: 0; background: none; padding: 0 0 0 6px; color: var(--text-3); cursor: pointer;
+    font-family: var(--font-num); font-size: 10px; text-decoration: underline; text-underline-offset: 2px; }
+  .ver-link:hover { color: #7dd3fc; }
+  .about-sheet { width: min(460px, 100%); }
+  .about-card { padding: 16px; border-radius: var(--r-md); border: 1px solid rgba(125, 211, 252, .2);
+    background: linear-gradient(135deg, rgba(56, 189, 248, .1), rgba(129, 140, 248, .06)); }
+  .about-brand { display: flex; align-items: center; gap: 12px; }
+  .about-brand img { border-radius: 12px; flex: none; }
+  .about-brand b { display: block; font-size: 15px; color: #f1f5f9; }
+  .about-brand span { display: block; font-family: var(--font-num); font-size: 11px; color: #7dd3fc; margin-top: 3px; }
+  .about-meta { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0; font-size: 11px; color: var(--text-3); }
+  .about-meta b { color: var(--text-2); font-family: var(--font-num); }
+  .about-tip { margin: 10px 0 0; font-size: 11px; line-height: 1.55; color: var(--text-3); }
+  .about-sec { margin-top: 16px; }
+  .about-sec .eyebrow { display: block; margin-bottom: 8px; }
+  .about-sec ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: var(--text-2); }
+  @container (max-height: 520px) {
+    .about-sheet { padding: 12px 16px; }
+    .about-sheet .sheet-head .sub { display: none; }
+    .about-card { padding: 10px 12px; }
+    .about-sec { margin-top: 10px; }
+  }

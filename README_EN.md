@@ -2,7 +2,7 @@
 
 ![logo](docs/images/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
 
-[![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#changelog)
+[![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.0 · Installable](docs/images/badges/ver-41.svg)](#install-locally-and-versioning)
 
 
 Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, your fighter loops the pronunciation of the word in its lane, every correct letter lands a slowing hit, and finishing the word destroys it.
@@ -16,6 +16,12 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 <p align="center">Desktop launchpad · bottom-docked CTA on mobile · <a href="docs/images/screenshots/star-chart.png">Star chart screenshot</a></p>
 
 ---
+
+## Install Locally and Versioning <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
+
+On `https://wordstrike.2025521.xyz` or `localhost`, the **Add to Local** button installs Word Strike to your desktop / home screen (PWA). A Service Worker precaches all 7 wordbooks and the code so it runs fully offline. Tap the version number on the home screen for build date, cache status and update notices.
+
+The version lives in `src/version.js` and stays in sync with `manifest.webmanifest` and `sw.js`; release with `node tools/build.js --bump`. See [CHANGELOG](docs/CHANGELOG.md). The single-file `dist/index.html` is already offline without installation.
 
 ## Launch in One Click <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
 **No install required.** Pick any of three ways to take off.
@@ -92,6 +98,7 @@ node tools/smoke.js              # full suite including a complete stage clear
 Large raw corpora (`_ecdict.csv` ~66 MB, Tatoeba pairs ~135 MB) are not committed; see [`data/README.md`](data/README.md) to download and rebuild.
 
 ## Changelog <img src="docs/images/rails/p-star.svg" width="28" height="28" alt="" />
+- **v4.1**　PWA local install with full offline cache; unified versioning and update notices
 - **v4.0**　Launchpad rebuild: hero-first home, settings moved to Mission Setup; dynamic overlay stacking and unified topmost-overlay Esc handling
 - **v3.1**　Mobile-first layout: bottom-docked "Start Battle" bar with safe-area support on narrow screens
 - **v2.3**　Merged wordbook and word bank into one dimension; full ECDICT phonetics / POS / bilingual examples

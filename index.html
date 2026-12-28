@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="拼词战机">
 <title>拼词战机 · Word Strike</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -181,6 +187,7 @@
         </div>
 
         <nav class="home-links" aria-label="快捷入口">
+          <button class="btn-ghost install-link" id="installBtn" title="安装到桌面 / 主屏幕，离线可玩">添加到本地</button>
           <button class="btn-ghost" id="openLib">词库</button>
           <button class="btn-ghost" id="openWords">单词本</button>
           <button class="btn-ghost" id="openAch">成就 <span class="link-cnt" id="hAch">0/13</span></button>
@@ -188,6 +195,7 @@
           <button class="btn-ghost" id="openSet">设置</button>
         </nav>
         <p class="foot" id="voiceNote">发音使用浏览器语音合成，建议用 Chrome / Edge 打开。</p>
+        <p class="foot ver-foot"><button class="ver-link" id="appVersion" title="查看版本与离线缓存状态">v4.1.0</button> · 离线可用</p>
       </div>
 
       <button class="btn-primary launch" id="startBtn">
@@ -684,8 +692,33 @@
       <p class="foot" id="setNote" style="text-align:left"></p>
     </div>
   </div>
+
+  <!-- ===== 关于 / 版本与本地安装 ===== -->
+  <div class="overlay hidden" id="aboutScreen">
+    <div class="sheet about-sheet">
+      <div class="sheet-head">
+        <div>
+          <div class="eyebrow">ABOUT · LOCAL INSTALL</div>
+          <h2>版本与本地安装</h2>
+          <p class="sub" style="margin-bottom:0">安装到桌面或主屏幕后，词库与代码全部缓存到本机，断网也能玩。</p>
+        </div>
+        <button class="icon-btn" id="aboutClose" title="关闭">✕</button>
+      </div>
+      <div class="about-card">
+        <div class="about-brand"><img src="icons/icon-192.png" alt="" width="48" height="48"><div><b>拼词战机 · Word Strike</b><span id="aboutVersion">v4.1.0</span></div></div>
+        <div class="about-meta"><span>构建日期 <b id="aboutBuild">—</b></span><span>离线缓存 <b id="aboutCache">—</b></span></div>
+        <button class="btn-primary" id="aboutInstall">添加到本地</button>
+        <p class="about-tip" id="aboutTip"></p>
+      </div>
+      <div class="about-sec"><span class="eyebrow">本版更新</span><ul id="aboutNotes">
+        <li>支持「添加到本地」：PWA 安装 + Service Worker 全量离线缓存</li>
+        <li>统一版本号与更新提示，版本维护见 docs/CHANGELOG.md</li>
+      </ul></div>
+    </div>
+  </div>
 </div>
 
+<script src="src/version.js"></script>
 <script src="src/books.js"></script>
 <script src="src/order.js"></script>
 <script src="src/sent.js"></script>

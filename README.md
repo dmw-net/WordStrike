@@ -2,7 +2,7 @@
 
 ![logo](docs/images/logo.svg) **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
 
-[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.0 Launchpad](docs/images/badges/ver.svg)](#版本航迹)
+[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.1.0 · 可安装](docs/images/badges/ver-41.svg)](#添加到本地与版本号)
 
 
 把「听音拼写」变成一场空战：单词敌机沿 5 条航道逼近，战机所在航道循环朗读该词，拼对一个字母就打一发减速弹，拼完整词直接击落。
@@ -16,6 +16,12 @@
 <p align="center">宽屏启动页 · 窄屏底部出击栏 · <a href="docs/images/screenshots/star-chart.png">航线星图截图</a></p>
 
 ---
+
+## 添加到本地与版本号 <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
+
+在 `https://wordstrike.2025521.xyz` 或 `localhost` 打开时，首页「添加到本地」按钮可把应用**安装到桌面 / 主屏幕**（PWA），Service Worker 会预缓存 7 本词书与全部代码，装完后断网也能玩；点击首页右下角版本号可查看构建日期、离线缓存状态与新版本提示。
+
+版本号由 `src/version.js` 统一管理，与 `manifest.webmanifest`、`sw.js` 同步：发版执行 `node tools/build.js --bump`，详见 [CHANGELOG](docs/CHANGELOG.md)。单文件 `dist/index.html` 本身就是离线版，无需安装。
 
 ## 双击出击 <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
 **不想装任何东西？** 三条路径，挑一条起飞。
@@ -92,6 +98,7 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 
 ## 版本航迹 <img src="docs/images/rails/p-star.svg" width="28" height="28" alt="" />
+- **v4.1**　PWA 本地安装 + 全量离线缓存；统一版本号与更新提示、版本维护工具
 - **v4.0**　Launchpad 重构：主视觉优先，设置收敛进出击配置弹层；弹层动态置顶、Esc 统一按最上层关闭
 - **v3.1**　移动优先：窄屏「开始战斗」改为底部吸底出击栏，适配安全区
 - **v2.3**　词书与词库合一为单一选择维度；ECDICT 音标 / 词性 / 例句全覆盖

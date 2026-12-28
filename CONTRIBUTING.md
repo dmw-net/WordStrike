@@ -16,9 +16,10 @@ node tools/serve.js
 node tools/build.js --verify     # 内联 src/* 生成 dist/index.html 并校验关键模块
 node tools/smoke.js --quick      # 13 项无头 Chrome 冒烟（需本机安装 Chrome / Edge）
 node tools/smoke.js              # 全量冒烟，包含完整通关
+node tools/build.js --bump       # 发版时递增补丁版本号（同步 version.js / sw.js / manifest.webmanifest）
 ```
 
-`dist/` 已加入 `.gitignore`，不必提交打包产物；维护者发版时再生成。
+版本号唯一来源是 `src/version.js`，与 `manifest.webmanifest`、`sw.js` 保持一致；发版时先 `--bump` 再更新 `docs/CHANGELOG.md`。`dist/` 已加入 `.gitignore`，不必提交打包产物；维护者发版时再生成。
 
 ## 代码约定
 

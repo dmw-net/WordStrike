@@ -3915,7 +3915,7 @@
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
     show(overlays.map, false); show(overlays.cal, false); show(overlays.lv, false); stopPreviewRead(); show(overlays.preview, false);
-    show(overlays.config, false); show(overlays.daily, false);
+    show(overlays.config, false); show(overlays.daily, false); show(overlays.about, false);
     show($('godPanel'), G.god);
     show(elHud, true);
     G.state = 'playing';
@@ -4748,7 +4748,82 @@
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
     map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen'), lv: $('levelScreen'),
-    config: $('configScreen'), daily: $('dailyScreen') };
+    config: $('configScreen'), daily: $('dailyScreen'), about: $('aboutScreen') };
+
+  /* =====================================================================
+     v4.1：本地安装（PWA）与版本号维护
+     ===================================================================== */
+  var APP_VERSION = window.__APP_VERSION || '4.1.0';
+  var APP_BUILD = window.__APP_BUILD || '';
+  var installPrompt = null, swReady = false;
+
+  function installHint() {
+    if (installPrompt) return '点击「安装到本机」即可添加到桌面/主屏幕，安装后断网也能游玩。';
+    if (location.protocol === 'file:') return '当前为本地文件模式，本身已完全离线；若需「添加到本地/主屏幕」，请通过 localhost 或 https://wordstrike.2025521.xyz 打开。';
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return '在 Safari 点「分享」→「添加到主屏幕」，即可作为离线应用打开。';
+    if (!('serviceWorker' in navigator)) return '当前浏览器不支持离线安装；可直接保存 dist/index.html 单文件离线使用。';
+    return '在浏览器菜单选择「安装应用 / 添加到桌面」，或直接保存 dist/index.html 单文件离线使用。';
+  }
+  function updateInstallUI() {
+    var label = installPrompt ? '安装到本机' : '添加到本地';
+    ['installBtn', 'aboutInstall'].forEach(function (id) { var e = $(id); if (e) e.textContent = label; });
+    var tip = $('aboutTip'); if (tip) tip.textContent = installHint();
+    var cache = $('aboutCache');
+    if (cache) cache.textContent = swReady ? '已缓存（离线可用）' : (location.protocol === 'file:' ? '单文件离线' : '准备中');
+  }
+  function syncVersionUI() {
+    var v = 'v' + APP_VERSION;
+    if ($('appVersion')) $('appVersion').textContent = v;
+    if ($('aboutVersion')) $('aboutVersion').textContent = v;
+    if ($('aboutBuild')) $('aboutBuild').textContent = APP_BUILD || '—';
+    updateInstallUI();
+  }
+  function initPWA() {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) swReady = true;
+    syncVersionUI();
+    var okOrigin = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if ('serviceWorker' in navigator && okOrigin) {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        swReady = true; updateInstallUI();
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              toast('新版本 ' + APP_VERSION + ' 已就绪，刷新页面即可更新');
+            }
+          });
+        });
+      }).catch(function () {});
+    }
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); installPrompt = e; updateInstallUI();
+    });
+    window.addEventListener('appinstalled', function () {
+      installPrompt = null; toast('已添加到本地，断网也能玩'); updateInstallUI();
+    });
+    $('installBtn').addEventListener('click', triggerInstall);
+    $('aboutInstall').addEventListener('click', triggerInstall);
+    $('appVersion').addEventListener('click', function () { AudioSys.sfx('ui'); show(overlays.about, true); });
+    $('aboutClose').addEventListener('click', function () { show(overlays.about, false); AudioSys.sfx('ui'); });
+  }
+  function triggerInstall() {
+    if (installPrompt) {
+      var ev = installPrompt;
+      installPrompt = null;
+      try {
+        var pr = ev.prompt();
+        if (pr && pr.catch) pr.catch(function () {});
+      } catch (e) {}
+      if (ev.userChoice && ev.userChoice.then) ev.userChoice.then(updateInstallUI, updateInstallUI);
+      else updateInstallUI();
+    } else {
+      show(overlays.about, true);
+      AudioSys.sfx('ui');
+      toast(installHint());
+    }
+  }
+  initPWA();
 
   loadProfile();
   syncCampaign();

@@ -14,8 +14,9 @@ jobs:
       - name: Build static Pages bundle
         run: |
           mkdir -p pages-dist
-          cp index.html README.md README_EN.md LICENSE NOTICE.md CONTRIBUTING.md pages-dist/
+          cp index.html manifest.webmanifest sw.js README.md README_EN.md LICENSE NOTICE.md CONTRIBUTING.md pages-dist/
           cp -r src pages-dist/
+          cp -r icons pages-dist/
           mkdir -p pages-dist/docs
           cp -r docs/images pages-dist/docs/
 

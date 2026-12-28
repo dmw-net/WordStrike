@@ -5,6 +5,7 @@
 .DS_Store
 Thumbs.db
 *.log
+.idea/
 
 # 大体积原始词典（66MB，可由 data/build_dict.js 重新下载）
 data/kb/_ecdict.csv
