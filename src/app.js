@@ -185,7 +185,7 @@
         custom: { enabled: false, words: [] }
       },
       settings: { voiceOn: true, sfxOn: true, musicOn: true, mode: 'word', playMode: 'stage', reduceMotion: false,
-        musicVol: 0.5, sfxVol: 0.9, voiceVol: 1, rate: 0.95, speakMeaning: true, accent: 'auto', uiTheme: 'amber' }
+        musicVol: 0.5, sfxVol: 0.9, voiceVol: 1, rate: 0.95, speakMeaning: true, voiceName: 'auto', accent: 'auto', uiTheme: 'amber' }
     };
   }
   var P = defaultProfile();
@@ -829,28 +829,106 @@
      ===================================================================== */
   var SPEECH_OK = ('speechSynthesis' in window) && (typeof SpeechSynthesisUtterance !== 'undefined');
   var speechGen = 0, speechTimer = 0, speechWatch = 0;
+  var speechFail = 0, speechLastErr = '', speechWarned = false, zhSpeechWarned = false, speechVoiceWait = 0;
+  var badVoices = {}, speechNoVoice = false, lastSpeechStart = 0, lastSpeechKick = 0;
+
+  function voiceKey(v) { return (v && (v.name || v.lang)) || ''; }
+  function usableVoice(v) { return !!v && !badVoices[voiceKey(v)]; }
+  function markBadVoice(v) { var k = voiceKey(v); if (k) badVoices[k] = true; }
+
+  function speechErrText(code) {
+    switch (code) {
+      case 'voice-unavailable':
+      case 'language-unavailable': return '缺少英文语音包';
+      case 'synthesis-unavailable':
+      case 'synthesis-failed': return '系统语音引擎不可用';
+      case 'audio-hardware':
+      case 'audio-busy': return '音频设备忙或不可用';
+      case 'not-allowed': return '浏览器阻止了语音播放';
+      case 'timeout': return '发音无响应（引擎可能卡住）';
+      default: return '发音失败' + (code ? '（' + code + '）' : '');
+    }
+  }
+  function clearSpeechWarn() {
+    speechFail = 0; speechLastErr = ''; speechWarned = false; speechVoiceWait = 0;
+    speechNoVoice = false; badVoices = {};
+    var w = $('speechWarn'); if (w) w.classList.add('hidden');
+  }
+  function voiceCount() {
+    try { return (window.speechSynthesis.getVoices() || []).length; } catch (e) { return 0; }
+  }
+  function unlockSpeech() {
+    try {
+      var ss = window.speechSynthesis;
+      // 不在这里 cancel：Chrome 紧接 cancel 后立刻 speak 容易丢 utterance，cancel 只在 stopSpeech 里做
+      if (ss.paused) ss.resume();
+    } catch (e) {}
+  }
+  function noteSpeechFailure(code) {
+    if (code === 'canceled' || code === 'interrupted') return;
+    speechFail++;
+    speechLastErr = code || 'unknown';
+    if (speechFail < 3 || speechWarned) return;
+    speechWarned = true;
+    stopSpeech();
+    var w = $('speechWarn'), wt = $('speechWarnText');
+    if (w && wt) {
+      wt.textContent = '发音失败：' + speechErrText(speechLastErr) + '，已切换为显示单词';
+      w.classList.remove('hidden');
+    }
+    if (P.settings.mode === 'listen') {
+      P.settings.mode = 'word'; G.listenMode = false; G.meaningMode = false;
+      persist(); syncSetUI();
+      toast('语音不可用，已自动切到<b>显示单词</b>模式');
+    }
+  }
+  function noteZhFailure(code) {
+    if (zhSpeechWarned) return;
+    zhSpeechWarned = true;
+    toast('中文释义朗读失败（' + speechErrText(code) + '），已跳过；画面仍显示释义');
+  }
 
   function pickVoice() {
     try {
       var vs = window.speechSynthesis.getVoices() || [], i;
-      var acc = (P && P.settings && P.settings.accent) || 'auto';
-      if (acc === 'uk') { for (i = 0; i < vs.length; i++) { if (/^en[-_]GB/i.test(vs[i].lang)) return vs[i]; } }
-      if (acc === 'us') { for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang)) return vs[i]; } }
-      for (i = 0; i < vs.length; i++) {
-        if (/^en[-_]US/i.test(vs[i].lang) && /Google US|Aria|Jenny|Samantha|Natural|Zira|Guy/i.test(vs[i].name)) return vs[i];
+      var chosen = P && P.settings && P.settings.voiceName;
+      if (chosen && chosen !== 'auto') {
+        for (i = 0; i < vs.length; i++) if (voiceKey(vs[i]) === chosen && usableVoice(vs[i])) return vs[i];
       }
-      for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang)) return vs[i]; }
-      for (i = 0; i < vs.length; i++) { if (/^en/i.test(vs[i].lang)) return vs[i]; }
+      var acc = (P && P.settings && P.settings.accent) || 'auto';
+      if (acc === 'uk') { for (i = 0; i < vs.length; i++) { if (/^en[-_]GB/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i]; } }
+      if (acc === 'us') { for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i]; } }
+      for (i = 0; i < vs.length; i++) {
+        if (/^en[-_]US/i.test(vs[i].lang) && /Google US|Aria|Jenny|Samantha|Natural|Zira|Guy/i.test(vs[i].name) && usableVoice(vs[i])) return vs[i];
+      }
+      for (i = 0; i < vs.length; i++) { if (/^en[-_]US/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i]; }
+      for (i = 0; i < vs.length; i++) { if (/^en/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i]; }
     } catch (e) {}
     return null;
   }
   function pickZhVoice() {
     try {
       var vs = window.speechSynthesis.getVoices() || [], i;
-      for (i = 0; i < vs.length; i++) if (/^zh[-_]CN/i.test(vs[i].lang)) return vs[i];
-      for (i = 0; i < vs.length; i++) if (/^zh/i.test(vs[i].lang)) return vs[i];
+      for (i = 0; i < vs.length; i++) if (/^zh[-_]CN/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i];
+      for (i = 0; i < vs.length; i++) if (/^zh/i.test(vs[i].lang) && usableVoice(vs[i])) return vs[i];
     } catch (e) {}
     return null;
+  }
+  function pickAnyVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      for (var i = 0; i < vs.length; i++) if (usableVoice(vs[i])) return vs[i];
+    } catch (e) {}
+    return null;
+  }
+  // 没有可用英文语音时退回系统任意语音（Chrome 要求 lang 与 voice 匹配）
+  function applyEnVoice(u) {
+    if (speechNoVoice) return false;
+    var v = pickVoice();
+    if (v) { u.voice = v; return false; }
+    var fb = pickAnyVoice();
+    if (fb) { u.voice = fb; u.lang = fb.lang; return true; }
+    return false;
   }
   function stopSpeech() {
     speechGen++;
@@ -861,54 +939,94 @@
   function speakOnce(word, gen) {
     if (gen !== speechGen || G.state !== 'playing' || !G.voiceOn) return;
     if (!G.target || G.target.word !== word) return;
-    var u = new SpeechSynthesisUtterance(word);
-    u.lang = 'en-US'; u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
-    var v = pickVoice();
-    if (v) u.voice = v;
     var gap = 260;
     var retry = function (delay) {
       if (gen !== speechGen) return;
       speechTimer = setTimeout(function () { speakOnce(word, gen); }, delay);
     };
-    // 英文读完后，若开启「朗读释义」且系统有中文语音包，则追加中文释义
+    // 某个语音无响应时先拉黑并自动换下一个，再试「不指定语音」；全试过才计数失败
+    var onBadSpeak = function (code) {
+      var used = u.voice;
+      if (used) { markBadVoice(used); speechVoiceWait = 0; retry(180); return; }
+      if (!speechNoVoice) { speechNoVoice = true; retry(180); return; }
+      noteSpeechFailure(code);
+      if (speechFail < 3) retry(180);
+    };
+    // Chrome 首次加载语音包是异步的：先等最多 3 次，再判定失败
+    if (!voiceCount()) {
+      if (speechVoiceWait < 3) { speechVoiceWait++; retry(300); return; }
+      noteSpeechFailure('voice-unavailable');
+      if (speechFail < 3) retry(600);
+      return;
+    }
+    var u = new SpeechSynthesisUtterance(word);
+    u.lang = 'en-US'; u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
+    var fallback = applyEnVoice(u);
+    // 中文语音念英文时稍快一点，避免拖沓
+    if (fallback) u.rate = clamp(P.settings.rate + 0.12, 0.9, 1.25);
+    // 英文读完后，若开启「朗读释义」且系统有中文语音包，则追加中文释义（留出间隔，避免 Chrome 连发丢声）
     var speakMeaningThenRetry = function () {
       if (gen !== speechGen) return;
       var zh = G.target && G.target.meaning;
       var zv = P.settings.speakMeaning && zh ? pickZhVoice() : null;
       if (!zv) { retry(gap); return; }
-      var plain = String(zh).replace(/^[a-z]+\.\s*/i, '');
-      var mu = new SpeechSynthesisUtterance(plain);
-      mu.lang = 'zh-CN'; mu.voice = zv;
-      mu.rate = clamp(P.settings.rate + 0.08, 0.7, 1.35);
-      mu.volume = P.settings.voiceVol * 0.85; mu.pitch = 1;
-      mu.onend = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(gap); };
-      mu.onerror = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(gap + 300); };
-      clearTimeout(speechWatch);
-      speechWatch = setTimeout(function () {
+      speechTimer = setTimeout(function () {
         if (gen !== speechGen) return;
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-        retry(gap);
-      }, 2600);
-      try { window.speechSynthesis.speak(mu); } catch (e) { retry(gap); }
+        var plain = String(zh).replace(/^[a-z]+\.\s*/i, '');
+        var mu = new SpeechSynthesisUtterance(plain);
+        mu.lang = 'zh-CN'; mu.voice = zv;
+        mu.rate = clamp(P.settings.rate + 0.08, 0.7, 1.35);
+        mu.volume = P.settings.voiceVol * 0.85; mu.pitch = 1;
+        mu.onstart = function () { if (gen !== speechGen) return; lastSpeechStart = performance.now(); speechFail = 0; speechLastErr = ''; };
+        mu.onend = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(gap); };
+        mu.onerror = function (ev) {
+          if (gen !== speechGen) return;
+          clearTimeout(speechWatch); noteZhFailure(ev && ev.error || '');
+          retry(gap + 300);
+        };
+        clearTimeout(speechWatch);
+        speechWatch = setTimeout(function () {
+          if (gen !== speechGen) return;
+          noteZhFailure('timeout');
+          retry(gap);
+        }, Math.max(3200, plain.length * 240 + 1800));
+        try { window.speechSynthesis.speak(mu); } catch (e) { noteZhFailure(''); retry(gap); }
+      }, 120);
+    };
+    u.onstart = function () {
+      if (gen !== speechGen) return;
+      lastSpeechStart = performance.now();
+      speechFail = 0; speechLastErr = ''; speechVoiceWait = 0; speechNoVoice = false;
     };
     u.onend = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); speakMeaningThenRetry(); };
-    u.onerror = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(600); };
+    u.onerror = function (ev) {
+      if (gen !== speechGen) return;
+      clearTimeout(speechWatch);
+      onBadSpeak(ev && ev.error || '');
+    };
     clearTimeout(speechWatch);
     speechWatch = setTimeout(function () {
       if (gen !== speechGen) return;
       try { window.speechSynthesis.cancel(); } catch (e) {}
-      retry(180);
-    }, Math.max(2400, word.length * 320 + 1600));
-    try { window.speechSynthesis.speak(u); } catch (e) {}
+      onBadSpeak('timeout');
+    }, Math.max(2400, word.length * 300 + 1400));
+    unlockSpeech();
+    try { window.speechSynthesis.speak(u); }
+    catch (e) {
+      clearTimeout(speechWatch);
+      noteSpeechFailure('speak-exception');
+      if (speechFail < 3) retry(600);
+    }
   }
   function startSpeechLoop(word) {
     if (!SPEECH_OK || !G.voiceOn) return;
     stopSpeech();
     var gen = speechGen;
-    speechTimer = setTimeout(function () { speakOnce(word, gen); }, 60);
+    speechTimer = setTimeout(function () { speakOnce(word, gen); }, 120);
   }
   function restartSpeech() {
     stopSpeech();
+    lastSpeechStart = performance.now();
     if (G.target && G.voiceOn && !G.meaningMode) startSpeechLoop(G.target.word);
   }
 
@@ -1938,7 +2056,50 @@
     $('volVoice').value = Math.round(s.voiceVol * 100); $('volVoiceV').textContent = Math.round(s.voiceVol * 100);
     $('spdRate').value = Math.round(s.rate * 100); $('spdRateV').textContent = Math.round(s.rate * 100);
     $('speakMeaningSw').classList.toggle('on', !!s.speakMeaning);
+    var zn = $('zhVoiceNote');
+    if (zn) {
+      if (s.speakMeaning && !pickZhVoice()) {
+        zn.textContent = '未检测到中文语音包：仅朗读英文，画面仍显示释义。';
+        zn.classList.remove('hidden');
+      } else zn.classList.add('hidden');
+    }
+    var en = $('enVoiceNote');
+    if (en) {
+      if (!voiceCount()) {
+        en.textContent = '未检测到任何系统语音包：浏览器语音合成不可用，建议换 Edge 或在 Windows「设置 → 时间和语言 → 语音 → 语音包」安装语音。';
+        en.classList.remove('hidden');
+      } else if (!pickVoice()) {
+        en.textContent = '未检测到英文语音包：已用系统语音朗读英文，发音可能不准；可在 Windows「设置 → 时间和语言 → 语音 → 语音包」添加英语（美国）。';
+        en.classList.remove('hidden');
+      } else en.classList.add('hidden');
+    }
+    var vd = $('voiceDiag'), badN = 0, bk;
+    for (bk in badVoices) if (badVoices.hasOwnProperty(bk)) badN++;
+    if (vd) {
+      var vs = [];
+      try { vs = window.speechSynthesis.getVoices() || []; } catch (e) {}
+      if (badN || (vs.length && !pickVoice())) {
+        var names = [];
+        for (var vi = 0; vi < Math.min(5, vs.length); vi++) names.push(vs[vi].lang + ' ' + vs[vi].name);
+        vd.textContent = '检测到语音：' + names.join('、') + (badN ? '（已自动跳过 ' + badN + ' 个无响应语音）' : '');
+        vd.classList.remove('hidden');
+      } else vd.classList.add('hidden');
+    }
     $('voiceAccent').value = s.accent;
+    var vp = $('voicePick');
+    if (vp) {
+      var vs = [];
+      try { vs = window.speechSynthesis.getVoices() || []; } catch (e) {}
+      var vh = '<option value="auto">自动（推荐）</option>';
+      for (var vi = 0; vi < vs.length; vi++) {
+        var vk = voiceKey(vs[vi]);
+        vh += '<option value="' + esc(vk) + '">' + esc(vs[vi].lang + ' · ' + vs[vi].name) + '</option>';
+      }
+      vp.innerHTML = vh;
+      var cur = s.voiceName || 'auto';
+      if (cur !== 'auto' && !vs.some(function (v) { return voiceKey(v) === cur; })) cur = 'auto';
+      vp.value = cur;
+    }
     $('setMotion').textContent = '动效：' + (s.reduceMotion ? '减弱' : '标准');
     var sh = '';
     for (var i = 0; i < SKINS.length; i++) {
@@ -1958,14 +2119,31 @@
 
   function speakSample(word) {
     if (!SPEECH_OK) { toast('当前浏览器不支持语音合成'); return; }
+    if (!voiceCount()) { toast('语音包尚未就绪，请稍后再试'); return; }
     try {
       var u = new SpeechSynthesisUtterance(word);
       u.lang = P.settings.accent === 'uk' ? 'en-GB' : 'en-US';
       u.rate = P.settings.rate; u.volume = P.settings.voiceVol; u.pitch = 1;
-      var v = pickVoice(); if (v) u.voice = v;
-      window.speechSynthesis.cancel();
+      applyEnVoice(u);
+      var started = false, done = false;
+      u.onstart = function () { started = true; };
+      u.onend = function () { done = true; clearTimeout(sw); };
+      u.onerror = function (ev) {
+        done = true; clearTimeout(sw);
+        if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+        toast('试听失败：' + speechErrText(ev && ev.error || ''));
+      };
+      var sw = setTimeout(function () {
+        if (done || started) return;
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        if (u.voice) {
+          markBadVoice(u.voice);
+          toast('该语音无响应，已自动换下一个；请再点一次「试听」');
+        } else toast('试听无响应：' + speechErrText('timeout'));
+      }, 2600);
+      unlockSpeech();
       window.speechSynthesis.speak(u);
-    } catch (e) {}
+    } catch (e) { toast('试听失败：' + speechErrText('speak-exception')); }
   }
 
   function exportReport(clear) {
@@ -3925,6 +4103,7 @@
     if (mode !== 'god') touchStreak();
     ensureDaily();
     G.reduceMotion = !!P.settings.reduceMotion;
+    clearSpeechWarn(); zhSpeechWarned = false; lastSpeechStart = performance.now(); lastSpeechKick = 0;
     resetGame(stage, pool);
     G.god = mode === 'god'; G.endless = mode === 'endless'; G.weekly = mode === 'weekly';
     G.godInv = true; G.godFreeze = false; G.godSpeed = 1; G.endlessWave = 1;
@@ -4485,10 +4664,60 @@
   $('speakMeaningSw').addEventListener('click', function () {
     P.settings.speakMeaning = !P.settings.speakMeaning;
     this.classList.toggle('on', !!P.settings.speakMeaning);
-    persist();
+    zhSpeechWarned = false;
+    persist(); syncSetUI();
     if (G.state === 'playing' && G.voiceOn && !G.meaningMode) restartSpeech();
   });
+  $('speechRetryBtn').addEventListener('click', function () {
+    clearSpeechWarn(); zhSpeechWarned = false;
+    if (G.voiceOn && G.target && !G.meaningMode) startSpeechLoop(G.target.word);
+    else toast('请先开启发音按钮后重试');
+  });
   $('voiceAccent').addEventListener('change', function () { P.settings.accent = this.value; persist(); speakSample('hello'); });
+  $('voicePick').addEventListener('change', function () {
+    P.settings.voiceName = this.value;
+    clearSpeechWarn(); persist();
+    if (G.state === 'playing' && G.voiceOn && !G.meaningMode) restartSpeech();
+  });
+  var voiceTesting = false;
+  $('voiceTestBtn').addEventListener('click', function () {
+    if (voiceTesting || !SPEECH_OK) { toast('当前浏览器不支持语音合成'); return; }
+    var vs = [];
+    try { vs = window.speechSynthesis.getVoices() || []; } catch (e) {}
+    if (!vs.length) { toast('未检测到系统语音包，请换 Edge 或安装语音包'); return; }
+    voiceTesting = true;
+    var wasPlaying = G.state === 'playing';
+    stopSpeech();
+    var idx = 0, found = null;
+    var finishTest = function () {
+      voiceTesting = false; clearSpeechWarn();
+      if (found) {
+        P.settings.voiceName = voiceKey(found); persist(); syncSetUI();
+        toast('自检通过：已选用 <b>' + esc(found.name) + '</b>');
+        if (wasPlaying && G.voiceOn) restartSpeech();
+      } else toast('所有语音均无响应，建议使用 Edge 或修复系统语音包');
+    };
+    var next = function () {
+      if (idx >= vs.length) { finishTest(); return; }
+      var v = vs[idx++], ok = false, done = false;
+      var u = new SpeechSynthesisUtterance('hello');
+      u.voice = v; u.lang = v.lang; u.rate = 1;
+      var finish = function (pass) {
+        if (done) return; done = true;
+        clearTimeout(timer);
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        if (pass && !found) found = v;
+        if (found) finishTest(); else next();
+      };
+      u.onstart = function () { ok = true; finish(true); };
+      u.onend = function () { finish(ok); };
+      u.onerror = function () { finish(false); };
+      var timer = setTimeout(function () { finish(false); }, 1800);
+      try { unlockSpeech(); window.speechSynthesis.speak(u); } catch (e) { finish(false); }
+    };
+    toast('正在逐个检测语音包…');
+    next();
+  });
   $('tryVoice').addEventListener('click', function () { AudioSys.init(); speakSample('hello'); });
   $('setMotion').addEventListener('click', function () {
     P.settings.reduceMotion = !P.settings.reduceMotion;
@@ -4698,6 +4927,7 @@
   function toggleVoice() {
     G.voiceOn = !G.voiceOn; P.settings.voiceOn = G.voiceOn; persist();
     syncAudioBtns();
+    if (G.voiceOn) clearSpeechWarn();
     if (G.state === 'playing') { if (G.voiceOn) restartSpeech(); else stopSpeech(); }
   }
   function toggleSfx() {
@@ -4974,6 +5204,12 @@
     $('voiceNote').textContent = '当前浏览器不支持语音合成，已切换为“显示单词”模式；建议用 Chrome / Edge 打开。';
   } else {
     try { window.speechSynthesis.getVoices(); } catch (e) {}
+    try {
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        syncSetUI();
+        if (speechWarned && G.state === 'playing') clearSpeechWarn();
+      });
+    } catch (e) {}
   }
   layout();
   resetDemo();
@@ -5009,6 +5245,15 @@
       if (!G.reduceMotion) dt *= 0.22;
     }
     updateStars(dt);
+    // 语音自愈：Chrome 长时间运行后 speechSynthesis 可能卡住不回调，9 秒无 onstart 才重启循环
+    if (G.state === 'playing' && G.voiceOn && G.target && !G.meaningMode && !speechWarned && SPEECH_OK) {
+      if (lastSpeechStart && now - lastSpeechStart > 9000 && now - lastSpeechKick > 9000) {
+        lastSpeechKick = now;
+        lastSpeechStart = now;
+        stopSpeech();
+        setTimeout(function () { if (G.state === 'playing' && G.voiceOn) restartSpeech(); }, 150);
+      }
+    }
     if (G.state === 'playing') {
       update(dt);
       dispScore += (G.score - dispScore) * Math.min(1, dt * 12);

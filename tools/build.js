@@ -59,13 +59,13 @@ const dict = fs.readFileSync(path.join(SRC, 'dict.js'), 'utf8');
 const app = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8');
 
 const TAGS = {
-  css: /<link rel="stylesheet" href="src\/style\.css">/,
+  css: /<link rel="stylesheet" href="src\/style\.css(?:\?v=\d+)?">/,
   version: /<script src="src\/version\.js"><\/script>/,
-  books: /<script src="src\/books\.js"><\/script>/,
-  order: /<script src="src\/order\.js"><\/script>/,
-  sent: /<script src="src\/sent\.js"><\/script>/,
-  dict: /<script src="src\/dict\.js"><\/script>/,
-  app: /<script src="src\/app\.js"><\/script>/
+  books: /<script src="src\/books\.js(?:\?v=\d+)?"><\/script>/,
+  order: /<script src="src\/order\.js(?:\?v=\d+)?"><\/script>/,
+  sent: /<script src="src\/sent\.js(?:\?v=\d+)?"><\/script>/,
+  dict: /<script src="src\/dict\.js(?:\?v=\d+)?"><\/script>/,
+  app: /<script src="src\/app\.js(?:\?v=\d+)?"><\/script>/
 };
 for (const k in TAGS) {
   if (!TAGS[k].test(html)) throw new Error('index.html 缺少 src/ 引用: ' + k);

@@ -52,6 +52,7 @@
 
   <div class="od-badge hidden" id="odBadge">超频 ×2 · 敌机减速<span class="od-bar"><i id="odFill"></i></span></div>
   <div class="field-chip hidden" id="fieldChip">压制场 <b>×0.78</b></div>
+  <div class="speech-warn hidden" id="speechWarn"><span id="speechWarnText">发音失败</span><button id="speechRetryBtn">重试</button></div>
   <div class="hud-meaning hidden" id="hudMeaning"><span class="hm-k">释义</span><span class="hm-v" id="hudMeaningText"></span></div>
   <div class="wordslots hidden" id="wordSlots"></div>
   <div class="god-panel hidden" id="godPanel">
@@ -680,10 +681,14 @@
       <div class="set-row"><span class="set-k">语音音量</span><input type="range" id="volVoice" min="0" max="100" step="5" class="rng"><b id="volVoiceV">100</b></div>
       <div class="set-row"><span class="set-k">语速</span><input type="range" id="spdRate" min="60" max="140" step="5" class="rng"><b id="spdRateV">95</b></div>
       <div class="set-row"><span class="set-k">朗读释义</span><button class="sw" id="speakMeaningSw" title="英文读完后追加朗读中文释义（需系统中文语音包）"></button><span class="set-hint">英文后读中文释义</span></div>
+      <p class="foot hidden" id="zhVoiceNote" style="text-align:left;margin:-4px 0 4px"></p>
+      <p class="foot hidden" id="enVoiceNote" style="text-align:left;margin:-4px 0 4px"></p>
+      <p class="foot hidden" id="voiceDiag" style="text-align:left;margin:-4px 0 4px"></p>
       <div class="set-row"><span class="set-k">音色</span>
         <select id="voiceAccent" class="select"><option value="auto">自动（推荐）</option><option value="us">美音</option><option value="uk">英音</option></select>
         <button class="btn-ghost sm" id="tryVoice">试听</button>
       </div>
+      <div class="set-row"><span class="set-k">指定语音</span><select id="voicePick" class="select"><option value="auto">自动（推荐）</option></select><button class="btn-ghost sm" id="voiceTestBtn">语音自检</button></div>
       <div class="set-row"><span class="set-k">动效</span><button class="btn-ghost sm" id="setMotion">标准</button></div>
       <div class="set-row"><span class="set-k">界面主题</span><div class="th-list" id="thList"></div></div>
       <div class="set-row"><span class="set-k">战机涂装</span><div class="sk-list" id="skList"></div></div>

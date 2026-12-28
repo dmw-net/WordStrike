@@ -1473,6 +1473,17 @@
   .field-chip { border-radius: 2px; color: var(--green); background: rgba(8, 18, 12, .88);
     border: 1px solid rgba(134, 227, 154, .45); box-shadow: none; }
   .field-chip b { color: var(--green); }
+  /* 语音合成失败告警（连续失败后显示，可手动重试） */
+  .speech-warn { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); z-index: 9;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 6px 10px 6px 12px;
+    border-radius: 3px; background: rgba(34, 12, 10, .95); border: 1px solid var(--rose);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); color: #ffd7d2; font-size: 12px; }
+  .speech-warn.hidden { display: none; }
+  .speech-warn button { flex: none; padding: 3px 9px; border-radius: 2px; border: 1px solid var(--rose);
+    background: rgba(255, 107, 94, .18); color: #ffe4e0; font-size: 11px; cursor: pointer; }
+  .speech-warn button:hover { background: var(--rose); color: #1b0a08; }
+  #zhVoiceNote.hidden, #enVoiceNote.hidden, #voiceDiag.hidden { display: none; }
+  @container (max-height: 450px) { .speech-warn { top: 76px; font-size: 11px; } }
   .toast { border-radius: 3px; background: #12180f; border: 1px solid var(--acc); color: var(--gold);
     box-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
   .toast b { color: var(--text); }
