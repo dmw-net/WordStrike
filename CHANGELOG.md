@@ -2,6 +2,10 @@
 
 版本号唯一来源为 [`src/version.js`](src/version.js)，与 [`manifest.webmanifest`](manifest.webmanifest)、[`sw.js`](sw.js) 同步；发版时执行 `node tools/build.js --bump` 递增补丁版本号。
 
+## v4.2.0 · 2026-12-28
+- 设置页新增「界面主题」：6 套星域预设配色，CSS 变量统一驱动，随存档保存；战斗章节主题独立不受影响。
+- 默认词书改为六级词汇（195 关）；自定义下拉替代原生 select；图片资产同步雷达战术台视觉。
+
 ## v4.1.1 · 2026-12-28
 - 首页脚注与「关于 / 版本」面板新增作者署名（@dmw-net）与 GitHub 仓库 / Star 入口；README 增加 Star 徽章。
 

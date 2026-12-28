@@ -185,7 +185,7 @@
         custom: { enabled: false, words: [] }
       },
       settings: { voiceOn: true, sfxOn: true, musicOn: true, mode: 'word', playMode: 'stage', reduceMotion: false,
-        musicVol: 0.5, sfxVol: 0.9, voiceVol: 1, rate: 0.95, speakMeaning: true, accent: 'auto' }
+        musicVol: 0.5, sfxVol: 0.9, voiceVol: 1, rate: 0.95, speakMeaning: true, accent: 'auto', uiTheme: 'amber' }
     };
   }
   var P = defaultProfile();
@@ -1410,6 +1410,21 @@
   ];
   var TH = CHAPTERS[0];
   function themeOf(stage) { return CHAPTERS[chapterOf(stage || 1) % CHAPTERS.length]; }
+  // 界面主题预设（与 6 个星域配色一致），只影响 UI 外壳，不影响战斗画布章节主题
+  var UI_THEMES = [
+    { id: 'amber', name: '训练空域', color: '#ffb03b' },
+    { id: 'violet', name: '磁暴带', color: '#a99be0' },
+    { id: 'cryo', name: '冰晶星云', color: '#8fd6c2' },
+    { id: 'molten', name: '熔核战区', color: '#ff8a4c' },
+    { id: 'rose', name: '深空回廊', color: '#e2808f' },
+    { id: 'star', name: '星门边界', color: '#9db4e8' }
+  ];
+  function applyUiTheme(id) {
+    var t = UI_THEMES[0], i;
+    for (i = 0; i < UI_THEMES.length; i++) if (UI_THEMES[i].id === id) t = UI_THEMES[i];
+    document.documentElement.setAttribute('data-theme', t.id);
+    P.settings.uiTheme = t.id;
+  }
   var CHAPTER_SIZE = 5;
   var mapState = { chapter: 0, stage: 1 };
 
@@ -1933,6 +1948,12 @@
         (locked ? 'Lv.' + sk.lv : sk.name) + '</button>';
     }
     $('skList').innerHTML = sh;
+    var th = '';
+    for (i = 0; i < UI_THEMES.length; i++) {
+      var ut = UI_THEMES[i], on = (P.settings.uiTheme || 'amber') === ut.id;
+      th += '<button class="th-btn' + (on ? ' on' : '') + '" data-theme="' + ut.id + '"><i style="--dot:' + ut.color + '"></i>' + ut.name + '</button>';
+    }
+    $('thList').innerHTML = th;
   }
 
   function speakSample(word) {
@@ -4481,6 +4502,13 @@
     persist(); syncSetUI(); AudioSys.sfx('ui');
     toast('已装备涂装 <b>' + skinOf().name + '</b>');
   });
+  $('thList').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.th-btn') : null;
+    if (!b) return;
+    applyUiTheme(b.getAttribute('data-theme'));
+    persist(); syncSetUI(); AudioSys.sfx('ui');
+    toast('界面主题 <b>' + b.textContent.trim() + '</b>');
+  });
   $('expSave').addEventListener('click', exportSave);
   $('impSave').addEventListener('change', function () {
     var f = this.files && this.files[0];
@@ -4927,6 +4955,7 @@
 
 
   loadProfile();
+  applyUiTheme(P.settings.uiTheme || 'amber');
   syncCampaign();
   G.voiceOn = P.settings.voiceOn; G.sfxOn = P.settings.sfxOn; G.musicOn = P.settings.musicOn;
   G.meaningMode = P.settings.mode === 'meaning';

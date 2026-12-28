@@ -2,7 +2,7 @@
 
 ![logo](assets/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
 
-[![100% Local](assets/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](assets/badges/words-en.svg)](#core-features) [![Zero Dependencies](assets/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.1 · Installable](assets/badges/ver-41.svg)](#install-locally-and-versioning) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
+[![100% Local](assets/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](assets/badges/words-en.svg)](#core-features) [![Zero Dependencies](assets/badges/zero-en.svg)](#launch-in-one-click) [![v4.2.0 · Installable](assets/badges/ver-41.svg)](#install-locally-and-versioning) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
 
 
 By [@dmw-net](https://github.com/dmw-net/WordStrike) · Open source at [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · ★ Star the repo if you like it.
@@ -45,6 +45,8 @@ node tools/serve.js 9000         # custom port if occupied
 Zero-dependency static server, whitelisted to `index.html / src / data / docs` only. It prints both local and LAN URLs. Port `37621` was chosen to avoid common service ports.
 
 ## Core Features <img src="assets/rails/p-core.svg" width="28" height="28" alt="" />
+**UI Themes**　Settings offers 6 sector presets (amber / violet / cryo / molten / rose / star) that recolor the UI shell and persist in your save; combat chapters change independently by stage.
+
 **Chapter Themes**　Every 5 stages enters a new sector — Training, Magnetic, Cryo Nebula, Molten Core, Deep Corridor, Star Gate — rotating background, lanes, radar hues and music key.
 
 **Lane Combat**　Each correct letter on the locked target drops it to 0.28× speed, while all other enemies catch a ×0.78 suppression field; every 12 combos triggers a 4-second Overdrive (45% global slow, 2× score). Flagships carry shields, and stages 3 / 7 / 9 / 11 progressively introduce dual-word lanes, escorts, jammers, and silent lanes.

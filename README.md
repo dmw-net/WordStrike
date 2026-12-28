@@ -2,7 +2,7 @@
 
 ![logo](assets/logo.svg) **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
 
-[![100% 本地运行](assets/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](assets/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](assets/badges/zero.svg)](#双击出击) [![v4.1.1 · 可安装](assets/badges/ver-41.svg)](#添加到本地与版本号) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
+[![100% 本地运行](assets/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](assets/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](assets/badges/zero.svg)](#双击出击) [![v4.2.0 · 可安装](assets/badges/ver-41.svg)](#添加到本地与版本号) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
 
 
 作者 [@dmw-net](https://github.com/dmw-net/WordStrike) · 开源仓库 [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · 喜欢的话点个 ★ Star 支持一下。
@@ -45,6 +45,8 @@ node tools/serve.js 9000         # 端口被占用时自定义
 服务零依赖，只白名单开放 `index.html / src / data / docs`；终端会打印本机与局域网访问地址。端口 `37621` 特意避开常见服务端口。
 
 ## 核心能力 <img src="assets/rails/p-core.svg" width="28" height="28" alt="" />
+**界面主题**　设置页提供 6 套星域预设（训练空域琥珀 / 磁暴带紫 / 冰晶星云青 / 熔核战区橙红 / 深空回廊玫红 / 星门边界蓝），一键切换 UI 配色并随存档保存；战斗画布按关卡独立换色，互不影响。
+
 **章节主题**　每 5 关进入新空域，依次经历训练空域、磁暴带、冰晶星云、熔核战区、深空回廊、星门边界 6 套配色，战斗背景、航道、雷达与配乐调性随之变化，循环推进。
 
 **航道交火**　锁定目标每拼对 1 字母降到 0.28× 速，其余在场敌机也吃 ×0.78 压制场；12 连击触发 4 秒超频，全场减速 45%、得分翻倍。旗舰带护盾，第 3 / 7 / 9 / 11 关逐步引入双词同航道、护航、干扰、静默航道。
