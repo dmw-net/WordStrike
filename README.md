@@ -2,8 +2,10 @@
 
 ![logo](docs/images/logo.svg) **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
 
-[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.1.0 · 可安装](docs/images/badges/ver-41.svg)](#添加到本地与版本号)
+[![100% 本地运行](docs/images/badges/local.svg)](#数据与隐私) [![33,266 词 · 7 词书](docs/images/badges/words.svg)](#核心能力) [![零依赖 · 离线可玩](docs/images/badges/zero.svg)](#双击出击) [![v4.1.1 · 可安装](docs/images/badges/ver-41.svg)](#添加到本地与版本号) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
 
+
+作者 [@dmw-net](https://github.com/dmw-net) · 开源仓库 [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · 喜欢的话点个 ★ Star 支持一下。
 
 把「听音拼写」变成一场空战：单词敌机沿 5 条航道逼近，战机所在航道循环朗读该词，拼对一个字母就打一发减速弹，拼完整词直接击落。
 

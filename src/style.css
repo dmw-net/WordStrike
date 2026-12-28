@@ -1754,3 +1754,18 @@
     .about-card { padding: 10px 12px; }
     .about-sec { margin-top: 10px; }
   }
+
+  /* v4.2：作者署名与 Star 入口（轻量、不打扰） */
+  .ver-foot .credit { color: var(--text-3); }
+  .ver-foot a { color: var(--text-3); text-decoration: none; }
+  .ver-foot a:hover, .ver-foot .star-link:hover { color: #fde68a; }
+  .star-link { margin-left: 8px; padding: 1px 6px; border-radius: 6px;
+    border: 1px solid rgba(245, 197, 107, .32); background: rgba(245, 197, 107, .08);
+    color: var(--gold) !important; font-family: var(--font-num); font-size: 9.5px; }
+  .about-author { display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    font-size: 12px; line-height: 1.6; color: var(--text-2); }
+  .about-author a { color: #7dd3fc; text-decoration: none; }
+  .about-author a:hover { text-decoration: underline; }
+  .about-author .star-btn { color: var(--gold); border-color: rgba(245, 197, 107, .34);
+    background: rgba(245, 197, 107, .09); text-decoration: none; }
+  .about-author .star-btn:hover { background: rgba(245, 197, 107, .16); border-color: rgba(245, 197, 107, .65); }

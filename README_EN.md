@@ -2,8 +2,10 @@
 
 ![logo](docs/images/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
 
-[![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.0 · Installable](docs/images/badges/ver-41.svg)](#install-locally-and-versioning)
+[![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.1 · Installable](docs/images/badges/ver-41.svg)](#install-locally-and-versioning) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
 
+
+By [@dmw-net](https://github.com/dmw-net) · Open source at [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · ★ Star the repo if you like it.
 
 Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, your fighter loops the pronunciation of the word in its lane, every correct letter lands a slowing hit, and finishing the word destroys it.
 
