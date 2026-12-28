@@ -165,7 +165,7 @@
   function defaultProfile() {
     return {
       dataVer: 8,
-      campaignBook: 'cet4', campaign: {}, checkins: {}, makeup: 0, seenMech: {},
+      campaignBook: 'cet6', campaign: {}, checkins: {}, makeup: 0, seenMech: {},
       endless: { bestScore: 0, bestTime: 0, bestKills: 0, bestCombo: 0 },
       loopClears: 0, weeklyClears: 0, weekly: {}, skin: 'sky',
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
@@ -177,8 +177,8 @@
         builtin: { enabled: true, words: [] },
         junior: { enabled: false, words: [] },
         senior: { enabled: false, words: [] },
-        cet4: { enabled: true, words: [] },
-        cet6: { enabled: false, words: [] },
+        cet4: { enabled: false, words: [] },
+        cet6: { enabled: true, words: [] },
         kaoyan: { enabled: false, words: [] },
         toefl: { enabled: false, words: [] },
         sat: { enabled: false, words: [] },
@@ -1297,7 +1297,7 @@
 
   function campaignBook() {
     return (P.campaignBook && (BOOK_STOCK[P.campaignBook] || P.campaignBook === 'custom'))
-      ? P.campaignBook : 'cet4';
+      ? P.campaignBook : 'cet6';
   }
   function campaignOrder(book) {
     book = book || campaignBook();

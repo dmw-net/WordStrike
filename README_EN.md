@@ -45,9 +45,11 @@ node tools/serve.js 9000         # custom port if occupied
 Zero-dependency static server, whitelisted to `index.html / src / data / docs` only. It prints both local and LAN URLs. Port `37621` was chosen to avoid common service ports.
 
 ## Core Features <img src="assets/rails/p-core.svg" width="28" height="28" alt="" />
+**Chapter Themes**　Every 5 stages enters a new sector — Training, Magnetic, Cryo Nebula, Molten Core, Deep Corridor, Star Gate — rotating background, lanes, radar hues and music key.
+
 **Lane Combat**　Each correct letter on the locked target drops it to 0.28× speed, while all other enemies catch a ×0.78 suppression field; every 12 combos triggers a 4-second Overdrive (45% global slow, 2× score). Flagships carry shields, and stages 3 / 7 / 9 / 11 progressively introduce dual-word lanes, escorts, jammers, and silent lanes.
 
-**Wordbook Campaigns**　7 built-in books (Junior / Senior / CET-4 / CET-6 / Postgraduate / TOEFL / SAT), **33,266 words** sorted by BNC / COCA frequency, one stage per 20 words (224 stages for CET-4). Progress is per-book; your imported word lists append to the end of the active campaign.
+**Wordbook Campaigns**　7 built-in books (Junior / Senior / CET-4 / CET-6 / Postgraduate / TOEFL / SAT), **33,266 words** sorted by BNC / COCA frequency, one stage per 20 words (195 stages for CET-6 by default). Progress is per-book; your imported word lists append to the end of the active campaign.
 
 **Actually Remember Words**　A word is mastered only after 3 consecutive clean kills with no leaks. A simplified SM-2 curve schedules due reviews, and previously missed words return more often. Three answer modes: show word / listening challenge / meaning-to-spelling.
 
