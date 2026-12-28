@@ -1,6 +1,6 @@
 # 版本航迹 · Changelog
 
-版本号唯一来源为 [`src/version.js`](../src/version.js)，与 [`manifest.webmanifest`](../manifest.webmanifest)、[`sw.js`](../sw.js) 同步；发版时执行 `node tools/build.js --bump` 递增补丁版本号。
+版本号唯一来源为 [`src/version.js`](src/version.js)，与 [`manifest.webmanifest`](manifest.webmanifest)、[`sw.js`](sw.js) 同步；发版时执行 `node tools/build.js --bump` 递增补丁版本号。
 
 ## v4.1.1 · 2026-12-28
 - 首页脚注与「关于 / 版本」面板新增作者署名（@dmw-net）与 GitHub 仓库 / Star 入口；README 增加 Star 徽章。
@@ -8,7 +8,7 @@
 ## v4.1.0 · 2026-12-28
 - 新增「添加到本地」：PWA 安装到桌面 / 主屏幕，Service Worker 预缓存全部词库与代码，安装后完全离线可玩。
 - 新增统一版本号与「关于 / 版本」面板：显示当前版本、构建日期、离线缓存状态与新版本提示。
-- 新增 `docs/CHANGELOG.md` 与 `tools/build.js --bump` 版本维护工具。
+- 新增 `CHANGELOG.md` 与 `tools/build.js --bump` 版本维护工具。
 
 ## v4.0 · 2026-12-26
 - Launchpad 重构：主视觉优先，词书/玩法/模式收敛进出击配置弹层。

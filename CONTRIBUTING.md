@@ -19,7 +19,7 @@ node tools/smoke.js              # 全量冒烟，包含完整通关
 node tools/build.js --bump       # 发版时递增补丁版本号（同步 version.js / sw.js / manifest.webmanifest）
 ```
 
-版本号唯一来源是 `src/version.js`，与 `manifest.webmanifest`、`sw.js` 保持一致；发版时先 `--bump` 再更新 `docs/CHANGELOG.md`。`dist/` 已加入 `.gitignore`，不必提交打包产物；维护者发版时再生成。
+版本号唯一来源是 `src/version.js`，与 `manifest.webmanifest`、`sw.js` 保持一致；发版时先 `--bump` 再更新 `CHANGELOG.md`。`dist/` 已加入 `.gitignore`，不必提交打包产物；维护者发版时再生成。
 
 ## 代码约定
 

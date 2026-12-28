@@ -42,7 +42,7 @@ http.createServer((req, res) => {
 
   const segs = pathname.split('/').filter(Boolean);
   if (segs.some((s) => s.startsWith('.')) ||
-      (segs.length && !['index.html', 'src', 'data', 'docs', 'icons', 'manifest.webmanifest', 'sw.js'].includes(segs[0])) ||
+      (segs.length && !['index.html', 'src', 'data', 'assets', 'icons', 'manifest.webmanifest', 'sw.js'].includes(segs[0])) ||
       pathname.includes('_ecdict.csv')) {
     res.writeHead(403); res.end('Forbidden'); return;
   }

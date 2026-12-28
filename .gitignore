@@ -20,3 +20,6 @@ dist/
 # Tatoeba 原始句对（约 135MB，可由 data/build_sent.js 重新下载）
 data/kb/tatoeba/*.tsv
 data/kb/tatoeba/*.bz2
+
+# 内部设计文档，不纳入版本管理
+docs/

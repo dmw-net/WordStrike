@@ -1,8 +1,8 @@
 # Word Strike · 拼词战机
 
-![logo](docs/images/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
+![logo](assets/logo.svg) English | [简体中文](README.md)　·　[**Play Online →**](https://wordstrike.2025521.xyz)
 
-[![100% Local](docs/images/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](docs/images/badges/words-en.svg)](#core-features) [![Zero Dependencies](docs/images/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.1 · Installable](docs/images/badges/ver-41.svg)](#install-locally-and-versioning) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
+[![100% Local](assets/badges/local-en.svg)](#data-and-privacy) [![33,266 Words · 7 Books](assets/badges/words-en.svg)](#core-features) [![Zero Dependencies](assets/badges/zero-en.svg)](#launch-in-one-click) [![v4.1.1 · Installable](assets/badges/ver-41.svg)](#install-locally-and-versioning) [![GitHub stars](https://img.shields.io/github/stars/dmw-net/WordStrike?style=social)](https://github.com/dmw-net/WordStrike/stargazers)
 
 
 By [@dmw-net](https://github.com/dmw-net/WordStrike) · Open source at [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · ★ Star the repo if you like it.
@@ -12,20 +12,20 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 > **More than a vocabulary app with a skin.** A closed loop of *listen → distinguish → spell → shoot down → review* drives words into muscle memory.
 
 <p align="center">
-  <img src="docs/images/screenshots/home-desktop.png" width="620" alt="Desktop launchpad" />
-  <img src="docs/images/screenshots/home-mobile.png" width="210" alt="Mobile launchpad" />
+  <img src="assets/screenshots/home-desktop.png" width="620" alt="Desktop launchpad" />
+  <img src="assets/screenshots/home-mobile.png" width="210" alt="Mobile launchpad" />
 </p>
-<p align="center">Desktop launchpad · bottom-docked CTA on mobile · <a href="docs/images/screenshots/star-chart.png">Star chart screenshot</a></p>
+<p align="center">Desktop launchpad · bottom-docked CTA on mobile · <a href="assets/screenshots/star-chart.png">Star chart screenshot</a></p>
 
 ---
 
-## Install Locally and Versioning <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
+## Install Locally and Versioning <img src="assets/rails/p-launch.svg" width="28" height="28" alt="" />
 
 On `https://wordstrike.2025521.xyz` or `localhost`, the **Add to Local** button installs Word Strike to your desktop / home screen (PWA). A Service Worker precaches all 7 wordbooks and the code so it runs fully offline. Tap the version number on the home screen for build date, cache status and update notices.
 
-The version lives in `src/version.js` and stays in sync with `manifest.webmanifest` and `sw.js`; release with `node tools/build.js --bump`. See [CHANGELOG](docs/CHANGELOG.md). The single-file `dist/index.html` is already offline without installation.
+The version lives in `src/version.js` and stays in sync with `manifest.webmanifest` and `sw.js`; release with `node tools/build.js --bump`. See [CHANGELOG](CHANGELOG.md). The single-file `dist/index.html` is already offline without installation.
 
-## Launch in One Click <img src="docs/images/rails/p-launch.svg" width="28" height="28" alt="" />
+## Launch in One Click <img src="assets/rails/p-launch.svg" width="28" height="28" alt="" />
 **No install required.** Pick any of three ways to take off.
 
 - **Windows double-click**　Double-click [`start-lan.bat`](start-lan.bat). It starts a local server and prints the LAN URL; open `http://localhost:37621` in your browser, and phones/tablets on the same Wi-Fi can join directly.
@@ -34,7 +34,7 @@ The version lives in `src/version.js` and stays in sync with `manifest.webmanife
 
 > Pronunciation uses the browser's `speechSynthesis` with the system voice pack. Chrome / Edge recommended; looping starts after the first interaction.
 
-## Play over LAN <img src="docs/images/rails/p-lan.svg" width="28" height="28" alt="" />
+## Play over LAN <img src="assets/rails/p-lan.svg" width="28" height="28" alt="" />
 Phones in landscape, tablets, and laptops on the same Wi-Fi each play independently without sharing progress.
 
 ```bash
@@ -44,7 +44,7 @@ node tools/serve.js 9000         # custom port if occupied
 
 Zero-dependency static server, whitelisted to `index.html / src / data / docs` only. It prints both local and LAN URLs. Port `37621` was chosen to avoid common service ports.
 
-## Core Features <img src="docs/images/rails/p-core.svg" width="28" height="28" alt="" />
+## Core Features <img src="assets/rails/p-core.svg" width="28" height="28" alt="" />
 **Lane Combat**　Each correct letter on the locked target drops it to 0.28× speed, while all other enemies catch a ×0.78 suppression field; every 12 combos triggers a 4-second Overdrive (45% global slow, 2× score). Flagships carry shields, and stages 3 / 7 / 9 / 11 progressively introduce dual-word lanes, escorts, jammers, and silent lanes.
 
 **Wordbook Campaigns**　7 built-in books (Junior / Senior / CET-4 / CET-6 / Postgraduate / TOEFL / SAT), **33,266 words** sorted by BNC / COCA frequency, one stage per 20 words (224 stages for CET-4). Progress is per-book; your imported word lists append to the end of the active campaign.
@@ -55,11 +55,11 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 
 **Study Loop**　Star chart · stage preview (continuous read-aloud / hide-and-recall) · word notebook (phonetics / inflections / bilingual examples) · wrong-word review · check-in calendar with makeup cards · 7-day review forecast · study report · pilot ranks · 13 achievements · daily missions.
 
-[Data rebuild](data/README.md)　·　[Design docs](docs/design-plan-v2.md)　·　[Controls](#controls)
+[Data rebuild](data/README.md)　·　[Contributing](CONTRIBUTING.md)　·　[Controls](#controls)
 
 [Contributing](CONTRIBUTING.md)　·　[MIT License](LICENSE)　·　[Third-party Notices](NOTICE.md)
 
-## Data and Privacy <img src="docs/images/rails/p-shield.svg" width="28" height="28" alt="" />
+## Data and Privacy <img src="assets/rails/p-shield.svg" width="28" height="28" alt="" />
 **Runs locally, never phones home, no tracking.** No account, no server, no telemetry.
 
 - Progress is stored in `localStorage['wordstrike.v2']` — stage stars, mastery/SRS state, check-ins, achievements and settings. Wordbook contents are not duplicated in the save.
@@ -67,7 +67,7 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 - Pronunciation depends on the browser and system voice pack, so audio quality varies by device. **Cloud sync is not enabled**; use *Settings → Export Save / Import Save* to move a JSON save between devices.
 - Imported words and exported saves stay on your machine — back them up yourself.
 
-## Controls <img src="docs/images/rails/p-keys.svg" width="28" height="28" alt="" />
+## Controls <img src="assets/rails/p-keys.svg" width="28" height="28" alt="" />
 | Key | Action |
 |---|---|
 | `↑` `↓` / `1`–`5` / click lane | Move fighter; the new lane's enemy word loops aloud |
@@ -77,7 +77,7 @@ Zero-dependency static server, whitelisted to `index.html / src / data / docs` o
 | `Enter` | Launch from home / continue from results |
 | `Esc` | Close the topmost overlay; pause / resume in game |
 
-## Development and Checks <img src="docs/images/rails/p-tool.svg" width="28" height="28" alt="" />
+## Development and Checks <img src="assets/rails/p-tool.svg" width="28" height="28" alt="" />
 Layered source, zero third-party runtime dependencies. After editing, run:
 
 ```bash
@@ -90,7 +90,7 @@ node tools/smoke.js              # full suite including a complete stage clear
 - Logic & data: `src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
 - Data pipeline and raw corpus notes: [`data/README.md`](data/README.md)
 
-## Data Sources and Licenses <img src="docs/images/rails/p-license.svg" width="28" height="28" alt="" />
+## Data Sources and Licenses <img src="assets/rails/p-license.svg" width="28" height="28" alt="" />
 | Data | Source | License |
 |---|---|---|
 | 7 wordbooks (33,266 words) | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
@@ -99,7 +99,7 @@ node tools/smoke.js              # full suite including a complete stage clear
 
 Large raw corpora (`_ecdict.csv` ~66 MB, Tatoeba pairs ~135 MB) are not committed; see [`data/README.md`](data/README.md) to download and rebuild.
 
-## Changelog <img src="docs/images/rails/p-star.svg" width="28" height="28" alt="" />
+## Changelog <img src="assets/rails/p-star.svg" width="28" height="28" alt="" />
 - **v4.1**　PWA local install with full offline cache; unified versioning and update notices
 - **v4.0**　Launchpad rebuild: hero-first home, settings moved to Mission Setup; dynamic overlay stacking and unified topmost-overlay Esc handling
 - **v3.1**　Mobile-first layout: bottom-docked "Start Battle" bar with safe-area support on narrow screens
