@@ -1769,3 +1769,33 @@
   .about-author .star-btn { color: var(--gold); border-color: rgba(245, 197, 107, .34);
     background: rgba(245, 197, 107, .09); text-decoration: none; }
   .about-author .star-btn:hover { background: rgba(245, 197, 107, .16); border-color: rgba(245, 197, 107, .65); }
+
+  /* ============ v4.2：自定义下拉（保留原生 select 作为数据源） ============ */
+  .select.native-hidden { position: absolute; width: 1px; height: 1px; opacity: 0;
+    pointer-events: none; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sel-ui { position: relative; flex: 1; min-width: 0; }
+  .sel-ui.inline { flex: 0 1 200px; }
+  .sel-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 34px; padding: 7px 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(245, 181, 69, .34); background: rgba(20, 16, 8, .9); color: #f5e4c3;
+    font-family: var(--font-ui); font-size: 12.5px; text-align: left; transition: border-color .15s, background .15s; }
+  .sel-trigger:hover { border-color: rgba(245, 181, 69, .65); background: rgba(245, 181, 69, .1); }
+  .sel-ui.open .sel-trigger { border-color: rgba(245, 181, 69, .85);
+    box-shadow: 0 0 0 2px rgba(245, 181, 69, .14); }
+  .sel-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel-caret { width: 14px; height: 14px; flex: none; color: var(--gold); transition: transform .18s; }
+  .sel-ui.open .sel-caret { transform: rotate(180deg); }
+  .sel-menu.hidden { display: none; }
+  .sel-menu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
+    max-height: min(280px, 42vh); overflow-y: auto; padding: 4px;
+    border-radius: 12px; border: 1px solid rgba(245, 181, 69, .45);
+    background: #141008; box-shadow: 0 18px 44px rgba(0, 0, 0, .72);
+    animation: selIn .14s ease-out; }
+  @keyframes selIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .sel-opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #d8c8a8;
+    font-family: var(--font-ui); font-size: 12.5px; text-align: left; cursor: pointer; }
+  .sel-opt:hover, .sel-opt.active { background: rgba(245, 181, 69, .14); color: #fef3c7; }
+  .sel-opt.on { color: #fde68a; font-weight: 600; background: rgba(245, 181, 69, .1); }
+  .sel-opt .tick { color: var(--gold); font-size: 13px; flex: none; }
+  @container (max-height: 450px) { .sel-trigger { min-height: 28px; padding: 4px 10px; font-size: 11.5px; } }

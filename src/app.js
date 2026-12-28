@@ -4190,6 +4190,7 @@
 
     if (k === 'Escape') {
       ev.preventDefault();
+      if (typeof openSelUI !== 'undefined' && openSelUI) { closeSelUI(); return; }
       // 统一按「最上层可见弹层」关闭，避免不同弹层 Esc 行为不一致
       var vis = [].filter.call(document.querySelectorAll('.overlay'), function (e) { return !e.classList.contains('hidden'); });
       vis.sort(function (a, b) {
@@ -4824,6 +4825,106 @@
     }
   }
   initPWA();
+  /* =====================================================================
+     v4.2：自定义下拉增强（原生 select 仍作为数据源与事件源，兼容既有逻辑）
+     ===================================================================== */
+  var openSelUI = null;
+  function closeSelUI() {
+    if (!openSelUI) return;
+    openSelUI.ui.classList.remove('open');
+    openSelUI.menu.classList.add('hidden');
+    openSelUI = null;
+  }
+  function enhanceSelect(sel, inline) {
+    if (!sel || sel.dataset.enhanced) return;
+    sel.dataset.enhanced = '1';
+    sel.classList.add('native-hidden');
+    var ui = document.createElement('div');
+    ui.className = 'sel-ui' + (inline ? ' inline' : '');
+    var trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'sel-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.innerHTML = '<span class="sel-val"></span>' +
+      '<svg class="sel-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var menu = document.createElement('div');
+    menu.className = 'sel-menu hidden';
+    menu.setAttribute('role', 'listbox');
+    sel.parentNode.insertBefore(ui, sel);
+    ui.appendChild(trigger);
+    ui.appendChild(menu);
+
+    function sync() {
+      var opts = sel.options, i, html = '', cur = sel.value;
+      trigger.querySelector('.sel-val').textContent = (sel.selectedIndex >= 0 && opts[sel.selectedIndex]) ? opts[sel.selectedIndex].textContent : '';
+      for (i = 0; i < opts.length; i++) {
+        html += '<button type="button" class="sel-opt' + (opts[i].value === cur ? ' on' : '') + '" data-val="' +
+          esc(opts[i].value) + '" role="option">' + esc(opts[i].textContent) +
+          (opts[i].value === cur ? '<span class="tick">✓</span>' : '') + '</button>';
+      }
+      menu.innerHTML = html;
+    }
+    function toggle() {
+      if (openSelUI && openSelUI.ui === ui) { closeSelUI(); return; }
+      closeSelUI();
+      sync();
+      ui.classList.add('open');
+      menu.classList.remove('hidden');
+      openSelUI = { ui: ui, menu: menu };
+      var cur = menu.querySelector('.sel-opt.on');
+      if (cur) cur.classList.add('active');
+    }
+    trigger.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    menu.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var opt = e.target.closest ? e.target.closest('.sel-opt') : null;
+      if (!opt) return;
+      sel.value = opt.getAttribute('data-val');
+      closeSelUI();
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      AudioSys.sfx('ui');
+    });
+    menu.addEventListener('mousemove', function (e) {
+      var opt = e.target.closest ? e.target.closest('.sel-opt') : null;
+      if (!opt) return;
+      var prev = menu.querySelector('.sel-opt.active');
+      if (prev) prev.classList.remove('active');
+      opt.classList.add('active');
+    });
+    sel.addEventListener('change', sync);
+    if (window.MutationObserver) {
+      new MutationObserver(sync).observe(sel, { childList: true, subtree: true });
+    }
+    sync();
+  }
+  function initCustomSelects() {
+    enhanceSelect($('campaignBook'), false);
+    enhanceSelect($('impBank'), false);
+    enhanceSelect($('voiceAccent'), true);
+    document.addEventListener('click', function (e) {
+      if (openSelUI && !openSelUI.ui.contains(e.target)) closeSelUI();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!openSelUI) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSelUI(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        var opts = openSelUI.menu.querySelectorAll('.sel-opt'), idx = -1, i;
+        for (i = 0; i < opts.length; i++) if (opts[i].classList.contains('active')) idx = i;
+        idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+        var prev = openSelUI.menu.querySelector('.sel-opt.active');
+        if (prev) prev.classList.remove('active');
+        opts[idx].classList.add('active');
+        opts[idx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        var act = openSelUI.menu.querySelector('.sel-opt.active');
+        if (act) act.click();
+      }
+    }, true);
+  }
+  initCustomSelects();
+
 
   loadProfile();
   syncCampaign();
