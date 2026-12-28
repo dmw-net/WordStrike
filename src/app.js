@@ -2344,9 +2344,9 @@
     var cw = Math.max(300, (stEl && stEl.clientWidth) || window.innerWidth || 1000);
     var ch = Math.max(300, (stEl && stEl.clientHeight) || window.innerHeight || 640);
     var rawDpr = Math.min(2, window.devicePixelRatio || 1);
-    // 像素预算自适应：高分屏手机/4K 显示器限制总帧缓冲像素，防止过度绘制
+    // 像素预算自适应：高分屏手机/4K 显示器限制总帧缓冲像素，防止过度绘制（软件渲染下 160 万像素足够清晰）
     DPR = rawDpr;
-    if (cw * ch * rawDpr * rawDpr > 2600000) DPR = Math.max(1, Math.sqrt(2600000 / (cw * ch)));
+    if (cw * ch * rawDpr * rawDpr > 1600000) DPR = Math.max(1, Math.sqrt(1600000 / (cw * ch)));
     var aspect = cw / ch;
     if (aspect >= 1.15) {
       VS = ch / 640; W = cw / VS; H = 640;
@@ -5236,10 +5236,12 @@
     try { window.visualViewport.addEventListener('resize', scheduleLayout); } catch (e) {}
   }
 
-  var last = performance.now();
+  var last = performance.now(), lastDraw = 0;
   function frame(now) {
-    var dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+    // 限制在 ~60fps：内嵌预览/无 vsync 环境下 rAF 可能飙到 180fps 空耗 CPU 并引起卡顿
+    if (now - lastDraw < 15.5) { requestAnimationFrame(frame); return; }
+    var dt = Math.min(0.05, (now - lastDraw) / 1000);
+    lastDraw = now;
     if (G.hitstop > 0) {
       G.hitstop = Math.max(0, G.hitstop - dt);
       if (!G.reduceMotion) dt *= 0.22;
