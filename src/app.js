@@ -6,6 +6,7 @@
      ===================================================================== */
   var W = 1000, H = 640, LANES = 5, TOP = 78, BOT = 628, LANE_H = (BOT - TOP) / LANES;
   var PLAYER_X = 118, BREACH_X = 142;
+  var TRACER_FLY = 0.14, TRACER_LIFE = 0.34; // 飞行不变速，命中后字母停留淡出
   var CFG = { odTime: 4.0, odEvery: 12, lives: 5, baseSpeed: 80, speedPerStage: 6,
     baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2,
     // 压制场：拼对字母时，除锁定目标外的其余敌机短暂弱减速
@@ -2660,7 +2661,9 @@
       G.hitstop = Math.max(G.hitstop, 0.045);
       if (!G.reduceMotion) G.shake = Math.max(G.shake, 1.6);
       var ex = e.x + 14, ey = laneY(e.lane);
-      G.tracers.push({ x1: PLAYER_X + 36, y1: G.player.y, x2: ex, y2: ey, t: 0 });
+      // 连续字母沿敌机前缘依次错开，避免重叠成一团
+      var stagger = (4 - ((e.typed - 1) % 5)) * 10;
+      G.tracers.push({ x1: PLAYER_X + 36, y1: G.player.y, x2: ex - stagger, y2: ey, t: 0, ch: ch.toUpperCase() });
       pushImpact(ex, ey, 0.22, 22);
       sparks(ex, ey, '#7dd3fc', 6);
       AudioSys.sfx('tick', G.combo);
@@ -2822,16 +2825,21 @@
     refreshTarget();
   }
 
-  function setLane(lane) {
+  function setLane(lane, wrap) {
     if (G.state !== 'playing' || G.pendingClear > 0) return;
-    lane = clamp(lane, 0, LANES - 1);
+    var raw = lane;
+    lane = wrap ? ((lane % LANES) + LANES) % LANES : clamp(lane, 0, LANES - 1);
     if (lane === G.player.lane) return;
+    // 跨边界循环：从对应画布外侧滑入，避免斜穿中间航道
+    if (wrap && raw !== lane) {
+      G.player.y = raw >= LANES ? TOP - LANE_H * 0.7 : BOT + LANE_H * 0.7;
+    }
     G.player.lane = lane;
     G.player.targetY = laneY(lane);
     AudioSys.sfx('move');
     refreshTarget();
   }
-  function moveLane(dir) { setLane(G.player.lane + dir); }
+  function moveLane(dir) { setLane(G.player.lane + dir, true); }
 
   function update(dt) {
     G.time += dt;
@@ -2935,7 +2943,7 @@
     var i;
     for (i = G.tracers.length - 1; i >= 0; i--) {
       G.tracers[i].t += dt;
-      if (G.tracers[i].t > 0.14) G.tracers.splice(i, 1);
+      if (G.tracers[i].t > TRACER_LIFE) G.tracers.splice(i, 1);
     }
     for (i = G.impacts.length - 1; i >= 0; i--) {
       G.impacts[i].t += dt;
@@ -3596,28 +3604,30 @@
 
   function drawTracers() {
     for (var i = 0; i < G.tracers.length; i++) {
-      var tr = G.tracers[i], k = tr.t / 0.14;
+      var tr = G.tracers[i], k = tr.t / TRACER_LIFE;
       var a = Math.max(0, 1 - k);
       var dx = tr.x2 - tr.x1, dy = tr.y2 - tr.y1;
       var len = Math.sqrt(dx * dx + dy * dy) || 1;
       var ux = dx / len, uy = dy / len;
-      var trail = Math.min(len, 70 + k * 90);
-      var tx = tr.x2 - ux * trail, ty = tr.y2 - uy * trail;
+      // 前 0.14s 飞抵目标，之后停在命中点缓慢淡出；尾迹随之收束
+      var fly = Math.min(1, tr.t / TRACER_FLY);
+      var hold = Math.max(0, (tr.t - TRACER_FLY) / (TRACER_LIFE - TRACER_FLY));
+      var p = 1 - Math.pow(1 - fly, 2);
+      var bx = tr.x1 + dx * p, by = tr.y1 + dy * p - hold * 6;
+      var trail = Math.min(len * p, 38 + fly * 42) * (1 - hold);
+      var tx = bx - ux * trail, ty = by - uy * trail;
       ctx.save();
       ctx.lineCap = 'round';
       // 外晕尾迹
-      ctx.strokeStyle = 'rgba(255,176,59,' + (0.22 * a).toFixed(3) + ')'; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,176,59,' + (0.2 * a).toFixed(3) + ')'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
       // 弹芯
-      var lg = ctx.createLinearGradient(tx, ty, tr.x2, tr.y2);
+      var lg = ctx.createLinearGradient(tx, ty, bx, by);
       lg.addColorStop(0, 'rgba(255,214,150,0)');
-      lg.addColorStop(0.55, 'rgba(255,214,150,' + (0.85 * a).toFixed(3) + ')');
+      lg.addColorStop(0.55, 'rgba(255,214,150,' + (0.8 * a).toFixed(3) + ')');
       lg.addColorStop(1, 'rgba(255,255,255,' + a.toFixed(3) + ')');
-      ctx.strokeStyle = lg; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-      // 弹头亮点
-      ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(tr.x2, tr.y2, 2.4 + a * 1.6, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = lg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
       // 枪口焰
       if (tr.t < 0.07) {
         var ma = 1 - tr.t / 0.07;
@@ -3630,6 +3640,21 @@
           ctx.lineTo(tr.x1 + Math.cos(ang) * ml, tr.y1 + Math.sin(ang) * ml);
           ctx.stroke();
         }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      // 字母弹头：无圆底，双层琥珀光晕 + 亮白字形
+      if (tr.ch) {
+        ctx.font = '700 ' + (18 + hold * 3).toFixed(1) + 'px "Bahnschrift", "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 5.5; ctx.strokeStyle = 'rgba(255,176,59,' + (0.32 * a).toFixed(3) + ')';
+        ctx.strokeText(tr.ch, bx, by);
+        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(120, 62, 8, ' + (0.85 * a).toFixed(3) + ')';
+        ctx.strokeText(tr.ch, bx, by);
+        ctx.fillStyle = 'rgba(255, 250, 235, ' + a.toFixed(3) + ')';
+        ctx.fillText(tr.ch, bx, by);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(bx, by, 2.4 + a * 1.6, 0, 6.283); ctx.fill();
       }
       ctx.restore();
     }
@@ -4443,7 +4468,7 @@
 
     if (k === 'ArrowUp') { ev.preventDefault(); moveLane(-1); return; }
     if (k === 'ArrowDown') { ev.preventDefault(); moveLane(1); return; }
-    if (/^[1-5]$/.test(k)) { ev.preventDefault(); setLane(parseInt(k, 10) - 1); return; }
+    if (/^[1-5]$/.test(k)) { ev.preventDefault(); setLane(parseInt(k, 10) - 1, false); return; }
     if (k === ' ') {
       ev.preventDefault();
       if (G.target && G.voiceOn && !G.meaningMode) restartSpeech();
@@ -4471,7 +4496,7 @@
     if (G.state !== 'playing') return;
     var r = canvas.getBoundingClientRect();
     var y = (ev.clientY - r.top) / r.height * H;
-    setLane(Math.floor((y - TOP) / LANE_H));
+    setLane(clamp(Math.floor((y - TOP) / LANE_H), 0, LANES - 1), false);
     focusKbd();
   });
 

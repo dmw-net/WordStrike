@@ -1,5 +1,5 @@
 /* 拼词战机 Service Worker · 版本号与 src/version.js、manifest.webmanifest 保持一致 */
-const APP_VERSION = '4.2.1';
+const APP_VERSION = '4.3.0';
 const CACHE_NAME = 'wordstrike-v' + APP_VERSION;
 const ASSETS = [
   './',
