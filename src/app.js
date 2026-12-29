@@ -110,23 +110,38 @@
 
   // 词典数据（ECDICT，MIT）：与 BOOK_STOCK 平行的数组，值为 "音标|标签|词形"
   var EMB_DICT = window.__DICT || {};
-  var DICT = {};
-  (function () {
-    var k, i, arr, darr, v, p;
-    for (k in BOOK_STOCK) {
-      if (!BOOK_STOCK.hasOwnProperty(k)) continue;
-      arr = BOOK_STOCK[k]; darr = EMB_DICT[k] || [];
+  // 词典按需解析：索引只存整数位置，首次查词时才建立；对象仅为实际查过的词创建（避免启动拆 3.3 万字符串）
+  var DICT_POS = null, DICT_KEYS = [], DICT_CACHE = Object.create(null);
+  function ensureDictIndex() {
+    if (DICT_POS) return;
+    DICT_POS = Object.create(null); DICT_KEYS.length = 0;
+    var names = ['junior', 'senior', 'cet4', 'cet6', 'kaoyan', 'toefl', 'sat'], i, b, arr, darr, w;
+    for (var n = 0; n < names.length; n++) {
+      b = names[n]; arr = BOOK_STOCK[b]; darr = EMB_DICT[b];
+      if (!arr || !darr) continue;
+      var bi = DICT_KEYS.length; DICT_KEYS.push(b);
       for (i = 0; i < arr.length; i++) {
-        v = darr[i];
-        if (!v) continue;
-        p = v.split('|');
-        DICT[arr[i][0]] = { p: p[0] || '', t: p[1] || '', x: p[2] || '' };
+        if (!darr[i]) continue;
+        w = arr[i][0];
+        if (w) DICT_POS[w.toLowerCase()] = bi * 100000 + i + 1;
       }
     }
-  })();
+  }
   var TAG_NAME = { z: '中考', g: '高考', '4': '四级', '6': '六级', k: '考研', t: '托福', i: '雅思', e: 'GRE' };
   var EX_NAME = { s: '复数', p: '过去式', d: '过去分词', i: '现在分词', '3': '三单', r: '比较级', t: '最高级' };
-  function dictOf(word) { return DICT[String(word).toLowerCase()] || null; }
+  function dictOf(word) {
+    var w = String(word).toLowerCase();
+    if (w in DICT_CACHE) return DICT_CACHE[w] || null;
+    ensureDictIndex();
+    var code = DICT_POS[w], out = null;
+    if (code) {
+      var n = code - 1, bi = Math.floor(n / 100000), idx = n % 100000;
+      var raw = (EMB_DICT[DICT_KEYS[bi]] || [])[idx];
+      if (raw) { var p = raw.split('|'); out = { p: p[0] || '', t: p[1] || '', x: p[2] || '' }; }
+    }
+    DICT_CACHE[w] = out || false;
+    return out;
+  }
   function tagHtml(word) {
     var d = dictOf(word), out = '', i;
     if (!d || !d.t) return out;
@@ -1503,9 +1518,29 @@
      界面渲染：首页 / 词库 / 成就
      ===================================================================== */
   var $ = function (id) { return document.getElementById(id); };
-  var overlays = {}, overlayZ = 10;
+  var overlays = {}, overlayZ = 10, openModalCount = 0;
+  function clearNodes() {
+    for (var i = 0; i < arguments.length; i++) {
+      var n = $(arguments[i]);
+      if (n && n.firstChild) n.innerHTML = '';
+    }
+  }
+  function releaseOverlayDom(id) {
+    if (id === 'wordsScreen') clearNodes('wdList');
+    else if (id === 'achScreen') clearNodes('achList');
+    else if (id === 'mapScreen') clearNodes('mapSum', 'mapChapters', 'mapCanvas', 'mapDetail');
+    else if (id === 'libScreen') clearNodes('bankGrid');
+    else if (id === 'previewScreen') { stopPreviewRead(); clearNodes('pvList', 'pvStat'); }
+  }
   function show(el, on) {
+    if (!el) return;
+    var wasVisible = !el.classList.contains('hidden');
     el.classList.toggle('hidden', !on);
+    if (el.classList && el.classList.contains('overlay') && el.id !== 'homeScreen') {
+      if (on && !wasVisible) openModalCount++;
+      else if (!on && wasVisible) openModalCount = Math.max(0, openModalCount - 1);
+    }
+    if (!on && wasVisible) releaseOverlayDom(el.id);
     // 后打开的弹层始终置顶，避免 DOM 顺序导致同 z-index 弹层互相遮挡
     // （例如：星图 → 预习本关词表、出击配置 → 词库/星图）
     if (on && el.classList && el.classList.contains('overlay')) el.style.zIndex = String(++overlayZ);
@@ -1547,8 +1582,27 @@
     campaignCache[book] = out;
     return out;
   }
+  function campaignWordCount(book) {
+    book = book || campaignBook();
+    if (campaignCache[book]) return campaignCache[book].length;
+    var stock = book === 'custom' ? [] : (BOOK_STOCK[book] || []);
+    var extra = (P.banks[book] && P.banks[book].words) || [];
+    if (!extra.length) return stock.length;
+    var seen = Object.create(null), count = stock.length, i, w;
+    for (i = 0; i < stock.length; i++) seen[stock[i][0]] = 1;
+    for (i = 0; i < extra.length; i++) {
+      if (!extra[i] || !extra[i][0]) continue;
+      w = String(extra[i][0]).toLowerCase();
+      if (!seen[w]) { seen[w] = 1; count++; }
+    }
+    return count;
+  }
+  function campaignStageWordCount(book, stage) {
+    var n = campaignWordCount(book) - (Math.max(1, stage) - 1) * CAMPAIGN_SIZE;
+    return n <= 0 ? 0 : (n > CAMPAIGN_SIZE ? CAMPAIGN_SIZE : n);
+  }
   function campaignTotalStages(book) {
-    return Math.max(1, Math.ceil(campaignOrder(book).length / CAMPAIGN_SIZE));
+    return Math.max(1, Math.ceil(campaignWordCount(book) / CAMPAIGN_SIZE));
   }
   function campaignStageWords(book, stage) {
     var arr = campaignOrder(book);
@@ -1586,7 +1640,7 @@
     persist();
   }
 
-  function stageGoal(stage) { return campaignStageWords(campaignBook(), stage).length * 2; }
+  function stageGoal(stage) { return campaignStageWordCount(campaignBook(), stage) * 2; }
   function stageDiffStars(stage) {
     return Math.min(5, 1 + Math.floor((stage - 1) / Math.max(1, campaignTotalStages()) * 4.99));
   }
@@ -2175,7 +2229,7 @@
     var bkSel = $('campaignBook'), bkHtml = '', bi;
     for (bi = 0; bi < CAMPAIGN_BOOKS.length; bi++) {
       var bk = CAMPAIGN_BOOKS[bi];
-      if (bk === 'custom' && !campaignOrder('custom').length) continue;
+      if (bk === 'custom' && !campaignWordCount('custom')) continue;
       bkHtml += '<option value="' + bk + '">' + BANKS[bk].name + ' · ' + campaignTotalStages(bk) + ' 关</option>';
     }
     bkSel.innerHTML = bkHtml;
@@ -2209,7 +2263,7 @@
 
     var bk = campaignBook(), bkName = (BANKS[bk] && BANKS[bk].name) || '当前词书';
     var chIdx = chapterOf(st), ci = chapterInfo(chIdx), stInCh = (st - 1) % CHAPTER_SIZE + 1;
-    var indepN = campaignStageWords(campaignBook(), st).length;
+    var indepN = campaignStageWordCount(campaignBook(), st);
     $('topSector').textContent = ci.title + ' · CH.' + (chIdx + 1 < 10 ? '0' : '') + (chIdx + 1);
     $('heroChapter').textContent = 'CH.' + (chIdx + 1 < 10 ? '0' : '') + (chIdx + 1) + ' · ' + ci.title;
     $('heroMissionCode').textContent = '// ' + (st < 10 ? '0' : '') + st;
@@ -2232,7 +2286,8 @@
       $('stageGoalText').textContent = '只刷本关未掌握的词，每词连续拼对 ' + MASTERY_NEED + ' 次记为掌握，全部拿下才算完成。';
       objHtml = '<span class="obj-chip"><b>3 连对</b> 记为掌握</span><span class="obj-chip"><b>' + indepN + ' 词</b> 本关词表</span><span class="obj-chip gold"><b>+40</b> 全掌握 EXP</span>';
     } else {
-      $('stageGoalText').textContent = (P.review && wrongN ? '错词复习优先 · ' : '') + '本关 ' + indepN + ' 词复现 2 轮，最后击落「' + pickBossPreviewWord(st) + '」旗舰。';
+      var bossLabel = campaignCache[campaignBook()] ? '「' + pickBossPreviewWord(st) + '」旗舰' : '本关最长词旗舰';
+      $('stageGoalText').textContent = (P.review && wrongN ? '错词复习优先 · ' : '') + '本关 ' + indepN + ' 词复现 2 轮，并击落' + bossLabel + '。';
       objHtml = '<span class="obj-chip"><b>通关</b> 解锁下关</span><span class="obj-chip"><b>85%</b> 正确率加星</span><span class="obj-chip gold"><b>零掉命</b> 满星</span>';
     }
     $('heroObjectives').innerHTML = objHtml;
@@ -2779,7 +2834,7 @@
   var ctx = canvas.getContext('2d');
   var DPR = 1, VS = 1, PIX = 1, SPD = 1, compactField = false;
 
-  // 星空预烘焙为 3 层视差位图，避免每帧 142 次 arc + 字符串拼色
+  // 星空使用三层 Path2D 矢量点集：保留视差但不再分配 3 张全屏离屏位图（节省约 15–20MB 显存与全屏 blit）
   var starLayers = [];
   function initStars() {
     starLayers = [];
@@ -2788,21 +2843,14 @@
       { count: 46, r0: 0.8, r1: 1.7, sp: 26, a: 0.36 },
       { count: 26, r0: 1.2, r1: 2.3, sp: 54, a: 0.62 }
     ];
-    var cw = Math.max(1, Math.round(W * PIX)), ch = Math.max(1, Math.round(H * PIX));
     for (var li = 0; li < specs.length; li++) {
-      var sp = specs[li], c = document.createElement('canvas');
-      c.width = cw; c.height = ch;
-      var g = c.getContext('2d'); g.setTransform(PIX, 0, 0, PIX, 0, 0);
+      var sp = specs[li], path = (typeof Path2D !== 'undefined') ? new Path2D() : null, pts = [];
       for (var i = 0; i < sp.count; i++) {
-        var warm = Math.random() < 0.14;
-        g.fillStyle = warm
-          ? 'rgba(255,196,120,' + (sp.a * (0.7 + Math.random() * 0.6)).toFixed(3) + ')'
-          : 'rgba(236,231,214,' + (sp.a * (0.6 + Math.random() * 0.7)).toFixed(3) + ')';
-        g.beginPath();
-        g.arc(Math.random() * W, Math.random() * H, sp.r0 + Math.random() * (sp.r1 - sp.r0), 0, 6.283);
-        g.fill();
+        var sx = Math.random() * W, sy = Math.random() * H, sr = sp.r0 + Math.random() * (sp.r1 - sp.r0);
+        if (path) { path.moveTo(sx + sr, sy); path.arc(sx, sy, sr, 0, 6.283); }
+        else pts.push([sx, sy, sr]);
       }
-      starLayers.push({ canvas: c, ox: 0, sp: sp.sp });
+      starLayers.push({ path: path, pts: pts, ox: 0, sp: sp.sp, alpha: sp.a });
     }
   }
 
@@ -2856,6 +2904,8 @@
     laneGradKey = '';
     initStars();
     if (typeof positionCombatDock === 'function') positionCombatDock();
+    G.staticDirty = true;
+    heroFxDirty = true;
   }
 
   function resetGame(stage, pool) {
@@ -2894,14 +2944,14 @@
   }
 
   function resetDemo() {
-    var pool = enabledPool();
-    if (!pool.length) {
-      pool = [];
-      for (var i = 0; i < BUILTIN.length; i++) pool.push([BUILTIN[i][0], BUILTIN[i][1], 'builtin']);
-    }
-    resetGame(1, pool);
-    G.maxLen = 7;
+    G.state = 'menu'; G.loop = false; G.god = false; G.endless = false; G.weekly = false;
     G.banner = null;
+    G.target = null; G.wrongFloat = null; G.bossPhase = 'none'; G.pendingClear = 0;
+    G.overdrive = 0; G.fieldSlow = 0; G.tacticalSlow = 0; G.aegisHits = 0; G.aegisTime = 0; G.skillCharge = 0;
+    G.damageFlash = 0; G.wrongFlash = 0; G.whiteFlash = 0; G.shake = 0; G.hitstop = 0;
+    G.enemies.length = 0; G.particles.length = 0; G.tracers.length = 0; G.impacts.length = 0; G.floats.length = 0;
+    G.player.lane = 2; G.player.y = laneY(2); G.player.targetY = G.player.y;
+    TH = themeOf(P.selStage || 1); bgKey = ''; laneGradKey = ''; G.staticDirty = true;
   }
 
   function findTarget() {
@@ -2938,30 +2988,102 @@
   function stageSpeed(stage) { return (CFG.baseSpeed + 26 * Math.log(1 + (stage - 1) / 4)) * SPD; }
 
   var POS_TOKEN = /^[a-z]{1,5}\.$/;
-  // 绘制"词性 + 释义"行：词性青色，其余灰色，整体居中
+  // 文本测量缓存：字体加载完成后清空一次，之后稳态渲染零 measureText
+  var textWidthCache = new Map(), letterMetricCache = new Map(), meaningLayoutCache = new Map(), fontStrCache = {};
+  function clearTextMetricCaches() {
+    textWidthCache.clear(); letterMetricCache.clear(); meaningLayoutCache.clear();
+  }
+  if (document.fonts) {
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', clearTextMetricCaches);
+    if (document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(clearTextMetricCaches);
+  }
+  function measureCached(str, font) {
+    str = String(str);
+    var key = font + '|' + str, w = textWidthCache.get(key);
+    ctx.font = font;
+    if (w !== undefined) return w;
+    w = ctx.measureText(str).width;
+    if (textWidthCache.size > 1200) textWidthCache.clear();
+    textWidthCache.set(key, w);
+    return w;
+  }
+  var unitLinearCache = {}, rgbaStrCache = {}, vigCanvases = {};
+  function unitLinear(key, vertical, stops) {
+    var g = unitLinearCache[key];
+    if (g) return g;
+    g = vertical ? ctx.createLinearGradient(0, 0, 0, 1) : ctx.createLinearGradient(0, 0, 1, 0);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    unitLinearCache[key] = g;
+    return g;
+  }
+  function fillUnitGrad(x, y, w, h, key, vertical, stops, alpha) {
+    var grad = unitLinear(key, vertical, stops);
+    ctx.save();
+    if (alpha !== undefined) ctx.globalAlpha = ctx.globalAlpha * alpha;
+    ctx.translate(x, y); ctx.scale(w, h);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 1, 1);
+    ctx.restore();
+  }
+  function rgbaCached(rgb, alpha) {
+    var pct = Math.round(Math.max(0, Math.min(1, alpha)) * 100), k = rgb + '|' + pct;
+    return rgbaStrCache[k] || (rgbaStrCache[k] = 'rgba(' + rgb + ',' + (pct / 100) + ')');
+  }
+  function wordLetterMetrics(word, font, tracking) {
+    var key = font + '|' + tracking + '|' + word, hit = letterMetricCache.get(key);
+    if (hit) return hit;
+    ctx.font = font;
+    var cw = [], left = [], total = 0, i, n = word.length;
+    for (i = 0; i < n; i++) {
+      cw[i] = ctx.measureText(word.charAt(i)).width + tracking;
+      left[i] = total;
+      total += cw[i];
+    }
+    var out = { cw: cw, left: left, total: total };
+    if (letterMetricCache.size > 1500) letterMetricCache.clear();
+    letterMetricCache.set(key, out);
+    return out;
+  }
+  // 绘制"词性 + 释义"行：按颜色分段缓存测量结果，每行只需 1–3 次 fillText
   function drawMeaningLine(str, cx, y, baseColor, size) {
-    var toks = String(str).split(' '), i;
-    ctx.font = '600 ' + (size || 11) + 'px ' + FONT_UI;
+    var sz = size || 11, font = fontStrCache['m' + sz] || (fontStrCache['m' + sz] = '600 ' + sz + 'px ' + FONT_UI);
+    var key = sz + '|' + str, layout = meaningLayoutCache.get(key), i;
+    if (!layout) {
+      var raw = String(str).split(' '), toks = [];
+      for (i = 0; i < raw.length; i++) if (raw[i]) toks.push(raw[i]);
+      var groups = [], sp = measureCached(' ', font), gpos = -1;
+      for (i = 0; i < toks.length; i++) {
+        var p = POS_TOKEN.test(toks[i]) ? 1 : 0;
+        if (p !== gpos) { groups.push({ pos: p, parts: [toks[i]] }); gpos = p; }
+        else groups[groups.length - 1].parts.push(toks[i]);
+      }
+      var runs = [], total = 0;
+      for (i = 0; i < groups.length; i++) {
+        var text = groups[i].parts.join(' '), w = measureCached(text, font);
+        if (i) total += sp;
+        runs.push({ text: text, dx: total, pos: groups[i].pos });
+        total += w;
+      }
+      layout = { runs: runs, total: total };
+      if (meaningLayoutCache.size > 600) meaningLayoutCache.clear();
+      meaningLayoutCache.set(key, layout);
+    }
+    ctx.font = font;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    var sp = ctx.measureText(' ').width, ws = [], total = 0;
-    for (i = 0; i < toks.length; i++) { ws[i] = ctx.measureText(toks[i]).width; total += ws[i] + (i ? sp : 0); }
-    var x = cx - total / 2;
-    for (i = 0; i < toks.length; i++) {
-      ctx.fillStyle = POS_TOKEN.test(toks[i]) ? '#ffc45c' : baseColor;
-      ctx.fillText(toks[i], x, y);
-      x += ws[i] + sp;
+    var x = cx - layout.total / 2, runs = layout.runs;
+    for (i = 0; i < runs.length; i++) {
+      ctx.fillStyle = runs[i].pos ? '#ffc45c' : baseColor;
+      ctx.fillText(runs[i].text, x + runs[i].dx, y);
     }
   }
 
   function enemyWidth(word, meaning, boss) {
-    ctx.font = boss ? FONT_BOSS : FONT_WORD;
-    var tw = ctx.measureText(word).width;
+    var font = boss ? FONT_BOSS : FONT_WORD, tw = measureCached(word, font);
     if (compactField) {
       var cwCard = boss ? Math.max(150, Math.ceil(tw * 1.06) + 52) : Math.max(88, Math.ceil(tw * 1.06) + 34);
       return cwCard + (boss ? 108 : 70);
     }
     var mw = 0;
-    if (meaning) { ctx.font = '500 11px ' + FONT_UI; mw = ctx.measureText(meaning).width; }
+    if (meaning) { mw = measureCached(meaning, '500 11px ' + FONT_UI); }
     return boss ? Math.max(218, Math.ceil(tw * 1.06) + 78, Math.ceil(mw * 1.15) + 62)
                 : Math.max(124, Math.ceil(tw * 1.06) + 58, Math.ceil(mw * 1.12) + 56);
   }
@@ -3858,13 +3980,26 @@
   }
 
   function drawStars() {
-    ctx.globalAlpha = 0.88 + 0.12 * Math.sin(G.time * 2.2);
     for (var i = 0; i < starLayers.length; i++) {
       var l = starLayers[i];
-      ctx.drawImage(l.canvas, -l.ox, 0, W, H);
-      if (l.ox > 0) ctx.drawImage(l.canvas, W - l.ox, 0, W, H);
+      ctx.save();
+      ctx.globalAlpha = l.alpha;
+      ctx.fillStyle = 'rgb(214,234,250)';
+      ctx.translate(-l.ox, 0);
+      if (l.path) {
+        ctx.fill(l.path);
+        if (l.ox > 0.5) { ctx.translate(W, 0); ctx.fill(l.path); }
+      } else {
+        for (var j = 0; j < l.pts.length; j++) {
+          var p = l.pts[j], x = p[0] - l.ox;
+          for (var rep = 0; rep < 2; rep++) {
+            ctx.beginPath(); ctx.arc(x + rep * W, p[1], p[2], 0, 6.283); ctx.fill();
+            if (l.ox <= 0.5) break;
+          }
+        }
+      }
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
   }
 
   function drawLanesLegacy() {
@@ -3949,11 +4084,9 @@
         ctx.fillRect(0, ly, W, LANE_H);
       }
     }
-    var ag = ctx.createLinearGradient(0, y0, 0, y0 + LANE_H);
-    ag.addColorStop(0, 'rgba(' + rgb + ',0.02)');
-    ag.addColorStop(0.5, 'rgba(' + rgb + ',0.12)');
-    ag.addColorStop(1, 'rgba(' + rgb + ',0.02)');
-    ctx.fillStyle = ag; ctx.fillRect(0, y0, W, LANE_H);
+    fillUnitGrad(0, y0, W, LANE_H, 'laneActive|' + rgb, true, [
+      [0, 'rgba(' + rgb + ',0.02)'], [0.5, 'rgba(' + rgb + ',0.12)'], [1, 'rgba(' + rgb + ',0.02)']
+    ]);
 
     ctx.save();
     for (i = 1; i < LANES; i++) {
@@ -3970,9 +4103,10 @@
     ctx.restore();
 
     // Defense forcefield line: readable protection boundary ahead of player nose.
-    var fx = BREACH_X, fg = ctx.createLinearGradient(fx - 14, 0, fx + 16, 0);
-    fg.addColorStop(0, 'rgba(72,223,255,0)'); fg.addColorStop(0.5, 'rgba(72,223,255,0.1)'); fg.addColorStop(1, 'rgba(72,223,255,0)');
-    ctx.fillStyle = fg; ctx.fillRect(fx - 14, TOP, 30, BOT - TOP);
+    var fx = BREACH_X;
+    fillUnitGrad(fx - 14, TOP, 30, BOT - TOP, 'forceFieldGlow', false, [
+      [0, 'rgba(72,223,255,0)'], [0.5, 'rgba(72,223,255,0.1)'], [1, 'rgba(72,223,255,0)']
+    ]);
     ctx.save();
     ctx.strokeStyle = 'rgba(92,228,255,0.38)'; ctx.lineWidth = 1.3; ctx.setLineDash([5, 8]); ctx.lineDashOffset = G.time * 18;
     ctx.beginPath(); ctx.moveTo(fx, TOP); ctx.lineTo(fx, BOT); ctx.stroke();
@@ -4018,11 +4152,10 @@
     if (minX > 360) return;
     var k = 1 - clamp((minX - BREACH_X) / (360 - BREACH_X), 0, 1);
     var a = k * (0.6 + 0.4 * Math.sin(G.time * 9));
-    var g = ctx.createLinearGradient(0, 0, 230, 0);
-    g.addColorStop(0, 'rgba(255,107,94,' + (0.3 * a).toFixed(3) + ')');
-    g.addColorStop(1, 'rgba(255,107,94,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, TOP, 230, BOT - TOP);
-    ctx.fillStyle = 'rgba(255,107,94,' + (0.75 * a).toFixed(3) + ')';
+    fillUnitGrad(0, TOP, 230, BOT - TOP, 'dangerEdge', false, [
+      [0, 'rgba(255,107,94,1)'], [1, 'rgba(255,107,94,0)']
+    ], 0.3 * a);
+    ctx.fillStyle = rgbaCached('255,107,94', 0.75 * a);
     ctx.fillRect(0, TOP, 3, BOT - TOP);
   }
 
@@ -4349,18 +4482,15 @@
     if (danger > 0.5 && G.state === 'playing') {
       var da = (danger - 0.5) * 0.8 * (0.65 + 0.35 * Math.sin(t * 10));
       ctx.save();
-      var dg = ctx.createRadialGradient(cx, y, 0, cx, y, cardW * 0.65);
-      dg.addColorStop(0, 'rgba(255,70,96,' + (da * 0.18).toFixed(3) + ')'); dg.addColorStop(1, 'rgba(255,70,96,0)');
-      ctx.fillStyle = dg; ctx.fillRect(cx - cardW, y - LANE_H, cardW * 2, LANE_H * 2);
+      if (window.WS_SPRITES) WS_SPRITES.fillGlow(ctx, cx, y, cardW * 0.85, LANE_H * 0.72, '255,70,96', da * 0.5);
       ctx.restore();
     }
 
     // Engine lock-on halo under each hostile craft.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    var ug = ctx.createRadialGradient(cx, shipY + shipH * 0.2, 0, cx, shipY + shipH * 0.2, shipW * 0.6);
-    ug.addColorStop(0, colStr + (isTarget ? '0.17)' : '0.08)')); ug.addColorStop(1, colStr + '0)');
-    ctx.fillStyle = ug; ctx.fillRect(cx - shipW * 0.7, shipY - shipW * 0.5, shipW * 1.4, shipW);
+    var haloRgb = e.boss ? '255,198,88' : (e.jammer ? '188,132,255' : '92,220,255');
+    if (window.WS_SPRITES) WS_SPRITES.fillGlow(ctx, cx, shipY + shipH * 0.2, shipW * 0.65, shipW * 0.48, haloRgb, isTarget ? 0.24 : 0.11);
     ctx.restore();
 
     WS_SPRITES.drawShip(ctx, e.boss ? 'boss' : 'enemy', shipCx, shipY, shipW, {
@@ -4378,10 +4508,8 @@
       ctx.strokeStyle = colStr + (0.1 + 0.08 * Math.sin(t * 7)).toFixed(3) + ')'; ctx.lineWidth = 5; ctx.stroke();
     }
     cutPanel(ctx, cardLeft, cardTop, cardW, cardH, 7);
-    var cg = ctx.createLinearGradient(0, cardTop, 0, cardTop + cardH);
-    cg.addColorStop(0, isTarget ? 'rgba(12, 33, 57, 0.96)' : 'rgba(9, 22, 41, 0.94)');
-    cg.addColorStop(1, 'rgba(5, 14, 28, 0.97)');
-    ctx.fillStyle = cg; ctx.fill();
+    ctx.fillStyle = isTarget ? 'rgba(10, 29, 50, 0.96)' : 'rgba(8, 19, 35, 0.95)';
+    ctx.fill();
     ctx.strokeStyle = colStr + (isTarget ? '0.82' : (danger > 0.5 ? '0.6' : '0.28')) + ')';
     ctx.lineWidth = isTarget ? 1.5 : 1; ctx.stroke();
 
@@ -4390,15 +4518,15 @@
 
     ctx.save();
     ctx.beginPath(); ctx.rect(cardLeft + 5, cardTop, cardW - 10, cardH - 3); ctx.clip();
-    ctx.font = e.boss ? FONT_BOSS : FONT_WORD;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    var ww = e.word, cw = [], total = 0, j;
-    for (j = 0; j < ww.length; j++) { cw[j] = ctx.measureText(ww.charAt(j)).width + (e.boss ? 1.2 : 0.8); total += cw[j]; }
-    var x0 = cx - total / 2;
+    var font = e.boss ? FONT_BOSS : FONT_WORD;
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    var ww = e.word, lm = wordLetterMetrics(ww, font, e.boss ? 1.2 : 0.8), cw = lm.cw, left = lm.left;
+    var x0 = cx - lm.total / 2, ch;
     var showMean = !compact && e.meaning && P.settings.mode !== 'listen';
     var baseY = cardTop + (showMean ? (e.boss ? 22.5 : (room ? 21 : 18.5)) : cardH * 0.69);
-    for (j = 0; j < ww.length; j++) {
-      var ch = ww.charAt(j), lx = x0 + cw[j] / 2;
+    for (var j = 0; j < ww.length; j++) {
+      ch = ww.charAt(j);
+      var lx = x0 + left[j] + cw[j] * 0.5;
       if (G.listenMode && j >= e.typed) {
         ctx.fillStyle = 'rgba(145, 196, 236, 0.48)';
         ctx.fillText('·', lx, baseY);
@@ -4415,7 +4543,6 @@
         ctx.fillStyle = e.errT > 0 ? '#ff627c' : '#5ee7ff';
         ctx.fillRect(lx - cw[j] * 0.32, baseY + 3, cw[j] * 0.64, 2);
       }
-      x0 += cw[j];
     }
     if (showMean) {
       drawMeaningLine(e.meaning, cx, cardTop + (e.boss ? 34.5 : (room ? 34 : 29.5)), 'rgba(176, 204, 231, 0.88)', e.boss ? 10.5 : (room ? 10.5 : 9.5));
@@ -4437,8 +4564,9 @@
 
     if (!compact && G.state !== 'menu' && ((G.reviewSet && G.reviewSet[e.word]) || e.jammer)) {
       var tag = e.jammer ? '干扰机' : (e.boss ? (e.shield > 0 ? '护盾 ×' + e.shield : '旗舰') : '复习');
-      ctx.font = '700 10px ' + FONT_UI;
-      var tw = ctx.measureText(tag).width + 12, tx = cx - tw / 2, ty = topBound - 17;
+      var tagFont = '700 10px ' + FONT_UI;
+      ctx.font = tagFont;
+      var tw = measureCached(tag, tagFont) + 12, tx = cx - tw / 2, ty = topBound - 17;
       rr(ctx, tx, ty, tw, 15, 5);
       ctx.fillStyle = e.jammer ? 'rgba(57, 32, 96, 0.9)' : (e.boss ? 'rgba(61, 43, 13, 0.92)' : 'rgba(14, 63, 56, 0.9)'); ctx.fill();
       ctx.fillStyle = e.jammer ? '#d6b8ff' : (e.boss ? '#ffd576' : '#8cf7d7');
@@ -4537,20 +4665,25 @@
       var p = 1 - Math.pow(1 - fly, 2), bx = tr.x1 + dx * p, by = tr.y1 + dy * p - hold * 7;
       var trail = Math.min(len * p, 64 + fly * 74) * (1 - hold), tx = bx - ux * trail, ty = by - uy * trail;
       ctx.save(); ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = od ? 'rgba(255,192,72,' + (0.22 * a).toFixed(3) + ')' : 'rgba(62,224,255,' + (0.24 * a).toFixed(3) + ')';
+      ctx.strokeStyle = od ? 'rgba(255,192,72,0.22)' : 'rgba(62,224,255,0.24)';
       ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
-      var lg = ctx.createLinearGradient(tx, ty, bx, by);
-      lg.addColorStop(0, 'rgba(0,0,0,0)');
-      lg.addColorStop(0.55, od ? 'rgba(255,203,98,' + (0.85 * a).toFixed(3) + ')' : 'rgba(86,229,255,' + (0.85 * a).toFixed(3) + ')');
-      lg.addColorStop(1, 'rgba(255,255,255,' + a.toFixed(3) + ')');
-      ctx.strokeStyle = lg; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
-      var orb = ctx.createRadialGradient(bx, by, 0, bx, by, 18);
-      orb.addColorStop(0, 'rgba(255,255,255,' + (0.5 * a).toFixed(3) + ')');
-      orb.addColorStop(1, 'rgba(72,223,255,0)');
-      ctx.fillStyle = orb; ctx.beginPath(); ctx.arc(bx, by, 18, 0, 6.283); ctx.fill();
+      if (trail > 1) {
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(tx, ty); ctx.rotate(Math.atan2(dy, dx)); ctx.scale(trail, 1);
+        ctx.fillStyle = unitLinear(od ? 'tracerCometOd' : 'tracerComet', false, [
+          [0, 'rgba(0,0,0,0)'], [0.55, od ? 'rgba(255,203,98,0.85)' : 'rgba(86,229,255,0.85)'], [1, 'rgba(255,255,255,1)']
+        ]);
+        ctx.fillRect(0, -1.6, 1, 3.2);
+        ctx.restore();
+      }
+      ctx.strokeStyle = od ? 'rgba(255,218,130,0.9)' : 'rgba(200,250,255,0.92)';
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx - ux * 8, by - uy * 8); ctx.lineTo(bx, by); ctx.stroke();
+      if (window.WS_SPRITES) WS_SPRITES.fillGlow(ctx, bx, by, 18, 18, od ? '255,205,95' : '72,223,255', 0.55);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, 6.283); ctx.fill();
       if (tr.t < 0.065) {
         var ma = 1 - tr.t / 0.065;
-        ctx.strokeStyle = 'rgba(165,248,255,' + (0.85 * ma).toFixed(3) + ')'; ctx.lineWidth = 2.2;
+        ctx.strokeStyle = rgbaCached('165,248,255', 0.85 * ma); ctx.lineWidth = 2.2;
         for (var s = 0; s < 5; s++) {
           var ang = (s - 2) * 0.34, ml = 12 + ma * 18;
           ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x1 + Math.cos(ang) * ml, tr.y1 + Math.sin(ang) * ml); ctx.stroke();
@@ -4560,12 +4693,13 @@
       if (tr.ch) {
         ctx.save();
         ctx.globalAlpha = a;
-        ctx.strokeStyle = od ? 'rgba(255,205,95,' + (0.8 * (1 - hold)).toFixed(3) + ')' : 'rgba(98,235,255,' + (0.85 * (1 - hold)).toFixed(3) + ')';
+        ctx.strokeStyle = rgbaCached(od ? '255,205,95' : '98,235,255', 0.85 * (1 - hold));
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.arc(bx, by, 11 - hold * 3, 0, 6.283); ctx.stroke();
-        ctx.font = '800 ' + (23 + hold * 3).toFixed(1) + 'px "Barlow Condensed","Bahnschrift",sans-serif';
+        var fsz = Math.round(23 + hold * 3), fkey = 'tr' + fsz;
+        ctx.font = fontStrCache[fkey] || (fontStrCache[fkey] = '800 ' + fsz + 'px "Barlow Condensed","Bahnschrift",sans-serif');
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3, 20, 36,' + (0.88 * a).toFixed(3) + ')';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3, 20, 36,0.88)';
         ctx.strokeText(tr.ch, bx, by - 1);
         ctx.fillStyle = od ? '#fff0be' : '#e9fcff'; ctx.fillText(tr.ch, bx, by - 1);
         ctx.restore();
@@ -4659,6 +4793,10 @@
         '<b>' + sk.name + '</b><small>' + (u ? '已可用 · 点击预览' : 'Lv.' + sk.lv + ' 免费 / ' + sk.cost + ' 星核提前解锁') + '</small></button>';
     }
     $('hangarGrid').innerHTML = gh;
+    if (window.WS_SPRITES) {
+      WS_SPRITES.drawHangar($('hangarBigCanvas'), performance.now() / 1000, sel);
+      lastBigHangarDraw = performance.now();
+    }
   }
   function openHangar() {
     hangarState.skin = P.skin || 'sky';
@@ -4800,11 +4938,8 @@
 
     // Ion wake ribbon; widens and turns gold in Overdrive.
     var wakeLen = G.overdrive > 0 ? pw * 2.2 : (G.combo >= 20 ? pw * 1.15 : pw * 0.72);
-    var wg = ctx.createLinearGradient(-pw * 0.38, 0, -pw * 0.38 - wakeLen, 0);
     var wrgb = sk.wake || '72,223,255';
-    wg.addColorStop(0, G.overdrive > 0 ? 'rgba(255,205,95,0.48)' : 'rgba(' + wrgb + ',0.38)');
-    wg.addColorStop(1, 'rgba(' + wrgb + ',0)');
-    ctx.strokeStyle = wg; ctx.lineCap = 'round';
+    ctx.strokeStyle = G.overdrive > 0 ? 'rgba(255,205,95,0.38)' : rgbaCached(wrgb, 0.26); ctx.lineCap = 'round';
     for (var wi = -1; wi <= 1; wi++) {
       ctx.lineWidth = wi === 0 ? 2.2 : 1.2;
       ctx.beginPath(); ctx.moveTo(-pw * 0.38, wi * 9);
@@ -4838,9 +4973,8 @@
     var firing = G.tracers.length > 0 && G.tracers[G.tracers.length - 1].t < 0.065;
     if (firing) {
       ctx.globalCompositeOperation = 'lighter';
-      var mg = ctx.createRadialGradient(pw * 0.46, 0, 0, pw * 0.46, 0, 28);
-      mg.addColorStop(0, 'rgba(255,255,255,0.95)'); mg.addColorStop(0.35, 'rgba(94,231,255,0.55)'); mg.addColorStop(1, 'rgba(94,231,255,0)');
-      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(pw * 0.46, 0, 28, 0, 6.283); ctx.fill();
+      if (window.WS_SPRITES) WS_SPRITES.fillGlow(ctx, pw * 0.46, 0, 28, 28, '94,231,255', 0.85);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(pw * 0.46, 0, 2.6, 0, 6.283); ctx.fill();
     }
     ctx.restore();
   }
@@ -4877,7 +5011,7 @@
         ctx.restore();
       } else if (q.kind === 'smoke') {
         ctx.globalAlpha = 1;
-        ctx.fillStyle = 'rgba(92,88,76,' + (0.16 * a).toFixed(3) + ')';
+        ctx.fillStyle = rgbaCached('92,88,76', 0.16 * a);
         ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1 + (1 - a) * 1.7), 0, 6.283); ctx.fill();
       } else {
         ctx.globalAlpha = a;
@@ -4918,17 +5052,15 @@
     var k = clamp(G.fieldSlow / CFG.fieldTime, 0, 1);
     var span = BOT - TOP;
     ctx.save();
-    var eg = ctx.createLinearGradient(W - 190, 0, W, 0);
-    eg.addColorStop(0, 'rgba(134,227,154,0)');
-    eg.addColorStop(1, 'rgba(134,227,154,' + (0.07 * k).toFixed(3) + ')');
-    ctx.fillStyle = eg;
-    ctx.fillRect(W - 190, TOP, 190, span);
+    fillUnitGrad(W - 190, TOP, 190, span, 'fieldEdge', false, [
+      [0, 'rgba(134,227,154,0)'], [1, 'rgba(134,227,154,1)']
+    ], 0.07 * k);
     var gap = 30, off = (G.time * 26) % gap;
     ctx.lineWidth = 1;
     for (var y = TOP + off; y < BOT; y += gap) {
       var d = (y - TOP) / span;
       var a = (0.06 + 0.12 * k) * (0.4 + 0.6 * Math.sin(Math.PI * d));
-      ctx.strokeStyle = 'rgba(134,227,154,' + a.toFixed(3) + ')';
+      ctx.strokeStyle = rgbaCached('134,227,154', a);
       ctx.beginPath();
       ctx.moveTo(W - 26, y); ctx.lineTo(W, y);
       ctx.stroke();
@@ -4986,9 +5118,7 @@
     var slide = (1 - Math.min(1, tt / 0.2)) * 24;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(-slide * 0.5, 0);
     cutPanel(ctx, bx, by, bw, bh, 10);
-    var bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-    bg.addColorStop(0, 'rgba(7,22,40,0.35)'); bg.addColorStop(0.16, 'rgba(10,28,50,0.94)'); bg.addColorStop(0.84, 'rgba(10,28,50,0.94)'); bg.addColorStop(1, 'rgba(7,22,40,0.35)');
-    ctx.fillStyle = bg; ctx.fill();
+    ctx.fillStyle = 'rgba(10,28,50,0.92)'; ctx.fill();
     ctx.strokeStyle = rgba(accent, 0.48); ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = rgba(accent, 0.95);
     ctx.fillRect(bx + 18, by, 56, 2); ctx.fillRect(bx + bw - 74, by + bh - 2, 56, 2);
@@ -5049,7 +5179,7 @@
       var msg = G.destroyed === 0 ? '键入单词字母开火 · ↑↓ 或点航道换目标' : (G.skillCharge >= 99.9 ? '护盾已就绪！按 Shift 拦截漏线并减速敌机' : '拼对字母积蓄护盾 · 保持连击触发超频');
       ctx.save();
       ctx.font = '600 11.5px ' + FONT_UI;
-      var mw = ctx.measureText(msg).width + 26, mx = 48, my = Math.min(BOT - 32, TOP + 62);
+      var mw = measureCached(msg, '600 11.5px ' + FONT_UI) + 26, mx = 48, my = Math.min(BOT - 32, TOP + 62);
       rr(ctx, mx, my, mw, 26, 8);
       ctx.fillStyle = 'rgba(8, 24, 44, 0.88)'; ctx.fill();
       ctx.strokeStyle = 'rgba(94,231,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
@@ -5067,23 +5197,29 @@
   function drawAmbientMenu() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(72,223,255,0.06)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (var i = 0; i < 12; i++) {
       var x = W - ((G.time * (36 + i * 5) + i * 193) % (W + 240)), y = ((i * 83.7) % H);
-      var lg = ctx.createLinearGradient(x, y, x + 70, y);
-      lg.addColorStop(0, 'rgba(72,223,255,0)'); lg.addColorStop(1, 'rgba(72,223,255,0.12)');
-      ctx.strokeStyle = lg; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 2); ctx.stroke();
+      ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 2);
     }
+    ctx.stroke();
     ctx.restore();
   }
 
   // 受击 / 失误：红色边缘暗角（替代全屏平铺红闪）
   function edgeVignette(col, a) {
     if (a <= 0.002) return;
-    var g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
-    g.addColorStop(0, 'rgba(' + col + ',0)');
-    g.addColorStop(1, 'rgba(' + col + ',' + Math.min(1, a).toFixed(3) + ')');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var key = col + '|' + Math.round(W) + '|' + Math.round(H) + '|' + PIX.toFixed(2), c = vigCanvases[key];
+    if (!c) {
+      vigCanvases = {}; // 视口变化时只保留当前尺寸暗角，避免旧位图累积
+      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * PIX)); c.height = Math.max(1, Math.round(H * PIX));
+      var g = c.getContext('2d'); g.setTransform(PIX, 0, 0, PIX, 0, 0);
+      var gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+      gr.addColorStop(0, 'rgba(' + col + ',0)'); gr.addColorStop(1, 'rgba(' + col + ',1)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      vigCanvases[key] = c;
+    }
+    ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.drawImage(c, 0, 0, W, H); ctx.restore();
   }
 
   function draw() {
@@ -5206,32 +5342,44 @@
     updateSlots();
   }
 
-  var lastBossPipSig = '';
+  var lastBossPipSig = '', lastSkillPctW = -1, lastSkillModeW = '', lastBossFillW = -1, lastBossWordW = '';
+  var elSkillBtnW = null, elSkillDialW = null, elSkillPctW = null, elSkillLabelW = null, elBossHudW = null, elBossWordW = null, elBossFillW = null, elBossPipsW = null;
   function syncCombatWidgets() {
-    var skillBtn = $('skillBtn'), dial = $('skillDial');
+    if (!elSkillBtnW) {
+      elSkillBtnW = $('skillBtn'); elSkillDialW = $('skillDial'); elSkillPctW = $('skillPct'); elSkillLabelW = $('skillLabel');
+      elBossHudW = $('bossHud'); elBossWordW = $('bossWordLabel'); elBossFillW = $('bossHudFill'); elBossPipsW = $('bossShieldPips');
+    }
+    var skillBtn = elSkillBtnW, dial = elSkillDialW;
     if (!skillBtn || !dial) return;
     var ch = clamp(G.skillCharge || 0, 0, 100), pct = Math.floor(ch);
-    dial.style.setProperty('--p', (ch * 3.6).toFixed(1) + 'deg');
-    if ($('skillPct').textContent !== pct + '%') $('skillPct').textContent = pct + '%';
+    if (pct !== lastSkillPctW) {
+      lastSkillPctW = pct;
+      dial.style.setProperty('--p', (pct * 3.6) + 'deg');
+      elSkillPctW.textContent = pct + '%';
+    }
     var ready = ch >= 99.9, shieldOn = (G.aegisHits || 0) > 0 && (G.aegisTime || 0) > 0;
-    skillBtn.classList.toggle('ready', ready);
-    skillBtn.classList.toggle('active-shield', shieldOn);
-    var lbl = shieldOn ? '护盾守护中' : (ready ? '护盾就绪' : '护盾充能');
-    if ($('skillLabel').textContent !== lbl) $('skillLabel').textContent = lbl;
+    var modeKey = (ready ? 'r' : '') + (shieldOn ? 'a' : '');
+    if (modeKey !== lastSkillModeW) {
+      lastSkillModeW = modeKey;
+      skillBtn.classList.toggle('ready', ready);
+      skillBtn.classList.toggle('active-shield', shieldOn);
+      elSkillLabelW.textContent = shieldOn ? '护盾守护中' : (ready ? '护盾就绪' : '护盾充能');
+    }
 
     var boss = null, bh = $('bossHud');
     for (var i = 0; i < G.enemies.length; i++) if (G.enemies[i].boss) { boss = G.enemies[i]; break; }
     if (G.state === 'playing' && boss && bh) {
-      bh.classList.remove('hidden');
-      $('bossWordLabel').textContent = boss.word;
-      $('bossHudFill').style.width = clamp(boss.typed / Math.max(1, boss.word.length) * 100, 0, 100) + '%';
+      if (bh.classList.contains('hidden')) bh.classList.remove('hidden');
+      if (boss.word !== lastBossWordW) { lastBossWordW = boss.word; elBossWordW.textContent = boss.word; }
+      var bpct = Math.round(clamp(boss.typed / Math.max(1, boss.word.length) * 100, 0, 100));
+      if (bpct !== lastBossFillW) { lastBossFillW = bpct; elBossFillW.style.width = bpct + '%'; }
       var maxS = Math.max(boss.shield || 0, G.mechs.enhanced ? 3 : CFG.bossShield), sig = (boss.shield || 0) + '/' + maxS;
       if (sig !== lastBossPipSig) {
         var ph = '';
         for (var s = 0; s < maxS; s++) ph += '<i class="' + (s < (boss.shield || 0) ? 'on' : '') + '"></i>';
-        $('bossShieldPips').innerHTML = ph; lastBossPipSig = sig;
+        elBossPipsW.innerHTML = ph; lastBossPipSig = sig;
       }
-    } else if (bh && !bh.classList.contains('hidden')) bh.classList.add('hidden');
+    } else if (bh && !bh.classList.contains('hidden')) { bh.classList.add('hidden'); lastBossWordW = ''; }
   }
 
   function focusKbd() {
@@ -5322,7 +5470,7 @@
     var pool = buildPool(), mode = P.settings.playMode;
     G.meaningMode = P.settings.mode === 'meaning';
     G.listenMode = G.meaningMode || (P.settings.mode === 'listen' && SPEECH_OK);
-    if ((!campaignStageWords(campaignBook(), stage).length && !pool.length) ||
+    if ((!campaignStageWordCount(campaignBook(), stage) && !pool.length) ||
         ((mode === 'god' || mode === 'endless') && !pool.length)) {
       toast('请先在「词库与导入」中启用至少一个词库'); return;
     }
@@ -5362,6 +5510,7 @@
     if (G.state === 'playing') {
       if (G.pendingClear > 0) return;
       G.state = 'paused';
+      G.staticDirty = true;
       syncTouchPadVisibility();
       stopSpeech(); AudioSys.musicStop();
       var pi = $('pauseInfo');
@@ -5491,7 +5640,7 @@
     if (G.weekly) G.nextClearStage = G.stage;
     if (isLoop) G.nextClearStage = allMastered && G.stage < campaignTotalStages() ? G.stage + 1 : (allMastered ? 0 : G.stage);
 
-    G.state = 'clear';
+    G.state = 'clear'; G.postFxTime = 1.2; G.staticDirty = true;
     $('clrStage').textContent = G.stage;
     $('clrSuffix').textContent = G.weekly ? '周挑战完成' : (isLoop ? (allMastered ? '全词掌握' : '阶段结算') : (stars === 3 ? '完美通关' : '完成'));
     $('clrScore').textContent = fmtNum(G.score);
@@ -5592,7 +5741,7 @@
   }
 
   function gameOver() {
-    G.state = 'over';
+    G.state = 'over'; G.postFxTime = 1.2; G.staticDirty = true;
     stopSpeech(); AudioSys.musicStop();
     var total = G.lettersCorrect + G.lettersWrong;
     var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
@@ -6607,7 +6756,6 @@
   initTouchPad();
   resetDemo();
   renderHome();
-  renderLibrary();
   updateHUD(true);
 
   // 视口变化（缩放窗口 / 旋转设备 / 手机地址栏显隐 / 软键盘弹出）时重排
@@ -6629,12 +6777,119 @@
     try { window.visualViewport.addEventListener('resize', scheduleLayout); } catch (e) {}
   }
 
-  var last = performance.now(), lastDraw = 0;
+  var lastTick = 0, lastSimTime = 0, prevLoopState = G.state;
+  var frameAccum = 16.67, FRAME_TARGET_MS = 1000 / 60;
+  var lastMenuDraw = 0, lastMenuSim = 0, lastHangarDraw = 0, lastBigHangarDraw = 0, lastPostDraw = 0, lastHeroFxDraw = 0, heroFxDirty = true;
+  var lastHangarKey = '', lastBigHangarKey = '';
+  // 主视觉氛围动效画在独立小 Canvas（20fps 节流），替代触发每帧样式重算的 DOM CSS 动画
+  function drawHeroFx(t) {
+    var c = $('heroFxCanvas');
+    if (!c) return;
+    var host = c.parentElement || $('stage'), cw = Math.max(1, Math.round(host.clientWidth || 600)), ch = Math.max(1, Math.round(host.clientHeight || 360));
+    var dpr = Math.min(1.25, window.devicePixelRatio || 1), bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(ch * dpr));
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+    var g = c.getContext('2d');
+    g.setTransform(bw / cw, 0, 0, bh / ch, 0, 0);
+    g.clearRect(0, 0, cw, ch);
+    heroFxDirty = false;
+    if (P.settings.reduceMotion) t = 1.4;
+    var narrow = cw < 560;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    if (window.WS_SPRITES) {
+      if (narrow) {
+        WS_SPRITES.fillGlow(g, cw * 0.585, ch * 0.27, ch * 0.085, ch * 0.038, '255,176,72', 0.15 + 0.05 * Math.sin(t * 4.8));
+        WS_SPRITES.fillGlow(g, cw * 0.64, ch * 0.335, ch * 0.08, ch * 0.034, '255,166,60', 0.14 + 0.05 * Math.sin(t * 4.8 + 1.7));
+        WS_SPRITES.fillGlow(g, cw * 0.8, ch * 0.185, ch * 0.06, ch * 0.025, '72,225,255', 0.07 + 0.03 * Math.sin(t * 2.3));
+      } else {
+        WS_SPRITES.fillGlow(g, cw * 0.635, ch * 0.52, ch * 0.11, ch * 0.05, '255,176,72', 0.17 + 0.05 * Math.sin(t * 4.8));
+        WS_SPRITES.fillGlow(g, cw * 0.69, ch * 0.6, ch * 0.1, ch * 0.045, '255,166,60', 0.15 + 0.05 * Math.sin(t * 4.8 + 1.7));
+        WS_SPRITES.fillGlow(g, cw * 0.825, ch * 0.33, ch * 0.07, ch * 0.028, '72,225,255', 0.08 + 0.03 * Math.sin(t * 2.3));
+      }
+    }
+    var rcx = narrow ? cw * 0.63 : cw * 0.655, rcy = narrow ? ch * 0.28 : ch * 0.46, rr = narrow ? ch * 0.215 : ch * 0.43;
+    g.strokeStyle = 'rgba(110,236,255,0.17)'; g.lineWidth = 1.6; g.lineCap = 'round';
+    g.beginPath(); g.arc(rcx, rcy, rr, t * 0.28, t * 0.28 + 1.15); g.stroke();
+    g.strokeStyle = 'rgba(255,205,110,0.15)'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(rcx, rcy, rr + 7, -t * 0.18 + 2.2, -t * 0.18 + 2.85); g.stroke();
+    g.strokeStyle = 'rgba(155,232,255,0.2)'; g.lineWidth = 1.1; g.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var span = cw * 0.55, mx = cw * 0.45 + (((i * 173.3 - t * (26 + i * 5)) % span) + span) % span, my = ch * (0.1 + ((i * 37) % 17) / 100);
+      g.moveTo(mx, my); g.lineTo(mx + 22 + i * 3, my - 2);
+    }
+    g.stroke(); g.restore();
+  }
   function frame(now) {
-    // 限制在 ~60fps：内嵌预览/无 vsync 环境下 rAF 可能飙到 180fps 空耗 CPU 并引起卡顿
-    if (now - lastDraw < 15.5) { requestAnimationFrame(frame); return; }
-    var dt = Math.min(0.05, (now - lastDraw) / 1000);
-    lastDraw = now;
+    requestAnimationFrame(frame);
+    var stepMs = lastTick ? now - lastTick : 16.67;
+    lastTick = now;
+    if (stepMs < 0 || stepMs > 250) stepMs = 16.67;
+    if (G.state !== prevLoopState) {
+      prevLoopState = G.state; frameAccum = FRAME_TARGET_MS;
+      lastSimTime = now - FRAME_TARGET_MS; G.staticDirty = true;
+    }
+
+    // 机库大图弹层在首页、暂停或设置内均可打开：统一节流绘制，被完全遮挡的背景画面暂停重绘
+    var bigHangarOn = overlays.hangar && !overlays.hangar.classList.contains('hidden');
+    if (bigHangarOn) {
+      G.staticDirty = false;
+      var reduceMotionH = !!P.settings.reduceMotion;
+      var bsk = skinById(hangarState.skin), bk2 = bsk.id + '|' + reduceMotionH;
+      if (window.WS_SPRITES && ((!reduceMotionH && now - lastBigHangarDraw >= 33) || (reduceMotionH && bk2 !== lastBigHangarKey))) {
+        WS_SPRITES.drawHangar($('hangarBigCanvas'), now / 1000, bsk);
+        lastBigHangarDraw = now; lastBigHangarKey = bk2;
+      }
+      return;
+    }
+
+    if (G.state === 'menu') {
+      var reduceMotion = !!P.settings.reduceMotion;
+      // 其它弹层盖住首页时，被毛玻璃模糊的背景无需继续重绘
+      if (openModalCount > 0) { G.staticDirty = false; return; }
+      if (G.staticDirty || (!reduceMotion && now - lastMenuDraw >= 66)) {
+        var mdt = lastMenuSim ? Math.min(0.1, (now - lastMenuSim) / 1000) : 0.016;
+        lastMenuSim = now; lastMenuDraw = now;
+        if (!reduceMotion) { G.time += mdt; updateStars(mdt); }
+        draw();
+        G.staticDirty = false;
+      }
+      if ((!reduceMotion && now - lastHeroFxDraw >= 50) || (reduceMotion && heroFxDirty)) {
+        drawHeroFx(now / 1000);
+        lastHeroFxDraw = now;
+      }
+      if (window.WS_SPRITES && overlays.home && !overlays.home.classList.contains('hidden')) {
+        var hsk = skinOf(), hk = hsk.id + '|' + reduceMotion;
+        if ((!reduceMotion && now - lastHangarDraw >= 40) || (reduceMotion && hk !== lastHangarKey)) {
+          WS_SPRITES.drawHangar($('hangarCanvas'), now / 1000, hsk);
+          lastHangarDraw = now; lastHangarKey = hk;
+        }
+      }
+      return;
+    }
+
+    if (G.state === 'paused' || G.state === 'round') {
+      if (G.staticDirty) { updateStars(0); draw(); G.staticDirty = false; }
+      return;
+    }
+
+    if (G.state === 'over' || G.state === 'clear') {
+      if (G.postFxTime > 0 && now - lastPostDraw >= 50) {
+        var pdt = lastSimTime ? Math.min(0.05, (now - lastSimTime) / 1000) : 0.016;
+        lastSimTime = now; lastPostDraw = now;
+        G.postFxTime = Math.max(0, G.postFxTime - pdt);
+        decayFx(pdt); draw(); G.staticDirty = false;
+      } else if (G.postFxTime <= 0 && G.staticDirty) {
+        draw(); G.staticDirty = false;
+      }
+      return;
+    }
+
+    if (G.state !== 'playing') return;
+    // 余量累加器锁 60fps：在 90/120/144/165Hz 屏幕上稳定每秒 60 帧，而不是阈值量化掉到 40/48fps
+    frameAccum = Math.min(66.7, frameAccum + stepMs);
+    if (frameAccum < 15.5) return;
+    frameAccum = Math.max(0, frameAccum - FRAME_TARGET_MS);
+    var dt = Math.min(0.05, Math.max(0.001, (now - lastSimTime) / 1000));
+    lastSimTime = now;
     if (G.hitstop > 0) {
       G.hitstop = Math.max(0, G.hitstop - dt);
       if (!G.reduceMotion) dt *= 0.22;
@@ -6660,14 +6915,11 @@
         if (G.target.errT > 0) slotErr = true;
         else if (slotErr) { slotErr = false; updateSlots(); }
       }
-    } else if (G.state === 'menu') {
-      updateDemo(dt);
-    } else if (G.state === 'over' || G.state === 'clear') {
-      decayFx(dt);
     }
     if (G.overdrive > 0 && G.state === 'playing') {
-      if (elOd.classList.contains('hidden')) elOd.classList.remove('hidden');
-      elOdFill.style.width = Math.min(100, G.overdrive / CFG.odTime * 100) + '%';
+      elOd.classList.remove('hidden');
+      var odPct = Math.round(Math.min(100, G.overdrive / CFG.odTime * 100));
+      if (elOdFill.getAttribute('data-p') !== String(odPct)) { elOdFill.setAttribute('data-p', String(odPct)); elOdFill.style.width = odPct + '%'; }
     } else if (!elOd.classList.contains('hidden')) {
       elOd.classList.add('hidden');
     }
@@ -6685,12 +6937,6 @@
       }
     }
     draw();
-    if (window.WS_SPRITES) {
-      var homeOn = overlays.home && !overlays.home.classList.contains('hidden');
-      if (G.state === 'menu' && homeOn) WS_SPRITES.drawHangar($('hangarCanvas'), now / 1000, skinOf());
-      if (overlays.hangar && !overlays.hangar.classList.contains('hidden')) WS_SPRITES.drawHangar($('hangarBigCanvas'), now / 1000, skinById(hangarState.skin));
-    }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 })();

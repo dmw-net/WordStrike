@@ -91,8 +91,10 @@ node tools/serve.js 9000         # 端口被占用时自定义
 node tools/build.js --verify     # 同步内嵌美术数据，内联生成 dist/index.html 并校验
 node tools/smoke.js --quick      # 无头 Chrome 跑 20 项快速冒烟
 node tools/smoke.js              # 含「完整通关」的全量回归
+node tools/perf.js --budget      # 4× CPU 降速无头基准 + 确定性性能预算门禁（需本机 Chrome/Edge）
 ```
 
+- 性能基准与预算：`node tools/perf.js` 在临时目录注入探针并用独立 Chrome Profile 测量，不触碰日常浏览器数据；支持 `--cpu-rate=1`（不降速）、`--json=report.json`（导出报告）、`--root=<dir>`（指定被测目录，便于旧版与新版 A/B 对比）。`--budget` 校验：启动同步排序词书数为 0、稳态战斗每帧 `measureText ≤ 2` 且新建渐变 `≤ 4`、整屏/精灵 blit `≤ 20`、首页后台每秒重绘 `≤ 25` 且同步布局 `≤ 5ms` 且运行中的 CSS 动画为 0、弹层反复开关后常驻 DOM 增长 `≤ 150`。
 - 界面与样式：`index.html` + `src/style.css`（基础组件）+ `src/nova.css`（Nova v5 视觉与响应式覆盖层）
 - 视觉与精灵：`src/sprites.js`（机体渲染、座舱保色换色、矢量拉花与机库动画）+ `src/art-data.js`（由 `node tools/build-art-data.js` 自动生成，构建脚本会自动同步）；原始美术、提示词见 [`assets/art/PROMPTS.md`](assets/art/PROMPTS.md)
 - 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`；内嵌字体许可见 [`NOTICE.md`](NOTICE.md)
@@ -111,6 +113,7 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 
 ## 版本航迹 <img src="assets/rails/p-star.svg" width="28" height="28" alt="" />
 
+- **v5.0.1**　启动与渲染性能优化：词书免排序懒加载、稳态战斗每帧 `measureText`/新建渐变清零、首页挂机功耗减半、重型弹层关闭释放 DOM；新增 `tools/perf.js` 基准与预算门禁
 - **v5.0**　Nova 视觉与机体立绘重构；护盾脉冲主动技能；星核、8 款涂装、星域补给与首胜闭环；结算/星图重做；触屏战术键盘与横屏专用布局
 - **v4.3**　航道循环换道、发光字母弹、宣传片内嵌与 README 精简
 - **v4.1**　PWA 本地安装 + 全量离线缓存；统一版本号与更新提示、版本维护工具

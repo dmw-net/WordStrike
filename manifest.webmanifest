@@ -2,7 +2,7 @@
   "name": "拼词战机 · Word Strike",
   "short_name": "拼词战机",
   "description": "听音拼写射击学英语：7 本词书 33,266 词，完全离线可玩",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

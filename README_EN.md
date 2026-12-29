@@ -91,8 +91,10 @@ Layered source, zero third-party runtime dependencies. After editing, run:
 node tools/build.js --verify     # sync embedded art/fonts and inline dist/index.html
 node tools/smoke.js --quick      # 20 headless Chrome smoke checks
 node tools/smoke.js              # full suite including a complete stage clear
+node tools/perf.js --budget      # 4x CPU-throttled headless benchmark + perf budget gate (Chrome/Edge)
 ```
 
+- Benchmark & budget: `node tools/perf.js` injects probes into a temp copy and runs an isolated Chrome profile (never touches your daily browser data). Options: `--cpu-rate=1` (no throttle), `--json=report.json` (write report), `--root=<dir>` (benchmark another source tree for A/B comparison). `--budget` enforces: zero wordbooks sorted synchronously at boot, `measureText <= 2` and new gradients `<= 4` per steady combat frame, `drawImage <= 20`, menu background redraws `<= 25/s` with `<= 5ms` layout and zero running CSS animations, and `<= 150` retained DOM nodes after repeated modal open/close cycles.
 - UI & styling: `index.html` + `src/style.css` + `src/nova.css` (Nova v5 theme and responsive layer)
 - Sprites & art: `src/sprites.js` + generated `src/art-data.js` (keeps `file://` canvases origin-clean); prompts and pipeline notes in `assets/art/PROMPTS.md`
 - Logic & data: `src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
@@ -111,6 +113,7 @@ Large raw corpora (`_ecdict.csv` ~66 MB, Tatoeba pairs ~135 MB) are not committe
 
 ## Changelog <img src="assets/rails/p-star.svg" width="28" height="28" alt="" />
 
+- **v5.0.1**　Startup and render performance overhaul: lazy, zero-sort boot; zero `measureText`/new gradients per steady combat frame; ~half menu idle CPU; modal DOM cleanup; new `tools/perf.js` benchmark + budget gate
 - **v5.0**　Nova visual overhaul and ship sprites; Aegis Pulse skill; cores, 8-skin hangar, sector chests and first-win rewards; redesigned debrief and star chart; touch keypad and compact landscape layout
 - **v4.3**　Wrap-around lanes, glowing letter bullets, embedded launch film and slimmer README
 - **v4.1**　PWA local install with full offline cache; unified versioning and update notices

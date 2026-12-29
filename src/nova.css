@@ -1116,3 +1116,30 @@ input[type=range] { accent-color: var(--acc); }
   .field-chip { display: none; }
   .result-sheet { max-width: 880px; }
 }
+
+/* ---- Compositing & paint budget layer (v5.0 perf) ---- */
+.loadout-chip, .sheet, .hud-l, .lives-wrap, .wordslots, .hud-meaning, .touch-pad, .god-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.loadout-chip { background: rgba(10, 25, 45, 0.92); }
+.hud-l { background: linear-gradient(135deg, rgba(10, 24, 43, 0.94), rgba(7, 17, 32, 0.93)); }
+.lives-wrap { background: rgba(10, 23, 41, 0.94); }
+.wordslots { background: linear-gradient(180deg, rgba(13, 29, 50, 0.97), rgba(7, 17, 32, 0.98)); }
+.hud-meaning { background: rgba(8, 21, 38, 0.96); }
+.touch-pad { background: linear-gradient(180deg, rgba(8, 19, 35, 0.97), rgba(5, 12, 24, 0.99)); }
+.god-panel { background: rgba(11, 23, 40, 0.97); }
+.hero-bg { animation: none !important; transform: none; will-change: auto; }
+.status-dot { animation: none !important; will-change: auto; }
+.hero-fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.chest-btn { position: relative; }
+.chest-btn.ready { animation: none; box-shadow: 0 0 14px rgba(255, 190, 85, 0.18); }
+.chest-btn.ready::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 10px; pointer-events: none;
+  border: 1px solid rgba(255, 210, 110, 0.5);
+}
+.skill-btn.ready {
+  animation: none;
+  box-shadow: 0 0 22px rgba(72, 223, 255, 0.24), inset 0 0 14px rgba(72, 223, 255, 0.08);
+}
+.skill-btn.ready .skill-dial { animation: none !important; will-change: auto; }

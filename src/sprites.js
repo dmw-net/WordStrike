@@ -2,6 +2,39 @@
   'use strict';
 
   var bases = {}, silhouettes = {}, artImages = {};
+  var gradStores = typeof WeakMap !== 'undefined' ? new WeakMap() : null, fallbackGrads = {};
+  var hangarBgs = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  var DEFAULT_SKIN = { id: 'sky' };
+  function gradStore(g) {
+    if (!gradStores) return fallbackGrads;
+    var s = gradStores.get(g);
+    if (!s) { s = {}; gradStores.set(g, s); }
+    return s;
+  }
+  function unitPlumeGradient(g, coreColor, outerColor) {
+    var c = gradStore(g), key = 'p|' + coreColor + '|' + outerColor, lg = c[key];
+    if (lg) return lg;
+    lg = g.createLinearGradient(0, 0, 1, 0);
+    lg.addColorStop(0, coreColor); lg.addColorStop(0.28, outerColor); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    c[key] = lg;
+    return lg;
+  }
+  function unitGlowGradient(g, rgb) {
+    var c = gradStore(g), key = 'g|' + rgb, lg = c[key];
+    if (lg) return lg;
+    lg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    lg.addColorStop(0, 'rgba(' + rgb + ',1)'); lg.addColorStop(0.55, 'rgba(' + rgb + ',0.29)'); lg.addColorStop(1, 'rgba(' + rgb + ',0)');
+    c[key] = lg;
+    return lg;
+  }
+  function fillGlow(g, cx, cy, rx, ry, rgb, intensity) {
+    var lg = unitGlowGradient(g, rgb);
+    g.save();
+    g.globalAlpha = g.globalAlpha * intensity;
+    g.translate(cx, cy); g.scale(rx, ry);
+    g.fillStyle = lg; g.beginPath(); g.arc(0, 0, 1, 0, 6.283); g.fill();
+    g.restore();
+  }
   var STAR_SEED = [];
   for (var si = 0; si < 90; si++) {
     var h = Math.imul(si + 17, 2654435761) >>> 0;
@@ -171,17 +204,15 @@
   }
 
   function drawPlume(g, x, y, len, dir, coreColor, outerColor, power) {
-    var lg = g.createLinearGradient(x, y, x + dir * len, y);
-    lg.addColorStop(0, coreColor);
-    lg.addColorStop(0.28, outerColor);
-    lg.addColorStop(1, 'rgba(0,0,0,0)');
+    var lg = unitPlumeGradient(g, coreColor, outerColor), halfH = 3.2 * power;
+    g.save();
+    g.translate(x, y); g.scale(dir * len, halfH);
     g.fillStyle = lg;
     g.beginPath();
-    g.moveTo(x, y - 3.2 * power);
-    g.lineTo(x + dir * len, y);
-    g.lineTo(x, y + 3.2 * power);
+    g.moveTo(0, -1); g.lineTo(1, 0); g.lineTo(0, 1);
     g.closePath();
     g.fill();
+    g.restore();
   }
 
   function fallbackShip(g, kind, w, h, t) {
@@ -204,7 +235,7 @@
   function drawShip(g, kind, cx, cy, w, opts) {
     opts = opts || {};
     kind = kind || 'player';
-    var skin = opts.skin || { id: 'sky' };
+    var skin = opts.skin || DEFAULT_SKIN;
     var variant = opts.variant || (kind === 'enemy' && opts.jammer ? 'jammer' : 'base');
     var base = getBase(kind, skin, variant);
     var t = opts.time || 0;
@@ -220,14 +251,9 @@
 
     g.save();
     g.globalCompositeOperation = 'lighter';
-    var rg = g.createRadialGradient(0, h * 0.1, 0, 0, h * 0.1, w * 0.62);
-    rg.addColorStop(0, 'rgba(' + glowRgb + ',' + (0.12 + (opts.overdrive ? 0.12 : 0)).toFixed(3) + ')');
-    rg.addColorStop(0.55, 'rgba(' + glowRgb + ',0.035)');
-    rg.addColorStop(1, 'rgba(' + glowRgb + ',0)');
-    g.fillStyle = rg;
-    g.beginPath(); g.arc(0, h * 0.1, w * 0.62, 0, 6.283); g.fill();
+    fillGlow(g, 0, h * 0.1, w * 0.62, w * 0.62, glowRgb, 0.12 + (opts.overdrive ? 0.12 : 0));
 
-    var flick = 0.86 + Math.sin(t * 41 + cx * 0.03) * 0.12 + Math.random() * 0.1;
+    var flick = 0.9 + Math.sin(t * 41 + cx * 0.03) * 0.12 + Math.sin(t * 73 + cy * 0.05) * 0.05;
     var thrust = (opts.thrust === undefined ? 1 : opts.thrust) * flick;
     if (kind === 'player') {
       var pLen = w * (opts.overdrive ? 0.48 : 0.28) * thrust;
@@ -271,10 +297,7 @@
       g.setLineDash([18, 9]); g.lineDashOffset = -t * 32;
       g.beginPath(); g.ellipse(0, -h * 0.02, w * 0.53, Math.max(h * 0.68, w * 0.22), 0, 0, 6.283); g.stroke();
       g.setLineDash([]);
-      var sg = g.createRadialGradient(0, 0, w * 0.2, 0, 0, w * 0.56);
-      sg.addColorStop(0, 'rgba(' + sCol + ',0)');
-      sg.addColorStop(1, 'rgba(' + sCol + ',' + (0.07 + 0.08 * (opts.shieldFlash || 0)).toFixed(3) + ')');
-      g.fillStyle = sg;
+      g.fillStyle = 'rgba(' + sCol + ',0.05)';
       g.beginPath(); g.ellipse(0, -h * 0.02, w * 0.53, Math.max(h * 0.68, w * 0.22), 0, 0, 6.283); g.fill();
       g.restore();
     }
@@ -284,7 +307,8 @@
       var r = w * 0.55;
       g.save();
       hexPath(g, r);
-      g.fillStyle = 'rgba(64,228,255,' + (0.055 + pulse * 0.03).toFixed(3) + ')';
+      g.fillStyle = 'rgba(64,228,255,0.075)';
+      g.globalAlpha = g.globalAlpha * (0.7 + 0.6 * pulse);
       g.fill();
       g.strokeStyle = 'rgba(102,238,255,0.76)'; g.lineWidth = 1.6;
       g.stroke();
@@ -295,60 +319,73 @@
       g.restore();
     }
     g.restore();
-    return { w: w, h: h };
+  }
+
+  function getHangarBg(g, w, h) {
+    var cached = hangarBgs ? hangarBgs.get(g.canvas) : null;
+    if (cached && cached.width === w && cached.height === h) return cached;
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var x = c.getContext('2d');
+    var bg = x.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#091326'); bg.addColorStop(0.55, '#0c1d34'); bg.addColorStop(1, '#07101f');
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    var rg = x.createRadialGradient(w * 0.55, h * 0.45, 2, w * 0.55, h * 0.45, w * 0.48);
+    rg.addColorStop(0, 'rgba(56,214,255,0.17)'); rg.addColorStop(1, 'rgba(56,214,255,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    var wideBanner = w / Math.max(1, h) > 2.35, ringX = wideBanner ? w * 0.62 : w * 0.55;
+    x.save();
+    x.strokeStyle = 'rgba(75,219,255,0.24)'; x.lineWidth = Math.max(1, w / 500);
+    x.beginPath(); x.ellipse(ringX, h * 0.46, w * 0.23, h * 0.39, -0.18, 0, 6.283); x.stroke();
+    x.setLineDash([4, 8]); x.strokeStyle = 'rgba(255,190,88,0.24)';
+    x.beginPath(); x.ellipse(ringX, h * 0.46, w * 0.28, h * 0.46, -0.18, 0, 6.283); x.stroke();
+    x.restore();
+    var horizon = h * 0.78, vx, vy, gy, p;
+    x.save();
+    x.strokeStyle = 'rgba(74,191,232,0.13)'; x.lineWidth = 1; x.beginPath();
+    for (vx = -w; vx < w * 2; vx += w * 0.11) { x.moveTo(w * 0.5 + (vx - w * 0.5) * 0.32, horizon); x.lineTo(vx, h); }
+    for (gy = 0; gy < 5; gy++) { p = gy / 5; vy = horizon + (h - horizon) * p * p; x.moveTo(0, vy); x.lineTo(w, vy); }
+    x.stroke(); x.restore();
+    if (hangarBgs) hangarBgs.set(g.canvas, c);
+    return c;
   }
 
   function drawHangar(canvas, time, skin) {
     if (!canvas) return;
     var g = canvas.getContext('2d'), w = canvas.width, h = canvas.height, t = time || 0;
     g.clearRect(0, 0, w, h);
-    var bg = g.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#091326'); bg.addColorStop(0.55, '#0c1d34'); bg.addColorStop(1, '#07101f');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.drawImage(getHangarBg(g, w, h), 0, 0);
 
-    for (var i = 0; i < STAR_SEED.length; i++) {
-      var s = STAR_SEED[i], sx = (s.x * w - t * s.sp) % w;
-      if (sx < 0) sx += w;
-      g.fillStyle = 'rgba(185,226,255,' + (0.2 + s.r * 0.2).toFixed(2) + ')';
-      g.fillRect(sx, s.y * h * 0.8, s.r, s.r);
+    for (var bucket = 0; bucket < 2; bucket++) {
+      g.fillStyle = bucket ? 'rgba(185,226,255,0.38)' : 'rgba(185,226,255,0.24)';
+      g.beginPath();
+      for (var i = 0; i < STAR_SEED.length; i++) {
+        var s = STAR_SEED[i], sx = (s.x * w - t * s.sp) % w;
+        if (sx < 0) sx += w;
+        if ((s.r > 1.3 ? 1 : 0) === bucket) g.rect(sx, s.y * h * 0.8, s.r, s.r);
+      }
+      g.fill();
     }
 
-    var rg = g.createRadialGradient(w * 0.55, h * 0.45, 2, w * 0.55, h * 0.45, w * 0.48);
-    rg.addColorStop(0, 'rgba(56,214,255,0.17)'); rg.addColorStop(1, 'rgba(56,214,255,0)');
-    g.fillStyle = rg; g.fillRect(0, 0, w, h);
-
-    g.save();
-    g.strokeStyle = 'rgba(75,219,255,0.24)'; g.lineWidth = Math.max(1, w / 500);
-    var wideBanner = w / Math.max(1, h) > 2.35, ringX = wideBanner ? w * 0.62 : w * 0.55;
-    g.beginPath(); g.ellipse(ringX, h * 0.46, w * 0.23, h * 0.39, -0.18, 0, 6.283); g.stroke();
-    g.setLineDash([4, 8]); g.strokeStyle = 'rgba(255,190,88,0.24)';
-    g.beginPath(); g.ellipse(ringX, h * 0.46, w * 0.28, h * 0.46, -0.18, 0, 6.283); g.stroke();
-    g.restore();
-
-    var horizon = h * 0.78;
-    g.save();
-    g.strokeStyle = 'rgba(74,191,232,0.13)'; g.lineWidth = 1;
-    for (var vx = -w; vx < w * 2; vx += w * 0.11) {
-      g.beginPath(); g.moveTo(w * 0.5 + (vx - w * 0.5) * 0.32, horizon); g.lineTo(vx, h); g.stroke();
-    }
-    for (var gy = 0; gy < 5; gy++) {
-      var p = gy / 5, yy = horizon + (h - horizon) * p * p;
-      g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke();
-    }
-    g.restore();
-
+    var wideBanner = w / Math.max(1, h) > 2.35;
     var fw = Math.min(w * 0.72, h * 1.55);
     var cx = wideBanner ? w * 0.62 : w * 0.54, cy = wideBanner ? h * 0.43 : h * 0.5;
     fw = wideBanner ? Math.min(w * 0.56, h * 1.38) : fw;
     drawShip(g, 'player', cx, cy + Math.sin(t * 2.1) * h * 0.035, fw, {
-      skin: skin || { id: 'sky' }, time: t, angle: -0.03 + Math.sin(t * 1.3) * 0.025, thrust: 1.1
+      skin: skin || DEFAULT_SKIN, time: t, angle: -0.03 + Math.sin(t * 1.3) * 0.025, thrust: 1.1
     });
 
     var scanX = ((t * 95) % (w + 120)) - 60;
-    var scan = g.createLinearGradient(scanX - 25, 0, scanX + 25, 0);
-    scan.addColorStop(0, 'rgba(90,230,255,0)'); scan.addColorStop(0.5, 'rgba(90,230,255,0.06)'); scan.addColorStop(1, 'rgba(90,230,255,0)');
-    g.fillStyle = scan; g.fillRect(scanX - 25, 0, 50, h);
+    var c = gradStore(g), scan = c.hangarScan;
+    if (!scan) {
+      scan = g.createLinearGradient(0, 0, 1, 0);
+      scan.addColorStop(0, 'rgba(90,230,255,0)'); scan.addColorStop(0.5, 'rgba(90,230,255,0.06)'); scan.addColorStop(1, 'rgba(90,230,255,0)');
+      c.hangarScan = scan;
+    }
+    g.save(); g.translate(scanX - 25, 0); g.scale(50, 1);
+    g.fillStyle = scan; g.fillRect(0, 0, 1, h);
+    g.restore();
   }
 
-  window.WS_SPRITES = { drawShip: drawShip, drawHangar: drawHangar, invalidate: invalidate };
+  window.WS_SPRITES = { drawShip: drawShip, drawHangar: drawHangar, fillGlow: fillGlow, invalidate: invalidate };
 })();
