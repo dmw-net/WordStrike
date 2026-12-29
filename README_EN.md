@@ -19,9 +19,7 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 
 ### 45s Launch Film
 
-<p align="center">
-  <video src="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4" controls width="720" poster="assets/promo-cover.jpg"></video>
-</p>
+https://github.com/user-attachments/assets/fa2cf701-df6f-4d9d-9bb8-80e297bdb88d
 <p align="center">45s · 1080p60 · <a href="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4">Download MP4</a> · <a href="https://github.com/dmw-net/WordStrike/releases/tag/v4.2.0">Release page</a></p>
 
 ---
