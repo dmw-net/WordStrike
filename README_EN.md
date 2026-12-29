@@ -17,6 +17,13 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 </p>
 <p align="center">Radar launchpad · bottom-docked CTA on mobile · <a href="assets/screenshots/gameplay.png">In-game view</a> · <a href="assets/screenshots/star-chart.png">Star chart</a></p>
 
+### 45s Launch Film
+
+<p align="center">
+  <video src="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4" controls width="720" poster="assets/promo-cover.jpg"></video>
+</p>
+<p align="center">45s · 1080p60 · <a href="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4">Download MP4</a> · <a href="https://github.com/dmw-net/WordStrike/releases/tag/v4.2.0">Release page</a></p>
+
 ---
 
 ## Install Locally and Versioning <img src="assets/rails/p-launch.svg" width="28" height="28" alt="" />
