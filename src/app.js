@@ -965,35 +965,8 @@
     var fallback = applyEnVoice(u);
     // 中文语音念英文时稍快一点，避免拖沓
     if (fallback) u.rate = clamp(P.settings.rate + 0.12, 0.9, 1.25);
-    // 英文读完后，若开启「朗读释义」且系统有中文语音包，则追加中文释义（留出间隔，避免 Chrome 连发丢声）
-    var speakMeaningThenRetry = function () {
-      if (gen !== speechGen) return;
-      var zh = G.target && G.target.meaning;
-      var zv = P.settings.speakMeaning && zh ? pickZhVoice() : null;
-      if (!zv) { retry(gap); return; }
-      speechTimer = setTimeout(function () {
-        if (gen !== speechGen) return;
-        var plain = String(zh).replace(/^[a-z]+\.\s*/i, '');
-        var mu = new SpeechSynthesisUtterance(plain);
-        mu.lang = 'zh-CN'; mu.voice = zv;
-        mu.rate = clamp(P.settings.rate + 0.08, 0.7, 1.35);
-        mu.volume = P.settings.voiceVol * 0.85; mu.pitch = 1;
-        mu.onstart = function () { if (gen !== speechGen) return; lastSpeechStart = performance.now(); speechFail = 0; speechLastErr = ''; };
-        mu.onend = function () { if (gen !== speechGen) return; clearTimeout(speechWatch); retry(gap); };
-        mu.onerror = function (ev) {
-          if (gen !== speechGen) return;
-          clearTimeout(speechWatch); noteZhFailure(ev && ev.error || '');
-          retry(gap + 300);
-        };
-        clearTimeout(speechWatch);
-        speechWatch = setTimeout(function () {
-          if (gen !== speechGen) return;
-          noteZhFailure('timeout');
-          retry(gap);
-        }, Math.max(3200, plain.length * 240 + 1800));
-        try { window.speechSynthesis.speak(mu); } catch (e) { noteZhFailure(''); retry(gap); }
-      }, 120);
-    };
+    // 循环阶段只朗读英文；中文释义在击毁瞬间由 speakKillMeaning 单独播报
+    var speakMeaningThenRetry = function () { if (gen === speechGen) retry(gap); };
     u.onstart = function () {
       if (gen !== speechGen) return;
       lastSpeechStart = performance.now();
@@ -1029,6 +1002,40 @@
     stopSpeech();
     lastSpeechStart = performance.now();
     if (G.target && G.voiceOn && !G.meaningMode) startSpeechLoop(G.target.word);
+  }
+  // 击毁瞬间读一遍中文释义，读完再恢复新目标的英文循环
+  function speakKillMeaning(meaning) {
+    if (!SPEECH_OK || !G.voiceOn || !P.settings.speakMeaning || !meaning) return;
+    var zv = pickZhVoice();
+    if (!zv) { noteZhFailure('no-zh-voice'); return; }
+    stopSpeech();
+    var gen = speechGen;
+    var plain = String(meaning).replace(/^[a-z]+\.\s*/i, '');
+    var mu = new SpeechSynthesisUtterance(plain);
+    mu.lang = 'zh-CN'; mu.voice = zv;
+    mu.rate = clamp(P.settings.rate + 0.08, 0.7, 1.35);
+    mu.volume = P.settings.voiceVol * 0.9; mu.pitch = 1;
+    var resume = function () {
+      if (gen !== speechGen) return;
+      clearTimeout(speechWatch);
+      if (G.state === 'playing' && G.target && G.voiceOn && !G.meaningMode) startSpeechLoop(G.target.word);
+    };
+    mu.onstart = function () { if (gen === speechGen) lastSpeechStart = performance.now(); };
+    mu.onend = resume;
+    mu.onerror = function (ev) {
+      if (gen !== speechGen) return;
+      clearTimeout(speechWatch); noteZhFailure(ev && ev.error || '');
+      resume();
+    };
+    clearTimeout(speechWatch);
+    speechWatch = setTimeout(function () {
+      if (gen !== speechGen) return;
+      noteZhFailure('timeout');
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      resume();
+    }, Math.max(2800, plain.length * 240 + 1800));
+    unlockSpeech();
+    try { window.speechSynthesis.speak(mu); } catch (e) { noteZhFailure(''); resume(); }
   }
 
   /* =====================================================================
@@ -2060,7 +2067,7 @@
     var zn = $('zhVoiceNote');
     if (zn) {
       if (s.speakMeaning && !pickZhVoice()) {
-        zn.textContent = '未检测到中文语音包：仅朗读英文，画面仍显示释义。';
+        zn.textContent = '未检测到中文语音包：击毁时不读中文，画面仍显示释义。';
         zn.classList.remove('hidden');
       } else zn.classList.add('hidden');
     }
@@ -2759,7 +2766,7 @@
       G.pendingClear = 1.05;
       updateHUD(true);
       refreshTarget();
-      if (G.meaningMode) speakWord(e.word);
+      if (G.meaningMode) speakWord(e.word); else speakKillMeaning(e.meaning);
       if (!G.god) checkAch();
       return;
     }
@@ -2786,7 +2793,7 @@
     }
     updateHUD(true);
     refreshTarget();
-    if (G.meaningMode) speakWord(e.word);
+    if (G.meaningMode) speakWord(e.word); else speakKillMeaning(e.meaning);
     if (!G.god) checkAch();
   }
 
