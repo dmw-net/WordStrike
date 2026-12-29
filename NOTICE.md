@@ -80,3 +80,20 @@ SOFTWARE.
 - **署名与改动说明**：Tatoeba 项目与语料贡献者；按词表筛选英中句对，过滤长度与质量后每词保留最多 2 句，未改写原句文本。
 
 > 原始语料（ECDICT CSV、Tatoeba TSV）体积较大，未纳入版本库；如需重建，请按 [`data/README.md`](data/README.md) 下载。
+
+## 4. 内嵌拉丁显示字体
+
+- **Barlow Condensed**
+  - 版权：Copyright 2017 The Barlow Project Authors（https://github.com/jpt/barlow）
+  - 许可：SIL Open Font License 1.1；完整许可文本随附于 [`assets/fonts/OFL-BarlowCondensed.txt`](assets/fonts/OFL-BarlowCondensed.txt)
+  - 使用方式：本地 `woff2` 子集（600 / 700 / 800），经 `src/art-data.js` 以同源 data URI 内嵌，用于关卡数字、HUD 分数、英文单词和英文标题。
+- **Chakra Petch**
+  - 版权：Copyright 2018 The Chakra Petch Project Authors（https://github.com/m4rc1e/Chakra-Petch）
+  - 许可：SIL Open Font License 1.1；完整许可文本随附于 [`assets/fonts/OFL-ChakraPetch.txt`](assets/fonts/OFL-ChakraPetch.txt)
+  - 使用方式：本地 `woff2` 子集（600 / 700），用于英文徽标与技术标注；不包含中文字形，中文回退到系统字体。
+
+两款字体均保留原始字体名称与未修改的字体文件子集（仅按 Latin 子集分发），不单独收费售卖字体本身。
+
+## 5. 原创视觉资产
+
+`assets/art/*.webp` 是本项目专门生成的原创科幻主视觉与机体立绘，不含第三方商标或文字；生成提示词与后期处理记录见 [`assets/art/PROMPTS.md`](assets/art/PROMPTS.md)。后续换色、拉花与缓存变体在运行时本地生成。

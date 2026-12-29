@@ -2,7 +2,7 @@
 
 <img src="assets/logo.svg" width="40" align="absmiddle" alt="logo" /> **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
 
-<img src="assets/badges/local.svg" height="20" alt="100% 本地运行" /> <img src="assets/badges/words.svg" height="20" alt="33,266 词 · 7 词书" /> <img src="assets/badges/zero.svg" height="20" alt="零依赖 · 离线可玩" /> <img src="assets/badges/ver-41.svg" height="20" alt="v4.3.0 · 可安装" /> <img src="https://img.shields.io/github/stars/dmw-net/WordStrike?style=social" height="20" alt="GitHub stars" />
+<img src="assets/badges/local.svg" height="20" alt="100% 本地运行" /> <img src="assets/badges/words.svg" height="20" alt="33,266 词 · 7 词书" /> <img src="assets/badges/zero.svg" height="20" alt="零依赖 · 离线可玩" /> <img src="assets/badges/ver-41.svg" height="20" alt="v5.0.0 · 可安装" /> <img src="https://img.shields.io/github/stars/dmw-net/WordStrike?style=social" height="20" alt="GitHub stars" />
 
 作者 [@dmw-net](https://github.com/dmw-net/WordStrike) · 开源仓库 [dmw-net/WordStrike](https://github.com/dmw-net/WordStrike) · 喜欢的话点个 ★ Star 支持一下。
 
@@ -12,13 +12,14 @@
   <img src="assets/screenshots/home-desktop.png" width="620" alt="桌面启动页" />
   <img src="assets/screenshots/home-mobile.png" width="210" alt="手机竖屏首页" />
 </p>
-<p align="center">宽屏雷达战术台 · 窄屏底部出击栏 · <a href="assets/screenshots/gameplay.png">实战界面</a> · <a href="assets/screenshots/star-chart.png">航线星图</a></p>
+<p align="center">Nova 深空指挥舱 · 手机首屏出击与战术键盘 · <a href="assets/screenshots/gameplay.png">实战画面</a> · <a href="assets/screenshots/star-chart.png">航线星图</a> · <a href="assets/screenshots/hangar.png">战机机库</a></p>
 
 ### 把单词，打下来
 
 https://github.com/user-attachments/assets/fa2cf701-df6f-4d9d-9bb8-80e297bdb88d
 
 <p align="center">45 秒 · 1080p60 · <a href="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4">下载视频</a></p>
+<p align="center">注：上方视频为 v4.2 历史画面，当前界面以顶部 v5.0 Nova 实机截图为准。</p>
 
 ---
 
@@ -49,13 +50,15 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 ## 核心能力 <img src="assets/rails/p-core.svg" width="28" height="28" alt="" />
 
-**航线交火**　单词敌机沿 5 条航道逼近，拼写即开火，连击触发超频；6 套星域配色随关卡推进切换，界面主题也可自由选择。
+**Nova 空战与护盾脉冲**　原创星环主视觉与高精度机体立绘；开局编队即刻接敌、字母等离子弹、锁定光束与连击超频。拼对字母积蓄「护盾脉冲」（`Shift` / `Tab`，不占用任何拼写字母），击退减速敌机并拦截下一次漏线、保留连击；朗读时背景音乐自动压低，听音更清楚。
+
+**星核与涂装收集**　击毁、连击、破旗、每日任务、首胜与星域补给都会产出星核；机库 8 款涂装可实时预览，支持等级免费解锁或星核提前解锁。每日满勤箱、首胜奖励与星数补给箱构成短中长期目标。
 
 **词书战役**　7 本词书 33,266 词按词频分关，默认六级，支持导入自定义词表。
 
 **记得住**　掌握判定与遗忘曲线安排复习，提供显示单词 / 听力挑战 / 看义拼词三种模式。
 
-**玩法与工具**　闯关 · 循环精学 · 上帝模式 · 无尽 · 周挑战，配星图、预习、单词本、日历与学习报告。
+**玩法与工具**　闯关 · 循环精学 · 上帝模式 · 无尽 · 周挑战，配可预览未来星域的星图、补给领取、预习、单词本、日历与学习报告；手机竖屏内置可切换系统键盘的战术键盘。
 
 [数据重建](data/README.md)　·　[贡献指南](CONTRIBUTING.md)　·　[MIT 许可证](LICENSE)　·　[第三方数据署名](NOTICE.md)
 
@@ -63,7 +66,7 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 **纯本地运行，不联网、不上传、不 tracking。** 浏览器打开即用，没有账号、没有服务器、没有埋点。
 
-- 进度保存在 `localStorage['wordstrike.v2']`，只存关卡星级、掌握与复习状态、打卡、成就与设置；词书正文不进存档。
+- 进度保存在 `localStorage['wordstrike.v2']`，只存关卡星级、掌握与复习状态、打卡、星核与涂装解锁、补给领取、成就与设置；词书正文不进存档。
 - 局域网服务只提供静态文件，不写日志、不收集任何数据；各设备存档**各自独立**，不会自动同步。
 - 发音依赖浏览器与系统语音包，听感因设备而异；**云端自动同步未启用**，跨设备请用「设置 → 导出存档 / 导入存档」搬运 JSON。
 - 导入的自定义词、导出的存档都在你自己的设备上，请自行备份。
@@ -74,21 +77,25 @@ node tools/serve.js 9000         # 端口被占用时自定义
 | --- | --- |
 | `↑` `↓` / `1`–`5` / 点击航道 | 换道（`↑` `↓` 首尾循环） |
 | 键入字母 | 拼写并射出字母弹 |
+| `Shift` / `Tab` / 点击右上护盾 | 能量满时释放护盾脉冲（击退减速 + 抵挡一次漏线） |
 | `Space` / `Backspace` | 重听 / 清空当前单词 |
 | `Enter` / `Esc` | 出击 / 暂停或关闭弹层 |
+
+触屏设备竖屏默认显示底部战术键盘；点顶部 `ABC` 可在「战术键盘」与「系统键盘」间切换，点航道区域直接换道。
 
 ## 开发与自查 <img src="assets/rails/p-tool.svg" width="28" height="28" alt="" />
 
 源码分层清晰，零第三方运行时依赖；改完执行下面两条即可确认无回归：
 
 ```bash
-node tools/build.js --verify     # 内联 src/* 生成 dist/index.html 并校验
-node tools/smoke.js --quick      # 无头 Chrome 跑 13 项快速冒烟
+node tools/build.js --verify     # 同步内嵌美术数据，内联生成 dist/index.html 并校验
+node tools/smoke.js --quick      # 无头 Chrome 跑 20 项快速冒烟
 node tools/smoke.js              # 含「完整通关」的全量回归
 ```
 
-- 界面与样式：`index.html` + `src/style.css`（v4.0 Launchpad，设置收敛进出击配置弹层；窄屏主 CTA 吸底）
-- 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`
+- 界面与样式：`index.html` + `src/style.css`（基础组件）+ `src/nova.css`（Nova v5 视觉与响应式覆盖层）
+- 视觉与精灵：`src/sprites.js`（机体渲染、座舱保色换色、矢量拉花与机库动画）+ `src/art-data.js`（由 `node tools/build-art-data.js` 自动生成，构建脚本会自动同步）；原始美术、提示词见 [`assets/art/PROMPTS.md`](assets/art/PROMPTS.md)
+- 逻辑与数据：`src/app.js` + `src/books.js` / `order.js` / `dict.js` / `sent.js`；内嵌字体许可见 [`NOTICE.md`](NOTICE.md)
 - 数据重建脚本与原始语料说明见 [`data/README.md`](data/README.md)
 
 ## 数据来源与许可 <img src="assets/rails/p-license.svg" width="28" height="28" alt="" />
@@ -98,11 +105,13 @@ node tools/smoke.js              # 含「完整通关」的全量回归
 | 7 本词书（33,266 词）              | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
 | 音标 / 考试标签 / 词形 / BNC·COCA 词频 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)                   | MIT          |
 | 英中例句（11,133 句对）              | [Tatoeba](https://tatoeba.org/)                                               | CC-BY 2.0 FR |
+| 显示字体 Barlow Condensed / Chakra Petch | Google Fonts（本地 Latin 子集，OFL 全文见 `assets/fonts/`）                  | SIL OFL 1.1 |
 
 原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 
 ## 版本航迹 <img src="assets/rails/p-star.svg" width="28" height="28" alt="" />
 
+- **v5.0**　Nova 视觉与机体立绘重构；护盾脉冲主动技能；星核、8 款涂装、星域补给与首胜闭环；结算/星图重做；触屏战术键盘与横屏专用布局
 - **v4.3**　航道循环换道、发光字母弹、宣传片内嵌与 README 精简
 - **v4.1**　PWA 本地安装 + 全量离线缓存；统一版本号与更新提示、版本维护工具
 - **v4.0**　Launchpad 重构：主视觉优先，设置收敛进出击配置弹层；弹层动态置顶、Esc 统一按最上层关闭

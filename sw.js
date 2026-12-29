@@ -1,5 +1,5 @@
 /* 拼词战机 Service Worker · 版本号与 src/version.js、manifest.webmanifest 保持一致 */
-const APP_VERSION = '4.3.0';
+const APP_VERSION = '5.0.0';
 const CACHE_NAME = 'wordstrike-v' + APP_VERSION;
 const ASSETS = [
   './',
@@ -8,12 +8,17 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './src/style.css',
+  './src/nova.css',
   './src/version.js',
   './src/books.js',
   './src/order.js',
   './src/dict.js',
+  './src/art-data.js',
   './src/sent.js',
-  './src/app.js'
+  './src/app.js',
+  './src/sprites.js',
+  './assets/art/hero-keyart.webp',
+  './assets/art/battle-sector.webp'
 ];
 
 self.addEventListener('install', (event) => {

@@ -5,18 +5,19 @@
      常量与工具
      ===================================================================== */
   var W = 1000, H = 640, LANES = 5, TOP = 78, BOT = 628, LANE_H = (BOT - TOP) / LANES;
-  var PLAYER_X = 118, BREACH_X = 142;
+  var PLAYER_X = 112, BREACH_X = 188;
   var TRACER_FLY = 0.14, TRACER_LIFE = 0.34; // 飞行不变速，命中后字母停留淡出
   var CFG = { odTime: 4.0, odEvery: 12, lives: 5, baseSpeed: 80, speedPerStage: 6,
-    baseSpawn: 3.2, spawnDecay: 0.14, minSpawn: 1.3, bossBreachLoss: 2,
+    baseSpawn: 2.55, spawnDecay: 0.14, minSpawn: 1.2, bossBreachLoss: 2,
     // 压制场：拼对字母时，除锁定目标外的其余敌机短暂弱减速
     fieldSlow: 0.78, fieldSlowHi: 0.70, fieldComboAt: 12, fieldTime: 0.7,
+    skillPerLetter: 5.0, skillSlowTime: 5.5,
     // 关卡旗舰：护盾层数、速度倍率、旗舰战期间普通敌机的刷新放宽倍率
     bossShield: 2, bossSpeedMul: 0.62, bossSpawnMul: 1.6 };
-  var FONT_WORD = '700 24px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
-  var FONT_BOSS = '700 31px "Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
+  var FONT_WORD = '700 23px "Barlow Condensed","Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
+  var FONT_BOSS = '700 27px "Barlow Condensed","Bahnschrift","Trebuchet MS","Segoe UI",Arial,sans-serif';
   var FONT_UI = '"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif';
-  var FONT_NUM = '"Bahnschrift","DIN Alternate","Segoe UI",Roboto,Arial,sans-serif';
+  var FONT_NUM = '"Barlow Condensed","Bahnschrift","DIN Alternate","Segoe UI",Roboto,Arial,sans-serif';
   var SAVE_KEY = 'wordstrike.v2';
   var OLD_KEY = 'wordstrike.v1';
 
@@ -170,6 +171,7 @@
       endless: { bestScore: 0, bestTime: 0, bestKills: 0, bestCombo: 0 },
       loopClears: 0, weeklyClears: 0, weekly: {}, skin: 'sky',
       xp: 0, level: 1, totalScore: 0, plays: 0, kills: 0, bosses: 0, cleared: 0, selStage: 1,
+      cores: 0, skins: { sky: true }, starChests: {},
       bestScore: 0, bestCombo: 0, bestAcc: 0, listenClears: 0, threeStars: 0,
       review: false, daily: { date: '', kills: 0, clears: 0, combo: 0, claimed: [false, false, false] },
       streak: { n: 0, last: '' },
@@ -227,10 +229,16 @@
         if (o.words) P.words = o.words;
         if (o.daily && typeof o.daily === 'object') {
           P.daily = { date: o.daily.date || '', kills: o.daily.kills || 0, clears: o.daily.clears || 0, combo: o.daily.combo || 0,
-            claimed: Array.isArray(o.daily.claimed) ? [!!o.daily.claimed[0], !!o.daily.claimed[1], !!o.daily.claimed[2]] : [false, false, false] };
+            claimed: Array.isArray(o.daily.claimed) ? [!!o.daily.claimed[0], !!o.daily.claimed[1], !!o.daily.claimed[2]] : [false, false, false],
+            fullReward: !!o.daily.fullReward };
         }
         if (o.streak && typeof o.streak === 'object') P.streak = { n: o.streak.n || 0, last: o.streak.last || '' };
         if (o.checkins && typeof o.checkins === 'object') P.checkins = o.checkins;
+        if (o.skins && typeof o.skins === 'object') {
+          for (var skId in o.skins) if (o.skins[skId]) P.skins[skId] = true;
+        }
+        if (o.starChests && typeof o.starChests === 'object') P.starChests = o.starChests;
+        P.cores = Math.max(0, Number(P.cores) || 0);
         P.makeup = Math.max(0, Number(o.makeup) || 0);
         if (o.seenMech && typeof o.seenMech === 'object') P.seenMech = o.seenMech;
         if (o.weekly && typeof o.weekly === 'object') P.weekly = o.weekly;
@@ -359,28 +367,49 @@
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
   var DAILY_TASKS = [
-    { name: '击毁 10 个单词', goal: 10, xp: 30, get: function () { return P.daily.kills; } },
-    { name: '通关 1 个关卡', goal: 1, xp: 40, get: function () { return P.daily.clears; } },
-    { name: '达成 15 连击', goal: 15, xp: 30, get: function () { return P.daily.combo; } }
+    { name: '击毁 10 个单词', goal: 10, xp: 30, cores: 10, get: function () { return P.daily.kills; } },
+    { name: '通关 1 个关卡', goal: 1, xp: 40, cores: 15, get: function () { return P.daily.clears; } },
+    { name: '达成 15 连击', goal: 15, xp: 30, cores: 10, get: function () { return P.daily.combo; } }
   ];
+  function addCores(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    P.cores = Math.max(0, Math.round(Number(P.cores) || 0)) + n;
+    if (typeof G !== 'undefined' && G && (G.state === 'playing' || G.state === 'over' || G.state === 'clear')) {
+      G.coresEarned = (G.coresEarned || 0) + n;
+    }
+    return n;
+  }
   function ensureDaily() {
     var today = dateStr();
     if (!P.daily || P.daily.date !== today) {
-      P.daily = { date: today, kills: 0, clears: 0, combo: 0, claimed: [false, false, false] };
+      P.daily = { date: today, kills: 0, clears: 0, combo: 0, claimed: [false, false, false], fullReward: false };
     }
+    if (P.daily.fullReward === undefined) P.daily.fullReward = false;
   }
   function dailyCheck() {
     ensureDaily();
+    var newlyDone = false;
     for (var i = 0; i < DAILY_TASKS.length; i++) {
       if (P.daily.claimed[i]) continue;
       if (DAILY_TASKS[i].get() >= DAILY_TASKS[i].goal) {
         P.daily.claimed[i] = true;
-        if (P.daily.claimed[0] && P.daily.claimed[1] && P.daily.claimed[2]) recordCheckin('full', true);
+        newlyDone = true;
         var r = addXP(DAILY_TASKS[i].xp);
-        toast('每日挑战完成 · <b>' + DAILY_TASKS[i].name + '</b> +' + DAILY_TASKS[i].xp + ' EXP');
+        addCores(DAILY_TASKS[i].cores);
+        toast('每日任务达成 · <b>' + DAILY_TASKS[i].name + '</b> +' + DAILY_TASKS[i].xp + ' EXP · +' + DAILY_TASKS[i].cores + ' 星核');
         if (r.leveled) toast('等级提升 · Lv.' + r.to + ' ' + rankName(r.to));
         persist();
       }
+    }
+    if (P.daily.claimed[0] && P.daily.claimed[1] && P.daily.claimed[2] && !P.daily.fullReward) {
+      P.daily.fullReward = true;
+      recordCheckin('full', true);
+      addCores(30);
+      AudioSys.sfx('levelup');
+      toast('满勤补给箱开启！额外奖励 <b>+30 星核</b>');
+      persist();
+    } else if (newlyDone) {
+      persist();
     }
   }
   function touchStreak() {
@@ -624,13 +653,18 @@
       if (ok) {
         P.ach[a.id] = true;
         var r = addXP(a.xp);
-        unlocked.push({ name: a.name, xp: a.xp, leveled: r.leveled, to: r.to });
+        var ac = Math.max(5, Math.round(a.xp * 0.15));
+        addCores(ac);
+        unlocked.push({ name: a.name, xp: a.xp, cores: ac, leveled: r.leveled, to: r.to });
       }
     }
     if (unlocked.length) {
+      if (typeof G !== 'undefined' && G && G.achUnlockedRun) {
+        for (var u = 0; u < unlocked.length; u++) G.achUnlockedRun.push(unlocked[u]);
+      }
       persist();
       for (var j = 0; j < unlocked.length; j++) {
-        toast('成就解锁 · <b>' + unlocked[j].name + '</b> +' + unlocked[j].xp + ' EXP');
+        toast('成就解锁 · <b>' + unlocked[j].name + '</b> +' + unlocked[j].xp + ' EXP · +' + unlocked[j].cores + ' 星核');
       }
     }
     return unlocked;
@@ -642,6 +676,7 @@
   var AudioSys = (function () {
     var actx = null, master = null, musicGain = null, sfxGain = null, noiseBuf = null;
     var music = { on: false, timer: 0, step: 0, next: 0, bpm: 104, key: 0 };
+    var musicDuck = 1;
 
     function makeNoise() {
       var len = Math.floor(actx.sampleRate * 1.0);
@@ -660,7 +695,7 @@
         master.threshold.value = -16; master.knee.value = 18; master.ratio.value = 6;
         master.attack.value = 0.003; master.release.value = 0.2;
         master.connect(actx.destination);
-        musicGain = actx.createGain(); musicGain.gain.value = P.settings.musicVol; musicGain.connect(master);
+        musicGain = actx.createGain(); musicGain.gain.value = P.settings.musicVol * 0.52 * musicDuck; musicGain.connect(master);
         sfxGain = actx.createGain(); sfxGain.gain.value = P.settings.sfxVol; sfxGain.connect(master);
         noiseBuf = makeNoise();
       } catch (e) { actx = null; }
@@ -745,6 +780,15 @@
       } else if (name === 'shieldbreak') {
         osc(1400, 560, 0.2, 'triangle', 0.065, sfxGain, t);
         noiseBurst(0.24, 0.11, 'highpass', 2400, sfxGain, t);
+      } else if (name === 'skill') {
+        noiseBurst(0.42, 0.08, 'bandpass', 1800, sfxGain, t);
+        osc(130, 520, 0.32, 'sawtooth', 0.045, sfxGain, t);
+        osc(523.25, 1046.5, 0.42, 'sine', 0.09, sfxGain, t + 0.03);
+        osc(783.99, 1567.98, 0.36, 'triangle', 0.055, sfxGain, t + 0.08);
+      } else if (name === 'intercept') {
+        noiseBurst(0.36, 0.16, 'lowpass', 3200, sfxGain, t);
+        osc(720, 180, 0.24, 'triangle', 0.09, sfxGain, t);
+        osc(1046.5, 1318.5, 0.2, 'sine', 0.07, sfxGain, t + 0.08);
       } else if (name === 'gameover') {
         ns = [392, 329.6, 261.6, 196];
         for (i = 0; i < ns.length; i++) osc(ns[i], ns[i] * 0.98, 0.34, 'triangle', 0.08, sfxGain, t + i * 0.16);
@@ -784,6 +828,20 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(fl); fl.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.02);
     }
+    function pad(t, root, dur) {
+      var ratios = [1, 1.25, 1.5], k = Math.pow(2, (music.key || 0) / 12);
+      for (var i = 0; i < ratios.length; i++) {
+        var o = actx.createOscillator(), g = actx.createGain(), fl = actx.createBiquadFilter();
+        o.type = i === 1 ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(root * ratios[i] * k, t);
+        fl.type = 'lowpass'; fl.frequency.value = 900;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.022, t + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(fl); fl.connect(g); g.connect(musicGain);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+    }
     var BASS_NOTES = [55, 55, 65.41, 55, 82.41, 55, 73.42, 65.41];
     var ARP_NOTES = [220, 261.63, 329.63, 392, 329.63, 261.63, 440, 329.63, 220, 261.63, 329.63, 523.25, 392, 329.63, 261.63, 196];
     function schedule(i, t, spb) {
@@ -791,6 +849,7 @@
       var k = Math.pow(2, (music.key || 0) / 12);
       if (s % 4 === 0) kick(t);
       if (s % 4 === 2) hat(t);
+      if (s === 0 && bar % 2 === 0) pad(t, 110, spb * 30);
       if (s % 2 === 0) bass(t, BASS_NOTES[(s / 2) | 0] * k, spb * 1.7);
       if (s % 2 === 0) pluck(t, ARP_NOTES[s] * k * (bar % 2 ? 2 : 1), 0.085);
       if (bar % 4 === 3 && s === 14) pluck(t, ARP_NOTES[11] * k * 2, 0.14);
@@ -817,12 +876,13 @@
     function applyVolumes() {
       if (!actx) return;
       try {
-        if (musicGain) musicGain.gain.value = P.settings.musicVol;
+        if (musicGain) musicGain.gain.setTargetAtTime(P.settings.musicVol * 0.52 * musicDuck, actx.currentTime, 0.06);
         if (sfxGain) sfxGain.gain.value = P.settings.sfxVol;
       } catch (e) {}
     }
+    function duck(on) { musicDuck = on ? 0.38 : 1; applyVolumes(); }
     return { init: init, sfx: sfx, musicStart: musicStart, musicStop: musicStop, musicTempo: musicTempo,
-      musicKey: musicKey, applyVolumes: applyVolumes };
+      musicKey: musicKey, applyVolumes: applyVolumes, duck: duck };
   })();
 
   /* =====================================================================
@@ -935,6 +995,7 @@
     speechGen++;
     clearTimeout(speechTimer);
     clearTimeout(speechWatch);
+    AudioSys.duck(false);
     try { if (SPEECH_OK) window.speechSynthesis.cancel(); } catch (e) {}
   }
   function speakOnce(word, gen) {
@@ -1022,6 +1083,7 @@
   function startSpeechLoop(word) {
     if (!SPEECH_OK || !G.voiceOn) return;
     stopSpeech();
+    AudioSys.duck(true);
     var gen = speechGen;
     speechTimer = setTimeout(function () { speakOnce(word, gen); }, 120);
   }
@@ -1045,9 +1107,10 @@
     var resume = function () {
       if (gen !== speechGen) return;
       clearTimeout(speechWatch);
+      AudioSys.duck(false);
       if (G.state === 'playing' && G.target && G.voiceOn && !G.meaningMode) startSpeechLoop(G.target.word);
     };
-    mu.onstart = function () { if (gen === speechGen) lastSpeechStart = performance.now(); };
+    mu.onstart = function () { if (gen === speechGen) { lastSpeechStart = performance.now(); AudioSys.duck(true); } };
     mu.onend = resume;
     mu.onerror = function (ev) {
       if (gen !== speechGen) return;
@@ -1406,7 +1469,7 @@
   /* =====================================================================
      提示条
      ===================================================================== */
-  var toastQ = [], toastBusy = false;
+  var toastQ = [], toastBusy = false, toastGen = 0;
   function mechNotice(key, text) {
     if (P.seenMech[key]) return;
     P.seenMech[key] = 1;
@@ -1420,13 +1483,20 @@
   function pumpToast() {
     if (toastBusy || !toastQ.length) return;
     toastBusy = true;
+    var gen = toastGen;
     var el = document.getElementById('toast');
     el.innerHTML = toastQ.shift();
     el.classList.add('show');
     setTimeout(function () {
+      if (gen !== toastGen) return;
       el.classList.remove('show');
-      setTimeout(function () { toastBusy = false; pumpToast(); }, 320);
-    }, 2300);
+      setTimeout(function () { if (gen !== toastGen) return; toastBusy = false; pumpToast(); }, 280);
+    }, 1950);
+  }
+  function clearToasts() {
+    toastQ.length = 0; toastGen++; toastBusy = false;
+    var el = document.getElementById('toast');
+    if (el) el.classList.remove('show');
   }
 
   /* =====================================================================
@@ -1550,11 +1620,74 @@
     return wrong.length ? wrong : pool;
   }
 
+  function starChestKey(ch, threshold) { return campaignBook() + ':' + ch + ':' + threshold; }
+  function sectorMilestones(ch) {
+    var totalSt = campaignTotalStages(), st0 = ch * CHAPTER_SIZE_SAFE + 1;
+    var count = Math.max(1, Math.min(CHAPTER_SIZE_SAFE, totalSt - st0 + 1));
+    var maxStars = count * 3, thresholds;
+    if (count === 5) thresholds = [5, 10, 15];
+    else thresholds = [Math.max(1, Math.ceil(maxStars * 0.34)), Math.max(2, Math.ceil(maxStars * 0.67)), maxStars];
+    var out = [], seen = {};
+    for (var i = 0; i < thresholds.length; i++) {
+      var t = Math.min(maxStars, thresholds[i]);
+      if (seen[t]) continue;
+      seen[t] = 1;
+      out.push({ threshold: t, reward: count === 5 ? [25, 40, 60][i] : [20, 30, 45][i], key: starChestKey(ch, t), claimed: !!P.starChests[starChestKey(ch, t)] });
+    }
+    return out;
+  }
+  var CHAPTER_SIZE_SAFE = 5;
+  function sectorStars(ch) {
+    var totalSt = campaignTotalStages(), st0 = ch * CHAPTER_SIZE + 1, sum = 0, sts = [];
+    for (var s = st0; s < st0 + CHAPTER_SIZE && s <= totalSt; s++) { sts.push(s); sum += P.stageStars[s] || 0; }
+    return { stars: sum, stages: sts };
+  }
+  function claimSectorChest(ch, threshold) {
+    var list = sectorMilestones(ch), m = null;
+    for (var i = 0; i < list.length; i++) if (list[i].threshold === threshold) m = list[i];
+    if (!m) return false;
+    var info = sectorStars(ch);
+    if (m.claimed) { toast('这份星域补给已经领取过了'); return false; }
+    if (info.stars < m.threshold) { toast('星域星星达到 <b>★ ' + m.threshold + '</b> 即可开启（当前 ★ ' + info.stars + '）'); return false; }
+    P.starChests[m.key] = true;
+    addCores(m.reward);
+    var r = addXP(20);
+    persist();
+    AudioSys.sfx('levelup');
+    toast('星域补给开启！获得 <b>+' + m.reward + ' 星核</b> · +20 EXP');
+    if (r.leveled) toast('等级提升 · Lv.' + r.to + ' ' + rankName(r.to));
+    renderHome();
+    if (!overlays.map.classList.contains('hidden')) renderMap();
+    return true;
+  }
+  function claimNextSectorChest() {
+    var ch = chapterOf(P.selStage), list = sectorMilestones(ch), info = sectorStars(ch), count = 0, cores = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].claimed && info.stars >= list[i].threshold) {
+        P.starChests[list[i].key] = true; count++; cores += list[i].reward;
+      }
+    }
+    if (!count) {
+      for (var j = 0; j < list.length; j++) if (!list[j].claimed) {
+        toast('再收集 <b>' + Math.max(0, list[j].threshold - info.stars) + ' 颗星</b> 可开启下一份星域补给（重打关卡可冲三星）');
+        return;
+      }
+      toast('本星域补给已全部领取，前往下一星域继续收集吧！');
+      return;
+    }
+    addCores(cores);
+    var r = addXP(20 * count);
+    persist(); AudioSys.sfx('levelup');
+    toast('开启 ' + count + ' 份星域补给 · 获得 <b>+' + cores + ' 星核</b> · +' + (20 * count) + ' EXP');
+    if (r.leveled) toast('等级提升 · Lv.' + r.to + ' ' + rankName(r.to));
+    renderHome();
+  }
+
   /* =====================================================================
      关卡地图（航线星图）
      ===================================================================== */
   var CHAPTERS = [
-    { name: '训练空域', color: '#ffb03b', rgb: '255,176,59', rgb2: '214,120,40', en: 'TRAINING', key: 0, hue: 35 },
+    { name: '训练空域', color: '#48dfff', rgb: '72,223,255', rgb2: '36,138,214', en: 'NOVA SECTOR', key: 0, hue: 192 },
     { name: '磁暴带', color: '#a99be0', rgb: '169,155,224', rgb2: '124,108,190', en: 'MAGNETIC', key: 2, hue: 255 },
     { name: '冰晶星云', color: '#8fd6c2', rgb: '143,214,194', rgb2: '86,160,150', en: 'CRYO NEBULA', key: -2, hue: 170 },
     { name: '熔核战区', color: '#ff8a4c', rgb: '255,138,76', rgb2: '214,80,50', en: 'MOLTEN CORE', key: 5, hue: 20 },
@@ -1565,12 +1698,12 @@
   function themeOf(stage) { return CHAPTERS[chapterOf(stage || 1) % CHAPTERS.length]; }
   // 界面主题预设（与 6 个星域配色一致），只影响 UI 外壳，不影响战斗画布章节主题
   var UI_THEMES = [
-    { id: 'amber', name: '训练空域', color: '#ffb03b' },
-    { id: 'violet', name: '磁暴带', color: '#a99be0' },
-    { id: 'cryo', name: '冰晶星云', color: '#8fd6c2' },
-    { id: 'molten', name: '熔核战区', color: '#ff8a4c' },
-    { id: 'rose', name: '深空回廊', color: '#e2808f' },
-    { id: 'star', name: '星门边界', color: '#9db4e8' }
+    { id: 'amber', name: '新星蓝', color: '#48dfff' },
+    { id: 'violet', name: '星云紫', color: '#ae8dff' },
+    { id: 'cryo', name: '极光青', color: '#4ff0d2' },
+    { id: 'molten', name: '熔岩橙', color: '#ff8c52' },
+    { id: 'rose', name: '绯红星云', color: '#ff7396' },
+    { id: 'star', name: '深空蓝', color: '#7cb6ff' }
   ];
   function applyUiTheme(id) {
     var t = UI_THEMES[0], i;
@@ -1603,7 +1736,7 @@
     show(overlays.map, true);
     AudioSys.sfx('ui');
   }
-  function renderMap() {
+  function renderMapLegacy() {
     var ms = maxUnlockedStage(), maxCh = chapterOf(ms), i, k;
     if (mapState.chapter > maxCh) mapState.chapter = maxCh;
     if (mapState.chapter < 0) mapState.chapter = 0;
@@ -1685,6 +1818,113 @@
       '<button class="btn-primary" id="mapGo"' + (locked ? ' disabled' : '') + '>' +
         (locked ? '尚未解锁' : (sel <= P.cleared ? '重打第 ' + sel + ' 关' : '出击第 ' + sel + ' 关')) + '</button>';
   }
+  function mapCurvePath(points, fromIndex) {
+    if (!points.length) return '';
+    var start = fromIndex || 0, d = 'M ' + points[start][0] + ' ' + points[start][1];
+    for (var i = start; i < points.length - 1; i++) {
+      var p0 = points[Math.max(start, i - 1)], p1 = points[i], p2 = points[i + 1], p3 = points[Math.min(points.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C ' + c1x.toFixed(2) + ' ' + c1y.toFixed(2) + ', ' + c2x.toFixed(2) + ' ' + c2y.toFixed(2) + ', ' + p2[0] + ' ' + p2[1];
+    }
+    return d;
+  }
+
+  function renderMap() {
+    var ms = maxUnlockedStage(), totalSt = campaignTotalStages(), maxChIdx = Math.max(0, chapterOf(totalSt) || 0), i;
+    mapState.chapter = clamp(mapState.chapter, 0, maxChIdx);
+    var ci = chapterInfo(mapState.chapter);
+    var st0 = mapState.chapter * CHAPTER_SIZE + 1, sts = [];
+    for (i = 0; i < CHAPTER_SIZE; i++) { var s = st0 + i; if (s <= totalSt) sts.push(s); }
+    if (sts.indexOf(mapState.stage) < 0) mapState.stage = sts[0];
+
+    var totalStar = 0, threeN = 0;
+    for (var k in P.stageStars) {
+      if (!P.stageStars.hasOwnProperty(k)) continue;
+      var v = P.stageStars[k] || 0; totalStar += v; if (v === 3) threeN++;
+    }
+    $('mapSum').innerHTML =
+      '<span class="ms">已通关 <b>' + Math.min(totalSt, P.cleared) + '</b> / ' + totalSt + '</span>' +
+      '<span class="ms gold">累计星数 <b>★ ' + totalStar + '</b></span>' +
+      '<span class="ms">三星关卡 <b>' + threeN + '</b></span>' +
+      '<span class="ms">可出击 <b>第 ' + ms + ' 关</b></span>';
+
+    var fromCh = Math.max(0, Math.min(mapState.chapter - 3, maxChIdx - 8)), toCh = Math.min(maxChIdx, fromCh + 8);
+    fromCh = Math.max(0, toCh - 8);
+    var chHtml = '<button class="ch-nav-btn" data-ch-nav="-1"' + (fromCh <= 0 ? ' disabled' : '') + ' title="前面的星域">‹</button>';
+    for (i = fromCh; i <= toCh; i++) {
+      var c = chapterInfo(i), lockedCh = i * CHAPTER_SIZE + 1 > ms;
+      chHtml += '<button class="ch-tab' + (i === mapState.chapter ? ' on' : '') + (lockedCh ? ' locked-ch' : '') + '" data-ch="' + i +
+        '" style="--ch:' + c.color + '"><span class="cn">CH ' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' + c.title +
+        (lockedCh ? '<span class="lock-mini">· 预览</span>' : '') + '</button>';
+    }
+    chHtml += '<button class="ch-nav-btn" data-ch-nav="1"' + (toCh >= maxChIdx ? ' disabled' : '') + ' title="后面的星域">›</button>';
+    $('mapChapters').innerHTML = chHtml;
+
+    var canvas = $('mapCanvas');
+    canvas.style.setProperty('--ch', ci.color);
+    var coords = [[10, 64], [29, 39], [49, 58], [69, 35], [89, 50]], pts = [], litEnd = 0;
+    for (i = 0; i < sts.length; i++) {
+      var baseP = coords[i] || [10 + i * 20, 50];
+      pts.push([baseP[0], clamp(baseP[1] + Math.sin((mapState.chapter % 4) * 1.1 + i * 0.6) * 5, 27, 69)]);
+      if (sts[i] <= ms) litEnd = i;
+    }
+    var basePath = mapCurvePath(pts, 0), litPath = litEnd > 0 ? mapCurvePath(pts.slice(0, litEnd + 1), 0) : '';
+    var svg = '<div class="map-orbit-deco"></div><svg class="map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="r-base" vector-effect="non-scaling-stroke" d="' + basePath + '"/>' +
+      (litPath ? '<path class="r-lit" vector-effect="non-scaling-stroke" d="' + litPath + '"/>' : '') + '</svg>';
+    var nodes = '<div class="map-ch-label"><span class="dot"></span><b>' + ci.title + '</b><span>' + ci.en + '</span></div>';
+    for (i = 0; i < sts.length; i++) {
+      var sn = sts[i], p2 = pts[i], st = P.stageStars[sn] || 0, lock = sn > ms;
+      var cls = 'map-node' + (lock ? ' lock' : (sn <= P.cleared ? ' done' : ' cur')) + (sn === mapState.stage ? ' sel' : '');
+      nodes += '<button class="' + cls + '" data-stage="' + sn + '" aria-disabled="' + (lock ? 'true' : 'false') + '"' +
+        ' style="left:' + p2[0] + '%;top:' + p2[1] + '%;z-index:2" title="第 ' + sn + ' 关' + (lock ? '（预览，通关前一关解锁）' : ' · 点击查看详情') + '">' +
+        sn + '<small>' + (lock ? 'LOCK' : (sn <= P.cleared ? 'CLEAR' : 'READY')) + '</small>' +
+        '<span class="nstars">' + mapStarsHtml(st) + '</span></button>';
+    }
+    nodes += '<div class="map-chests">';
+    var chests = sectorMilestones(mapState.chapter), sec = sectorStars(mapState.chapter);
+    for (i = 0; i < chests.length; i++) {
+      var mc = chests[i], mcls = mc.claimed ? 'claimed' : (sec.stars >= mc.threshold ? 'ready' : '');
+      nodes += '<button class="map-chest-btn ' + mcls + '" data-chest-th="' + mc.threshold + '">补给 ' + mc.threshold + '★ · ' + (mc.claimed ? '已领' : (sec.stars >= mc.threshold ? '可领 +' + mc.reward : mc.reward + '星核')) + '</button>';
+    }
+    nodes += '</div>';
+    canvas.innerHTML = svg + nodes;
+
+    var sel = mapState.stage, own = campaignStageWords(campaignBook(), sel), indep = own.length, goal = indep * 2;
+    var maxLen = 0, wordChips = '';
+    for (i = 0; i < own.length; i++) {
+      if (own[i][0].length > maxLen) maxLen = own[i][0].length;
+      if (i < 5) wordChips += '<button class="md-word" data-md-word="' + esc(own[i][0]) + '" data-md-meaning="' + esc(own[i][1] || '') + '" title="查看单词详情与例句">' + esc(own[i][0]) + '</button>';
+    }
+    var speed = Math.round(CFG.baseSpeed + 26 * Math.log(1 + (sel - 1) / 4));
+    var best = P.stageStars[sel] || 0, locked = sel > ms, detail = $('mapDetail'), tags = '';
+    detail.style.setProperty('--ch', ci.color);
+    if (sel >= 3) tags += '<span>双机编队</span>';
+    if (sel >= 7) tags += '<span>旗舰护航</span>';
+    if (sel >= 9) tags += '<span>干扰机</span>';
+    if (sel >= 11) tags += '<span>静默航道</span>';
+    if (sel % 5 === 0) tags += '<span>章末精英旗舰</span>';
+    if (!tags) tags = '<span>标准巡逻舰队</span><span>新手友好</span>';
+    detail.innerHTML =
+      '<div class="md-eyebrow">STAGE ' + sel + (locked ? ' · SECTOR PREVIEW' : '') + '</div>' +
+      '<div class="md-stage">第 ' + sel + ' 关</div>' +
+      '<div class="md-diff">' + starStr(stageDiffStars(sel)) + '</div>' +
+      '<div class="md-ch">' + ci.title + (sel === ms ? ' · 当前推进关卡' : (sel <= P.cleared ? ' · 已通关' : ' · 通关第 ' + (sel - 1) + ' 关解锁')) + '</div>' +
+      '<div class="md-grid">' +
+        '<div class="md-cell"><span class="k">出击次数</span><span class="v">' + goal + '</span></div>' +
+        '<div class="md-cell"><span class="k">核心词数</span><span class="v">' + indep + '</span></div>' +
+        '<div class="md-cell"><span class="k">最长词</span><span class="v">' + maxLen + ' 字母</span></div>' +
+        '<div class="md-cell"><span class="k">基准速度</span><span class="v">' + speed + '</span></div>' +
+      '</div>' +
+      '<div class="md-tags">' + tags + '</div>' +
+      '<div class="md-words"><span>本关部分生词 · 点击预习详情</span><div class="md-word-chips">' + wordChips + '</div></div>' +
+      '<div class="md-best">本关最佳 <span class="bstars">' + mapStarsHtml(best) + '</span></div>' +
+      '<button class="btn-ghost sm" id="pvFromMap">预习完整词表（' + indep + ' 词）</button>' +
+      '<button class="btn-primary" id="mapGo"' + (locked ? ' disabled' : '') + '>' +
+        (locked ? '尚未解锁 · 先推主线' : (sel <= P.cleared ? '重打第 ' + sel + ' 关冲星' : '出击第 ' + sel + ' 关')) + '</button>';
+  }
+
   function mapLaunch(stage) {
     if (stage > maxUnlockedStage()) return;
     P.selStage = stage; persist();
@@ -1693,12 +1933,15 @@
     startStage(stage);
   }
   function mapStep(dir) {
-    var ms = maxUnlockedStage(), sts = [], i;
-    var totalSt = campaignTotalStages();
+    var sts = [], i;
+    var totalSt = campaignTotalStages(), maxChIdx = Math.max(0, chapterOf(totalSt));
     for (i = 0; i < CHAPTER_SIZE; i++) { var s = mapState.chapter * CHAPTER_SIZE + 1 + i; if (s <= totalSt) sts.push(s); }
     var idx = sts.indexOf(mapState.stage);
-    var next = sts[clamp(idx + dir, 0, sts.length - 1)];
-    if (next !== undefined && next <= ms) { mapState.stage = next; AudioSys.sfx('ui'); renderMap(); }
+    var ni = idx + dir;
+    if (ni < 0 && mapState.chapter > 0) { mapState.chapter--; renderMap(); mapState.stage = Math.min(maxChIdx >= mapState.chapter ? totalSt : 1, (mapState.chapter + 1) * CHAPTER_SIZE); if (mapState.stage > totalSt) mapState.stage = totalSt; AudioSys.sfx('ui'); renderMap(); return; }
+    if (ni >= sts.length && mapState.chapter < maxChIdx) { mapState.chapter++; mapState.stage = mapState.chapter * CHAPTER_SIZE + 1; AudioSys.sfx('ui'); renderMap(); return; }
+    var next = sts[clamp(ni, 0, sts.length - 1)];
+    if (next !== undefined) { mapState.stage = next; AudioSys.sfx('ui'); renderMap(); }
   }
 
   /* =====================================================================
@@ -1813,7 +2056,7 @@
     $('lvPath').innerHTML = ph;
   }
 
-  function renderHome() {
+  function renderHomeLegacy() {
     var totalSt = campaignTotalStages(), maxStage = Math.min(totalSt, P.cleared + 1);
     if (P.selStage < 1) P.selStage = 1;
     if (P.selStage > maxStage) P.selStage = maxStage;
@@ -1916,6 +2159,185 @@
     $('startBtn').disabled = poolN === 0;
     $('launchSub').textContent = 'STAGE ' + st;
     $('launchMain').textContent = poolN === 0 ? '请先启用词库' : (P.review && wrongN ? '开始复习' : '开始战斗');
+  }
+
+  function missionTitleFor(st) {
+    var names = ['启航点火', '星环巡航', '引力截击', '超频突围', '旗舰决战'];
+    return names[(st - 1) % names.length];
+  }
+
+  function renderHome() {
+    var totalSt = campaignTotalStages(), maxStage = Math.min(totalSt, P.cleared + 1);
+    if (P.selStage < 1) P.selStage = 1;
+    if (P.selStage > maxStage) P.selStage = maxStage;
+    ensureDaily();
+
+    var bkSel = $('campaignBook'), bkHtml = '', bi;
+    for (bi = 0; bi < CAMPAIGN_BOOKS.length; bi++) {
+      var bk = CAMPAIGN_BOOKS[bi];
+      if (bk === 'custom' && !campaignOrder('custom').length) continue;
+      bkHtml += '<option value="' + bk + '">' + BANKS[bk].name + ' · ' + campaignTotalStages(bk) + ' 关</option>';
+    }
+    bkSel.innerHTML = bkHtml;
+    bkSel.value = campaignBook();
+
+    $('lvBadge').textContent = 'Lv.' + P.level;
+    $('rankName').textContent = rankName(P.level);
+    $('xpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%';
+    $('xpText').textContent = P.xp + ' / ' + xpNeed(P.level) + ' EXP';
+    $('pilotBox').title = 'Lv.' + P.level + ' ' + rankName(P.level) + ' · 点击查看等级档案与经验来源';
+    $('coreCount').textContent = fmtNum(P.cores || 0);
+
+    var today = dateStr(), sBox = $('streakBox');
+    sBox.classList.toggle('off', P.streak.last !== today);
+    sBox.classList.toggle('hot', P.streak.last === today && P.streak.n >= 3);
+    $('streakN').textContent = P.streak.n;
+    sBox.title = '连续 ' + (P.streak.n || 0) + ' 天 · 今日待复习 ' + dueStats().today + ' 词 · 点击查看打卡日历';
+
+    $('hBestStage').textContent = Math.min(totalSt, P.cleared) + ' / ' + totalSt + ' 关';
+    $('hTotal').textContent = fmtNum(P.totalScore);
+    $('hKills').textContent = fmtNum(P.kills);
+    var unlocked = 0, i;
+    for (i = 0; i < ACHS.length; i++) if (P.ach[ACHS[i].id]) unlocked++;
+    $('hAch').textContent = unlocked + '/' + ACHS.length;
+
+    var st = P.selStage, wrongN = countWrong(), playMode = P.settings.playMode;
+    $('selStage').textContent = st;
+    if ($('cfgSelStage')) $('cfgSelStage').textContent = st;
+    $('stageDiff').textContent = starStr(stageDiffStars(st));
+    if ($('cfgStageDiff')) $('cfgStageDiff').textContent = starStr(stageDiffStars(st));
+
+    var bk = campaignBook(), bkName = (BANKS[bk] && BANKS[bk].name) || '当前词书';
+    var chIdx = chapterOf(st), ci = chapterInfo(chIdx), stInCh = (st - 1) % CHAPTER_SIZE + 1;
+    var indepN = campaignStageWords(campaignBook(), st).length;
+    $('topSector').textContent = ci.title + ' · CH.' + (chIdx + 1 < 10 ? '0' : '') + (chIdx + 1);
+    $('heroChapter').textContent = 'CH.' + (chIdx + 1 < 10 ? '0' : '') + (chIdx + 1) + ' · ' + ci.title;
+    $('heroMissionCode').textContent = '// ' + (st < 10 ? '0' : '') + st;
+    $('heroBookLabel').textContent = bkName;
+
+    var titles = { stage: missionTitleFor(st), loop: '循环精学', endless: '无尽词潮', weekly: '每周挑战', god: '自由沙盒' };
+    $('heroTitle').textContent = titles[playMode] || missionTitleFor(st);
+    var objHtml = '';
+    if (playMode === 'god') {
+      $('stageGoalText').textContent = '上帝沙盒：无敌、冻结、调速、指定刷词与自由跳关，不写入正式进度。';
+      objHtml = '<span class="obj-chip"><b>∞</b> 自由调速</span><span class="obj-chip"><b>∞</b> 指定刷词</span><span class="obj-chip gold"><b>0</b> 进度风险</span>';
+    } else if (playMode === 'endless') {
+      $('stageGoalText').textContent = '敌机速度与密度持续攀升，每击毁 15 词进入新一波，看看你能守多久。';
+      objHtml = '<span class="obj-chip gold"><b>最佳</b> ' + fmtNum(P.endless.bestScore) + '</span><span class="obj-chip"><b>15 词</b> 一波</span><span class="obj-chip"><b>经验</b> 照常累积</span>';
+    } else if (playMode === 'weekly') {
+      var wr = P.weekly[weekKey()];
+      $('stageGoalText').textContent = weekKey() + ' 固定 30 词 × 2 遍，所有玩家同一词表，通关额外 +60 EXP。';
+      objHtml = '<span class="obj-chip gold"><b>本周</b> ' + (wr ? fmtNum(wr.bestScore) + ' 分' : '未挑战') + '</span><span class="obj-chip"><b>60 EXP</b> 通关加成</span>';
+    } else if (playMode === 'loop') {
+      $('stageGoalText').textContent = '只刷本关未掌握的词，每词连续拼对 ' + MASTERY_NEED + ' 次记为掌握，全部拿下才算完成。';
+      objHtml = '<span class="obj-chip"><b>3 连对</b> 记为掌握</span><span class="obj-chip"><b>' + indepN + ' 词</b> 本关词表</span><span class="obj-chip gold"><b>+40</b> 全掌握 EXP</span>';
+    } else {
+      $('stageGoalText').textContent = (P.review && wrongN ? '错词复习优先 · ' : '') + '本关 ' + indepN + ' 词复现 2 轮，最后击落「' + pickBossPreviewWord(st) + '」旗舰。';
+      objHtml = '<span class="obj-chip"><b>通关</b> 解锁下关</span><span class="obj-chip"><b>85%</b> 正确率加星</span><span class="obj-chip gold"><b>零掉命</b> 满星</span>';
+    }
+    $('heroObjectives').innerHTML = objHtml;
+
+    var best = P.stageStars[st] || 0, totalStars = 0, starK, bsHtml = '';
+    for (starK in P.stageStars) { if (P.stageStars.hasOwnProperty(starK)) totalStars += P.stageStars[starK] || 0; }
+    for (i = 0; i < 3; i++) bsHtml += '<i' + (i < best ? ' class="on"' : '') + '>★</i>';
+    $('stageBest').innerHTML = '<span class="eyebrow">本关最佳</span><span class="bstars">' + bsHtml + '</span>' +
+      '<button class="pv-link" id="openPreview" title="预习本关 ' + indepN + ' 个词">预习 ' + indepN + ' 词 ▸</button>';
+    $('stagePrev').disabled = st <= 1;
+    $('stageNext').disabled = st >= maxStage;
+    $('openLibFromHome').title = '词书管理 / 导入 / 错词本（' + wrongN + ' 词）' + (P.review ? ' · 错词复习已开启' : '');
+
+    var segBtns = $('modeSeg').querySelectorAll('button');
+    for (i = 0; i < segBtns.length; i++) {
+      var mode = segBtns[i].getAttribute('data-mode');
+      segBtns[i].classList.toggle('on', mode === P.settings.mode);
+      if (mode === 'listen') segBtns[i].disabled = !SPEECH_OK;
+    }
+    var pBtns = $('playSeg').querySelectorAll('button');
+    for (i = 0; i < pBtns.length; i++) pBtns[i].classList.toggle('on', pBtns[i].getAttribute('data-play') === playMode);
+    var hmBtns = $('homeModeGrid').querySelectorAll('[data-home-play]');
+    for (i = 0; i < hmBtns.length; i++) hmBtns[i].classList.toggle('on', hmBtns[i].getAttribute('data-home-play') === playMode);
+    $('homeEndlessBest').textContent = P.endless.bestScore ? '最佳 ' + fmtNum(P.endless.bestScore) + ' 分' : '每 15 词一波';
+    var wrNow = P.weekly[weekKey()];
+    $('homeWeeklyBest').textContent = wrNow ? '最佳 ' + fmtNum(wrNow.bestScore) + ' 分' : '固定 30 词 · 周奖励';
+
+    var secCh = chapterOf(st), secInfo = sectorStars(secCh), maxSecStars = secInfo.stages.length * 3;
+    $('sectorTitle').textContent = chapterInfo(secCh).title + ' · 航段推进';
+    $('sectorStarText').textContent = '★ ' + secInfo.stars + ' / ' + maxSecStars;
+    var secChests = sectorMilestones(secCh), claimable = 0, nextNeed = 0;
+    for (i = 0; i < secChests.length; i++) {
+      if (!secChests[i].claimed && secInfo.stars >= secChests[i].threshold) claimable++;
+      if (!nextNeed && !secChests[i].claimed) nextNeed = secChests[i].threshold;
+    }
+    var chestBtn = $('claimStarChest');
+    chestBtn.classList.toggle('ready', claimable > 0);
+    chestBtn.disabled = false;
+    chestBtn.textContent = claimable ? '开启补给 +' + claimable + ' 份' : (nextNeed ? '补给 ' + secInfo.stars + '/' + nextNeed + '★' : '补给已领完');
+    var snHtml = '';
+    for (i = 0; i < secInfo.stages.length; i++) {
+      var ss = secInfo.stages[i], lock = ss > maxStage, sst = P.stageStars[ss] || 0, stStars = '';
+      for (var si2 = 0; si2 < 3; si2++) stStars += '<i class="' + (si2 < sst ? 'on' : '') + '">★</i>';
+      snHtml += '<button class="sector-node' + (lock ? ' lock' : (ss <= P.cleared ? ' done' : ' cur')) + (ss === st ? ' cur' : '') + (ss % CHAPTER_SIZE === 0 ? ' boss-node' : '') + '" data-home-stage="' + ss + '" title="' + (lock ? '通关前一关解锁' : '选择第 ' + ss + ' 关') + '">' +
+        '<span class="sn-top"><span class="sn-num">' + (ss < 10 ? '0' : '') + ss + '</span><small>' + (lock ? '锁定' : (ss === st ? '当前' : (ss <= P.cleared ? '已通关' : '可出击'))) + '</small></span>' +
+        '<span class="sn-stars">' + stStars + '</span></button>';
+    }
+    $('sectorNodes').innerHTML = snHtml;
+
+    var dh = '', dc = '', doneN = 0;
+    for (i = 0; i < DAILY_TASKS.length; i++) {
+      var t = DAILY_TASKS[i], cur = Math.min(t.get(), t.goal), ok = P.daily.claimed[i] || cur >= t.goal;
+      if (ok) doneN++;
+      dh += '<div class="daily-item' + (ok ? ' done' : '') + '">' +
+        '<span class="txt">' + t.name + '</span>' +
+        '<div class="bar xs' + (ok ? ' teal' : '') + '"><i style="width:' + (cur / t.goal * 100) + '%"></i></div>' +
+        '<span class="prog">' + cur + '/' + t.goal + '</span>' +
+        '<span class="rw">+' + t.xp + ' EXP · +' + t.cores + ' 星核</span></div>';
+      dc += '<div class="dc-row' + (ok ? ' done' : '') + '"><span class="dc-name">' + t.name + '</span><div class="bar"><i style="width:' + (cur / t.goal * 100) + '%"></i></div><span class="dc-num">' + (ok ? '✓ ' : '') + cur + '/' + t.goal + '</span></div>';
+    }
+    var firstWon = !!(P.checkins[today] && P.checkins[today].win);
+    $('dailyBox').innerHTML = '<div class="daily-hero"><div class="daily-hero-top"><b>满勤补给进度</b><span>' + doneN + ' / 3</span></div>' +
+      '<p>全部完成开启满勤宝箱，额外获得 <b>30 星核</b>。今日首战通关再送 <b>+80 EXP · +40 星核</b>。</p>' +
+      '<div class="bar gold"><i style="width:' + (doneN / 3 * 100) + '%"></i></div></div>' + dh +
+      '<div class="daily-note">今日首战奖励：' + (firstWon ? '✓ 已领取' : '未完成（任意正式关卡通关即得）') + ' · 每日 0 点刷新任务。连续 3 天打卡另赠补签卡。</div>';
+    $('dailyCompact').innerHTML = dc;
+    $('dailyDoneBadge').textContent = doneN + '/3';
+    $('dailyTeaser').textContent = doneN + ' / 3 已完成';
+    $('dailyChestIcon').textContent = P.daily.fullReward ? '已开启' : (doneN === 3 ? '可开启' : '补给箱 ' + doneN + '/3');
+    $('dailyChestIcon').classList.toggle('ready', !!P.daily.fullReward);
+
+    var playName = { stage: '闯关', loop: '循环精学', god: '上帝模式', endless: '无尽模式', weekly: '周挑战' }[playMode] || '闯关';
+    var modeName = { word: '显示单词', listen: '听力挑战', meaning: '看义拼词' }[P.settings.mode] || '显示单词';
+    $('configSummary').textContent = bkName + ' · ' + playName + ' · ' + modeName;
+    var poolN = enabledPool().length;
+    $('startBtn').disabled = poolN === 0;
+    var launchLabels = { stage: '立即出击', loop: '开始精学', endless: '冲击无尽', weekly: '挑战本周', god: '进入沙盒' };
+    $('launchSub').textContent = playMode === 'weekly' ? 'WEEKLY · ' + weekKey() : (playMode === 'endless' ? 'ENDLESS · BEST ' + fmtNum(P.endless.bestScore) : 'STAGE ' + (st < 10 ? '0' : '') + st + ' · READY');
+    $('launchMain').textContent = poolN === 0 ? '请先选择词书' : (P.review && wrongN && (playMode === 'stage' || playMode === 'loop') ? '错词突袭' : (launchLabels[playMode] || '立即出击'));
+    $('heroSkinLabel').textContent = skinOf().name + '涂装';
+    $('stageDiff').style.display = (playMode === 'stage' || playMode === 'loop') ? '' : 'none';
+
+    var skins = allSkins(), nextSk = null;
+    for (i = 0; i < skins.length; i++) if (!isSkinUnlocked(skins[i]) && (!nextSk || skins[i].cost < nextSk.cost)) nextSk = skins[i];
+    if (nextSk) {
+      $('nextSkinName').textContent = nextSk.name;
+      $('skinGoalText').textContent = Math.min(P.cores, nextSk.cost) + ' / ' + nextSk.cost + ' 星核 · 或 Lv.' + nextSk.lv + ' 免费';
+      if (!$('skinGoalBar')) $('skinGoalText').insertAdjacentHTML('afterend', '<div class="bar xs" id="skinGoalBar" style="margin-top:5px"><i></i></div>');
+      $('skinGoalBar').firstElementChild.style.width = clamp(P.cores / Math.max(1, nextSk.cost) * 100, 0, 100) + '%';
+    } else {
+      $('nextSkinName').textContent = '全部涂装已集齐';
+      $('skinGoalText').textContent = '王牌机库满配 · 随时换涂装出击';
+      if ($('skinGoalBar')) $('skinGoalBar').firstElementChild.style.width = '100%';
+    }
+  }
+
+  function pickBossPreviewWord(stage) {
+    var words = campaignStageWords(campaignBook(), stage), best = '';
+    for (var i = 0; i < words.length; i++) if (words[i][0].length > best.length) best = words[i][0];
+    return best || 'flagship';
+  }
+
+  function setPlayMode(mode) {
+    P.settings.playMode = ['stage', 'loop', 'god', 'endless', 'weekly'].indexOf(mode) >= 0 ? mode : 'stage';
+    persist(); AudioSys.sfx('ui'); renderHome();
   }
 
   function renderBankChips() { renderHome(); }
@@ -2138,12 +2560,16 @@
     $('setMotion').textContent = '动效：' + (s.reduceMotion ? '减弱' : '标准');
     var sh = '';
     for (var i = 0; i < SKINS.length; i++) {
-      var sk = SKINS[i], locked = P.level < sk.lv, on = P.skin === sk.id;
+      var sk = SKINS[i], locked = !isSkinUnlocked(sk), on = P.skin === sk.id;
       sh += '<button class="sk-btn' + (on ? ' on' : '') + '" data-skin="' + sk.id + '"' + (locked ? ' disabled' : '') +
-        ' title="' + (locked ? 'Lv.' + sk.lv + ' 解锁' : sk.name) + '"><i style="background:' + sk.w2 + '"></i>' +
+        ' title="' + (locked ? 'Lv.' + sk.lv + ' 免费解锁，或到机库用星核提前解锁' : sk.name) + '"><i style="background:' + sk.c1 + '"></i>' +
         (locked ? 'Lv.' + sk.lv : sk.name) + '</button>';
     }
     $('skList').innerHTML = sh;
+    if (!$('skHangarLink')) {
+      $('skList').insertAdjacentHTML('afterend', '<button class="btn-ghost sm" id="skHangarLink" style="margin-top:8px">打开机库 · 预览全部 8 款涂装与星核解锁 ›</button>');
+      $('skHangarLink').addEventListener('click', openHangar);
+    }
     var th = '';
     for (i = 0; i < UI_THEMES.length; i++) {
       var ut = UI_THEMES[i], on = (P.settings.uiTheme || 'amber') === ut.id;
@@ -2185,12 +2611,17 @@
     try {
       var c = document.createElement('canvas');
       c.width = 720; c.height = 420;
-      var g = c.getContext('2d'), R = TH.rgb;
+      var g = c.getContext('2d'), R = '72,223,255';
       var bg = g.createLinearGradient(0, 0, 720, 420);
-      bg.addColorStop(0, '#111912'); bg.addColorStop(0.6, '#0b110d'); bg.addColorStop(1, '#070b09');
+      bg.addColorStop(0, '#0c1c34'); bg.addColorStop(0.6, '#071325'); bg.addColorStop(1, '#050c19');
       g.fillStyle = bg; g.fillRect(0, 0, 720, 420);
+      var bArt = getBattleArtImage();
+      if (bArt && bArt.complete && bArt.naturalWidth) {
+        var sc = Math.max(720 / bArt.naturalWidth, 420 / bArt.naturalHeight);
+        g.globalAlpha = 0.42; g.drawImage(bArt, (720 - bArt.naturalWidth * sc) / 2, (420 - bArt.naturalHeight * sc) / 2, bArt.naturalWidth * sc, bArt.naturalHeight * sc); g.globalAlpha = 1;
+      }
       var glow = g.createRadialGradient(120, 60, 0, 120, 60, 420);
-      glow.addColorStop(0, 'rgba(' + R + ',0.16)'); glow.addColorStop(1, 'rgba(' + R + ',0)');
+      glow.addColorStop(0, 'rgba(72,223,255,0.14)'); glow.addColorStop(1, 'rgba(72,223,255,0)');
       g.fillStyle = glow; g.fillRect(0, 0, 720, 420);
       // 远程警戒弧
       g.save();
@@ -2198,8 +2629,9 @@
       for (var ri = 0; ri < 4; ri++) { g.beginPath(); g.arc(640, 70, 36 + ri * 40, 0, 6.283); g.stroke(); }
       g.restore();
       // 外框 + 琥珀色顶条 + 角标
-      g.strokeStyle = 'rgba(236,231,214,0.22)'; g.lineWidth = 1; g.strokeRect(18.5, 18.5, 683, 383);
-      g.fillStyle = '#ffb03b'; g.fillRect(18, 18, 96, 4); g.fillRect(696, 394, 6, 6);
+      g.strokeStyle = 'rgba(110,220,255,0.28)'; g.lineWidth = 1; g.strokeRect(18.5, 18.5, 683, 383);
+      g.fillStyle = '#48dfff'; g.fillRect(18, 18, 112, 4); g.fillStyle = '#ffbe55'; g.fillRect(648, 18, 54, 4);
+      if (window.WS_SPRITES) WS_SPRITES.drawShip(g, 'player', 610, 96, 176, { skin: skinOf(), time: 1.4, angle: -0.06, overdrive: true });
 
       var mode = G.god ? 'GOD MODE' : (G.weekly ? 'WEEKLY ' + weekKey() :
         (G.endless ? 'ENDLESS · ' + Math.round(G.time) + 's' : (G.loop ? '循环精学' : 'STAGE ' + G.stage)));
@@ -2210,35 +2642,34 @@
       var acc = clear ? $('clrAcc').textContent : $('stAcc').textContent;
 
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      g.font = '700 12px ' + FONT_NUM; g.fillStyle = '#ffb03b';
+      g.font = '700 13px ' + FONT_NUM; g.fillStyle = '#5ee7ff';
       g.fillText('WORD STRIKE  //  拼词战机', 44, 62);
-      g.font = '800 30px ' + FONT_UI; g.fillStyle = '#ece7d6';
+      g.font = '800 29px ' + FONT_UI; g.fillStyle = '#f3faff';
       g.fillText(title, 44, 108);
-      g.font = '600 13px ' + FONT_NUM; g.fillStyle = '#a9b1a4';
+      g.font = '600 14px ' + FONT_NUM; g.fillStyle = '#9dbbd9';
       g.fillText(mode, 44, 134);
       if (clear) {
-        var stars = P.stageStars[G.stage] || 0;
-        g.font = '700 24px ' + FONT_UI; g.fillStyle = '#ffc857';
+        var stars = $('clrStars').querySelectorAll('.star.on').length;
+        g.font = '700 25px ' + FONT_UI; g.fillStyle = '#ffc857';
         g.fillText('★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars), 560, 104);
       }
       var cells = [['得分', score], ['击毁单词', kills], ['最高连击', combo], ['正确率', acc]];
       for (var i = 0; i < 4; i++) {
         var x = 44 + i * 160;
-        g.fillStyle = 'rgba(236,231,214,0.035)';
-        g.fillRect(x, 172, 146, 104);
-        g.strokeStyle = 'rgba(236,231,214,0.14)'; g.lineWidth = 1; g.strokeRect(x + 0.5, 172.5, 145, 103);
-        g.font = '600 12px ' + FONT_UI; g.fillStyle = '#8b9588';
+        rr(g, x, 172, 146, 104, 12); g.fillStyle = 'rgba(16,36,62,0.88)'; g.fill();
+        g.strokeStyle = 'rgba(110,210,255,0.2)'; g.lineWidth = 1; g.stroke();
+        g.font = '600 12px ' + FONT_UI; g.fillStyle = '#8aa8c9';
         g.fillText(cells[i][0], x + 16, 202);
-        g.font = '700 28px ' + FONT_NUM; g.fillStyle = i === 0 ? '#ffb03b' : '#ece7d6';
+        g.font = '700 30px ' + FONT_NUM; g.fillStyle = i === 0 ? '#5ee7ff' : '#f2f8ff';
         g.fillText(String(cells[i][1]), x + 16, 246);
       }
-      g.strokeStyle = 'rgba(236,231,214,0.14)';
+      g.strokeStyle = 'rgba(110,210,255,0.16)';
       g.beginPath(); g.moveTo(44, 310); g.lineTo(676, 310); g.stroke();
-      g.font = '600 15px ' + FONT_UI; g.fillStyle = '#ece7d6';
-      g.fillText('Lv.' + P.level + ' · ' + rankName(P.level), 44, 348);
-      g.font = '500 12px ' + FONT_NUM; g.fillStyle = '#8b9588';
+      g.font = '600 15px ' + FONT_UI; g.fillStyle = '#e8f5ff';
+      g.fillText('Lv.' + P.level + ' · ' + rankName(P.level) + '   ·   星核 ' + fmtNum(P.cores || 0), 44, 348);
+      g.font = '500 13px ' + FONT_NUM; g.fillStyle = '#809bb9';
       g.fillText(dateStr(), 44, 374);
-      g.textAlign = 'right'; g.fillStyle = 'rgba(' + R + ',0.85)';
+      g.textAlign = 'right'; g.fillStyle = 'rgba(120,232,255,0.9)';
       g.fillText('听音拼写 · 单词即敌人', 676, 360);
 
       var a = document.createElement('a');
@@ -2339,12 +2770,14 @@
     mechs: {}, jamLeft: 0, jamTimer: 0, silentLane: -1, silentT: 0, silentCd: 0,
     target: null, wrongFloat: null, player: { lane: 2, y: 0, targetY: 0 },
     listenMode: false, meaningMode: false, voiceOn: true, sfxOn: true, musicOn: true,
-    stars: [], exT: 0, demoTimer: 0, demoLaneT: 0
+    stars: [], exT: 0, demoTimer: 0, demoLaneT: 0,
+    skillCharge: 0, aegisHits: 0, aegisTime: 0, tacticalSlow: 0, shieldPulse: 0, invuln: 0,
+    coresEarned: 0, achUnlockedRun: [], skillReadyNotified: false
   };
 
   var canvas = $('game');
   var ctx = canvas.getContext('2d');
-  var DPR = 1, VS = 1, PIX = 1, SPD = 1;
+  var DPR = 1, VS = 1, PIX = 1, SPD = 1, compactField = false;
 
   // 星空预烘焙为 3 层视差位图，避免每帧 142 次 arc + 字符串拼色
   var starLayers = [];
@@ -2402,10 +2835,19 @@
       hudH = elHud.offsetHeight || 56;
       if (wasHidden) elHud.classList.add('hidden');
     }
+    var tpEl = $('touchPad'), padOpen = tpEl && !tpEl.classList.contains('hidden');
+    compactField = ch < 520 && cw > 640;
     var reserve = ch < 520 ? 86 : 104;
-    TOP = hudH / VS + 12;
+    if (padOpen || compactField) {
+      var baseB = padOpen ? ((tpEl.offsetHeight || 120) + 7) : 28;
+      var slotsH = compactField ? 32 : (cw <= 640 ? 42 : 51);
+      var meanH = P.settings.mode !== 'listen' ? (compactField ? 23 : 28) : 0;
+      reserve = baseB + slotsH + (meanH ? meanH + 6 : 6) + 10;
+    }
+    TOP = hudH / VS + (ch < 520 ? 8 : 14);
     BOT = H - reserve / VS;
-    if (BOT - TOP < 260) { BOT = TOP + 260; if (BOT > H) BOT = H; }
+    var minLaneSpan = compactField ? 165 : 260;
+    if (BOT - TOP < minLaneSpan) { BOT = TOP + minLaneSpan; if (BOT > H - 6) BOT = H - 6; }
     LANE_H = (BOT - TOP) / LANES;
     SPD = (W + 34 - BREACH_X) / 892;
 
@@ -2413,6 +2855,7 @@
     bgKey = '';
     laneGradKey = '';
     initStars();
+    if (typeof positionCombatDock === 'function') positionCombatDock();
   }
 
   function resetGame(stage, pool) {
@@ -2434,6 +2877,8 @@
     G.spawnTimer = 0.9; G.bossPhase = 'none'; G.pendingClear = 0;
     G.overdrive = 0; G.odFlash = 0; G.fieldSlow = 0; G.fieldPulse = 0; G.damageFlash = 0; G.wrongFlash = 0; G.shake = 0;
     G.noTargetT = 0;
+    G.skillCharge = 0; G.aegisHits = 0; G.aegisTime = 0; G.tacticalSlow = 0; G.shieldPulse = 0; G.invuln = 0;
+    G.coresEarned = 0; G.achUnlockedRun = []; G.skillReadyNotified = false;
     G.mechs = {
       twin: G.stage >= 3, escort: G.stage >= 7, jammer: G.stage >= 9,
       silent: G.stage >= 11, enhanced: G.stage >= 5 && G.stage % 5 === 0
@@ -2463,7 +2908,7 @@
     var best = null;
     for (var i = 0; i < G.enemies.length; i++) {
       var e = G.enemies[i];
-      if (e.lane === G.player.lane && (!best || e.x < best.x)) best = e;
+      if (e.lane === G.player.lane && e.x + e.w * 0.35 < W && (!best || e.x < best.x)) best = e;
     }
     return best;
   }
@@ -2494,15 +2939,15 @@
 
   var POS_TOKEN = /^[a-z]{1,5}\.$/;
   // 绘制"词性 + 释义"行：词性青色，其余灰色，整体居中
-  function drawMeaningLine(str, cx, y, baseColor) {
+  function drawMeaningLine(str, cx, y, baseColor, size) {
     var toks = String(str).split(' '), i;
-    ctx.font = '600 12px ' + FONT_UI;
+    ctx.font = '600 ' + (size || 11) + 'px ' + FONT_UI;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     var sp = ctx.measureText(' ').width, ws = [], total = 0;
     for (i = 0; i < toks.length; i++) { ws[i] = ctx.measureText(toks[i]).width; total += ws[i] + (i ? sp : 0); }
     var x = cx - total / 2;
     for (i = 0; i < toks.length; i++) {
-      ctx.fillStyle = POS_TOKEN.test(toks[i]) ? 'rgba(255,176,59,0.95)' : baseColor;
+      ctx.fillStyle = POS_TOKEN.test(toks[i]) ? '#ffc45c' : baseColor;
       ctx.fillText(toks[i], x, y);
       x += ws[i] + sp;
     }
@@ -2511,10 +2956,14 @@
   function enemyWidth(word, meaning, boss) {
     ctx.font = boss ? FONT_BOSS : FONT_WORD;
     var tw = ctx.measureText(word).width;
+    if (compactField) {
+      var cwCard = boss ? Math.max(150, Math.ceil(tw * 1.06) + 52) : Math.max(88, Math.ceil(tw * 1.06) + 34);
+      return cwCard + (boss ? 108 : 70);
+    }
     var mw = 0;
     if (meaning) { ctx.font = '500 11px ' + FONT_UI; mw = ctx.measureText(meaning).width; }
-    return boss ? Math.max(324, Math.ceil(tw) + 104, Math.ceil(mw) + 92)
-                : Math.max(126, Math.ceil(tw) + 58, Math.ceil(mw) + 56);
+    return boss ? Math.max(218, Math.ceil(tw * 1.06) + 78, Math.ceil(mw * 1.15) + 62)
+                : Math.max(124, Math.ceil(tw * 1.06) + 58, Math.ceil(mw * 1.12) + 56);
   }
 
   function spawnEnemy() {
@@ -2536,9 +2985,9 @@
     if (!pk) return;
     ctx.font = FONT_WORD;
     var e = {
-      word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 34,
+      word: pk[0], meaning: pk[1], bank: pk[2], lane: lane, x: W + 8,
       w: enemyWidth(pk[0], pk[1], false), h: 56, typed: 0, slow: 0, hitFlash: 0,
-      errs: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
+      errs: 0, errT: 0, popT: 0, popIdx: -1, wob: Math.random() * 6.28,
       speed: (G.endless ? stageSpeed(1) * (1 + 1.625 * (1 - Math.exp(-G.time / 120)))
         : (G.god ? stageSpeed(1) : stageSpeed(G.stage) * (G.loop ? Math.min(1.3, 1 + 0.05 * (G.round - 1)) : 1))) *
         G.godSpeed * (0.92 + Math.random() * 0.16)
@@ -2577,7 +3026,7 @@
       boss: true, word: pk[0], meaning: pk[1], lane: lane, x: W + 46,
       w: enemyWidth(pk[0], pk[1], true), h: 78, typed: 0, slow: 0, hitFlash: 0,
       shield: G.mechs.enhanced ? 3 : CFG.bossShield, shieldFlash: 0,
-      errs: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul * (G.mechs.enhanced ? 1.1 : 1)
+      errs: 0, errT: 0, popT: 0, popIdx: -1, wob: 0, speed: stageSpeed(G.stage) * CFG.bossSpeedMul * (G.mechs.enhanced ? 1.1 : 1)
     };
     G.enemies.push(e);
     G.banner = { text: '关卡旗舰来袭', sub: '长单词 ' + pk[0].length + ' 位 · 先破 ' + CFG.bossShield + ' 层护盾 · 击毁即通关', t: 0, kind: 'boss' };
@@ -2657,6 +3106,67 @@
     AudioSys.sfx('overdrive');
     addFloat(PLAYER_X + 96, G.player.y - 46, '超频 ×2', '#ffc857', 24, 30);
     pushImpact(PLAYER_X, G.player.y, 0.5, 110);
+    showComboCallout(0, '超频超载', 'OVERDRIVE · SCORE ×2');
+  }
+
+  var comboCalloutTimer = 0, lastSkillHint = 0;
+  function showComboCallout(combo, customTitle, customSub) {
+    var el = $('comboCallout');
+    if (!el) return;
+    var title = customTitle || (combo >= 50 ? '王牌领域' : (combo >= 30 ? '火力全开' : '节奏升温'));
+    var sub = customSub || ('COMBO ' + combo + ' · 继续保持');
+    el.innerHTML = esc(title) + '<small>' + esc(sub) + '</small>';
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(comboCalloutTimer);
+    comboCalloutTimer = setTimeout(function () { el.classList.remove('show'); }, 1450);
+  }
+
+  function activateSkill() {
+    if (G.state !== 'playing' || G.pendingClear > 0) return false;
+    if (G.skillCharge < 99.9) {
+      var now = performance.now();
+      if (now - lastSkillHint > 1200) {
+        lastSkillHint = now;
+        addFloat(PLAYER_X + 58, G.player.y - 48, '护盾充能 ' + Math.floor(G.skillCharge) + '%', '#8fdfff', 14, 30);
+      }
+      return false;
+    }
+    G.skillCharge = 0; G.aegisHits = 1; G.aegisTime = 12;
+    G.tacticalSlow = CFG.skillSlowTime; G.shieldPulse = 1;
+    G.skillReadyNotified = false;
+    if (!G.reduceMotion) G.shake = Math.max(G.shake, 8);
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      e.x += e.boss ? 38 : 82;
+      e.slow = Math.max(e.slow || 0, 1.6);
+    }
+    pushImpact(PLAYER_X + 20, G.player.y, 0.72, 300);
+    pushImpact(PLAYER_X + 20, G.player.y, 0.48, 170);
+    sparks(PLAYER_X + 36, G.player.y, '#6ef3ff', 26, 0);
+    addFloat(PLAYER_X + 100, G.player.y - 48, '护盾脉冲 · 展开', '#7ef3ff', 21, 26);
+    AudioSys.sfx('skill');
+    updateHUD(true);
+    return true;
+  }
+
+  function seedOpeningWave() {
+    if (G.god) return;
+    var lanes = [2, 1, 3], desired = [0.6, 0.78, 0.92];
+    for (var i = 0; i < lanes.length; i++) {
+      var pk = nextStageWord();
+      if (!pk) break;
+      var w = enemyWidth(pk[0], pk[1], false);
+      var x = Math.min(W * desired[i], W - w - 12);
+      G.enemies.push({
+        word: pk[0], meaning: pk[1], bank: pk[2], lane: lanes[i], x: x,
+        w: w, h: 56, typed: 0, slow: 0, hitFlash: 0, errs: 0, errT: 0, popT: 0, popIdx: -1,
+        wob: i * 2.1, speed: stageSpeed(G.stage) * (0.92 + i * 0.04)
+      });
+    }
+    G.spawnTimer = 1.6;
+    refreshTarget();
   }
 
   function typeChar(ch) {
@@ -2673,6 +3183,12 @@
       e.popT = 0.16; e.popIdx = e.typed - 1;
       G.lettersCorrect++;
       G.combo++;
+      G.skillCharge = Math.min(100, G.skillCharge + CFG.skillPerLetter + (G.combo >= 10 ? 0.8 : 0));
+      if (G.skillCharge >= 99.9 && !G.skillReadyNotified) {
+        G.skillReadyNotified = true;
+        AudioSys.sfx('star');
+        toast('护盾脉冲已充满 · 按 <b>Shift</b> 或点击右上护盾释放');
+      }
       if (G.combo > G.maxCombo) G.maxCombo = G.combo;
       e.hitFlash = 1;
       e.errT = 0;
@@ -2697,7 +3213,7 @@
       var ex = e.x + 14, ey = laneY(e.lane);
       // 连续字母沿敌机前缘依次错开，避免重叠成一团
       var stagger = (4 - ((e.typed - 1) % 5)) * 10;
-      G.tracers.push({ x1: PLAYER_X + 36, y1: G.player.y, x2: ex - stagger, y2: ey, t: 0, ch: ch.toUpperCase() });
+      G.tracers.push({ x1: PLAYER_X + 56, y1: G.player.y, x2: ex - stagger, y2: ey - (e.boss ? 10 : 10), t: 0, ch: ch.toUpperCase() });
       pushImpact(ex, ey, 0.22, 22);
       sparks(ex, ey, '#7dd3fc', 6);
       AudioSys.sfx('tick', G.combo);
@@ -2707,6 +3223,8 @@
       if (G.combo >= 10 && G.combo % 10 === 0) {
         addFloat(e.x + e.w / 2, ey - 56, 'COMBO ×' + G.combo, '#ffc857', 20, 24);
         AudioSys.sfx('combo');
+        showComboCallout(G.combo);
+        if (!G.god) addCores(G.combo % 30 === 0 ? 8 : 4);
       }
       if (G.combo > 0 && G.combo % CFG.odEvery === 0) triggerOverdrive();
       if (e.typed >= w.length) destroyEnemy(e);
@@ -2718,7 +3236,7 @@
       if (!G.reduceMotion) G.shake = Math.max(G.shake, 5);
       G.wrongFlash = 0.25;
       e.errT = 0.35;
-      if (G.wrongFloat) {
+      if (G.wrongFloat && G.floats.indexOf(G.wrongFloat) >= 0) {
         G.wrongFloat.x = PLAYER_X + 26; G.wrongFloat.y = G.player.y - 26; G.wrongFloat.life = 0.45;
       } else {
         G.wrongFloat = { x: PLAYER_X + 26, y: G.player.y - 26, text: '×', color: '#ff6b5e', size: 24, life: 0.45, max: 0.45, rise: 30 };
@@ -2772,9 +3290,10 @@
         G.roundMastered.push([e.word, e.meaning || '']);
       }
       P.kills++;
+      addCores(G.overdrive > 0 ? 2 : 1);
     }
     if (e.boss) {
-      P.bosses++;
+      if (!G.god) P.bosses++;
       G.stageBoss[e.word] = 1;
       if (!G.reduceMotion) G.shake = Math.max(G.shake, 20);
       G.hitstop = Math.max(G.hitstop, 0.09);
@@ -2789,6 +3308,7 @@
       G.overdrive = Math.max(G.overdrive, 2.0);
       AudioSys.sfx('bigboom');
       G.bossPhase = 'done';
+      if (!G.god) addCores(15);
       clearField();
       G.pendingClear = 1.05;
       updateHUD(true);
@@ -2827,6 +3347,22 @@
   function breach(e) {
     var idx = G.enemies.indexOf(e);
     if (idx >= 0) G.enemies.splice(idx, 1);
+    if (!G.god && G.aegisHits > 0) {
+      G.aegisHits = 0; G.aegisTime = 0; G.shieldPulse = 1; G.invuln = 0.9;
+      explosion(BREACH_X, laneY(e.lane), '#5ee7ff', 34, 1.1);
+      pushImpact(BREACH_X, laneY(e.lane), 0.55, 150);
+      addFloat(PLAYER_X + 86, G.player.y - 44, '护盾拦截 · 连击保留', '#8ef7ff', 18, 34);
+      AudioSys.sfx('intercept');
+      if (e.boss) { G.bossPhase = 'pending'; G.spawnTimer = 2.5; }
+      updateHUD(true); refreshTarget();
+      return;
+    }
+    if (!G.god && G.invuln > 0) {
+      e.x = BREACH_X + 115; e.slow = Math.max(e.slow || 0, 1.1);
+      G.enemies.push(e);
+      addFloat(BREACH_X + 40, laneY(e.lane) - 20, '无敌保护', '#a9dfff', 12, 24);
+      return;
+    }
     if (!G.god) {
       var st = P.words[e.word] || (P.words[e.word] = { k: 0, m: 0, s: 0 });
       st.m++;
@@ -2845,6 +3381,7 @@
     var loss = e.boss ? CFG.bossBreachLoss : 1;
     G.lives -= loss;
     G.combo = 0;
+    G.invuln = 0.95;
     if (!G.reduceMotion) G.shake = e.boss ? 26 : 16;
     G.damageFlash = 1;
     explosion(e.x + 16, laneY(e.lane), '#fb7185', e.boss ? 46 : 24, 1.2);
@@ -2909,6 +3446,14 @@
       }
     }
     if (G.overdrive > 0) G.overdrive = Math.max(0, G.overdrive - dt);
+    if (G.tacticalSlow > 0) G.tacticalSlow = Math.max(0, G.tacticalSlow - dt);
+    if (G.aegisTime > 0) {
+      G.aegisTime = Math.max(0, G.aegisTime - dt);
+      if (G.aegisTime === 0) G.aegisHits = 0;
+    }
+    if (G.shieldPulse > 0) G.shieldPulse = Math.max(0, G.shieldPulse - dt * 2);
+    if (G.invuln > 0) G.invuln = Math.max(0, G.invuln - dt);
+    if (G.skillCharge < 100) G.skillCharge = Math.min(100, G.skillCharge + dt * 1.6);
     if (G.fieldSlow > 0) G.fieldSlow = Math.max(0, G.fieldSlow - dt);
     if (G.fieldPulse > 0) G.fieldPulse = Math.max(0, G.fieldPulse - dt * 2.6);
     if (G.noTargetT > 0) G.noTargetT = Math.max(0, G.noTargetT - dt);
@@ -2928,7 +3473,7 @@
       spawnEnemy();
       var base = G.endless ? (0.8 + 1.8 * Math.exp(-G.time / 70))
         : (G.god ? Math.max(0.8, 2.6 / G.godSpeed)
-          : Math.max(1.45, CFG.baseSpawn - 0.85 * Math.log(1 + (G.stage - 1) / 4)));
+          : Math.max(1.3, CFG.baseSpawn - 0.72 * Math.log(1 + (G.stage - 1) / 4)));
       if (G.bossPhase === 'active') base *= (G.mechs.escort ? 1.15 : CFG.bossSpawnMul);
       G.spawnTimer = base * (0.85 + Math.random() * 0.3);
     }
@@ -2942,7 +3487,7 @@
       if (e.shieldFlash > 0) e.shieldFlash = Math.max(0, e.shieldFlash - dt * 3);
       if (e.popT > 0) e.popT = Math.max(0, e.popT - dt);
       if (e.errT > 0) e.errT = Math.max(0, e.errT - dt);
-      var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul;
+      var m = (e.slow > 0 ? 0.28 : 1) * (e === G.target ? 1 : fieldMul) * odMul * (G.tacticalSlow > 0 ? 0.48 : 1);
       if (!G.godFreeze) e.x -= e.speed * m * dt;
       if (e.x <= BREACH_X) breach(e);
     }
@@ -3096,6 +3641,7 @@
     updateHUD(true);
     if (mastered >= G.goal) { finishLoop(false); return; }
     G.state = 'round';
+    syncTouchPadVisibility();
     stopSpeech(); AudioSys.musicStop();
     $('rdRound').textContent = G.round;
     $('rdTxt').textContent = mastered + ' / ' + G.goal + ' 已掌握';
@@ -3168,7 +3714,7 @@
   function rgba(a, al) { return 'rgba(' + a[0] + ',' + a[1] + ',' + a[2] + ',' + al + ')'; }
 
   // 静态背景按「尺寸 + 章节主题」烘焙：墨黑底 + 章节色调 + 远程警戒弧 + 底部甲板
-  function bakeScene() {
+  function bakeSceneLegacy() {
     var key = [Math.round(W), Math.round(H), PIX.toFixed(2), Math.round(BOT), Math.round(TOP), TH.name].join('|');
     if (key === bgKey) return;
     bgKey = key;
@@ -3216,6 +3762,66 @@
     sl2.addColorStop(0, 'rgba(' + rgb + ',0)'); sl2.addColorStop(0.5, 'rgba(' + rgb + ',0.42)'); sl2.addColorStop(1, 'rgba(' + rgb + ',0)');
     g.fillStyle = sl2; g.fillRect(0, BOT, W, 1);
   }
+  var battleArtImg = null;
+  function getBattleArtImage() {
+    if (!battleArtImg) {
+      battleArtImg = new Image();
+      battleArtImg.onload = function () { bgKey = ''; };
+      battleArtImg.src = (window.__WS_ART && window.__WS_ART.battle) || '';
+    }
+    return battleArtImg;
+  }
+  function bakeScene() {
+    var art = getBattleArtImage(), artReady = art && art.complete && art.naturalWidth > 0;
+    var key = [Math.round(W), Math.round(H), PIX.toFixed(2), Math.round(BOT), Math.round(TOP), TH.name, artReady ? 1 : 0].join('|');
+    if (key === bgKey) return;
+    bgKey = key;
+    bgCanvas.width = Math.max(1, Math.round(W * PIX));
+    bgCanvas.height = Math.max(1, Math.round(H * PIX));
+    var g = bgCtx, R = Math.max(W, H), rgb = TH.rgb, rgb2 = TH.rgb2;
+    g.setTransform(PIX, 0, 0, PIX, 0, 0);
+    g.fillStyle = '#050c19'; g.fillRect(0, 0, W, H);
+    if (artReady) {
+      var iw = art.naturalWidth, ih = art.naturalHeight, sc = Math.max(W / iw, H / ih);
+      var dw = iw * sc, dh = ih * sc;
+      g.drawImage(art, (W - dw) * 0.5, (H - dh) * 0.46, dw, dh);
+      g.fillStyle = 'rgba(3, 9, 20, 0.2)'; g.fillRect(0, 0, W, H);
+    } else {
+      var fb = g.createLinearGradient(0, 0, W, H);
+      fb.addColorStop(0, '#071426'); fb.addColorStop(0.55, '#061020'); fb.addColorStop(1, '#0b1629');
+      g.fillStyle = fb; g.fillRect(0, 0, W, H);
+    }
+
+    var a1 = g.createRadialGradient(W * 0.82, H * 0.2, 0, W * 0.82, H * 0.2, R * 0.62);
+    a1.addColorStop(0, 'rgba(' + rgb + ',0.12)'); a1.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = a1; g.fillRect(0, 0, W, H);
+    var a2 = g.createRadialGradient(W * 0.16, H * 0.82, 0, W * 0.16, H * 0.82, R * 0.55);
+    a2.addColorStop(0, 'rgba(' + rgb2 + ',0.11)'); a2.addColorStop(1, 'rgba(' + rgb2 + ',0)');
+    g.fillStyle = a2; g.fillRect(0, 0, W, H);
+
+    g.save();
+    g.strokeStyle = 'rgba(112, 200, 255, 0.024)'; g.lineWidth = 1;
+    for (var gx = 0; gx < W; gx += 64) { g.beginPath(); g.moveTo(gx, TOP); g.lineTo(gx, BOT); g.stroke(); }
+    for (var gy = TOP; gy < BOT; gy += 64) { g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); }
+    g.strokeStyle = 'rgba(' + rgb + ',0.065)'; g.setLineDash([4, 10]);
+    var rcx = W + 50, rcy = (TOP + BOT) * 0.5;
+    for (var ri = 0; ri < 4; ri++) { g.beginPath(); g.arc(rcx, rcy, 240 + ri * 145, Math.PI * 0.6, Math.PI * 1.4); g.stroke(); }
+    g.restore();
+
+    var vg = g.createRadialGradient(W * 0.5, H * 0.48, R * 0.25, W * 0.5, H * 0.5, R * 0.78);
+    vg.addColorStop(0, 'rgba(2,7,16,0)'); vg.addColorStop(1, 'rgba(2,7,16,0.52)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+
+    if (H - BOT > 4) {
+      var deck = g.createLinearGradient(0, BOT, 0, H);
+      deck.addColorStop(0, 'rgba(7, 20, 38, 0.86)'); deck.addColorStop(1, 'rgba(4, 10, 22, 0.98)');
+      g.fillStyle = deck; g.fillRect(0, BOT, W, H - BOT);
+      var hl = g.createLinearGradient(0, 0, W, 0);
+      hl.addColorStop(0, 'rgba(' + rgb + ',0.1)'); hl.addColorStop(0.5, 'rgba(' + rgb + ',0.55)'); hl.addColorStop(1, 'rgba(' + rgb + ',0.1)');
+      g.fillStyle = hl; g.fillRect(0, BOT, W, 1.5);
+    }
+  }
+
   function drawBg() {
     bakeScene();
     ctx.drawImage(bgCanvas, 0, 0, W, H);
@@ -3261,7 +3867,7 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawLanes() {
+  function drawLanesLegacy() {
     var lane = G.player.lane;
     var y0 = TOP + lane * LANE_H;
     var gk = [Math.round(W), Math.round(H), TOP.toFixed(1), BOT.toFixed(1), LANE_H.toFixed(1), TH.name].join('|');
@@ -3334,6 +3940,77 @@
     for (var tx = 40; tx < W; tx += 40) ctx.fillRect(tx, BOT + 1, 1, 3);
   }
 
+  function drawLanes() {
+    var lane = G.player.lane, y0 = TOP + lane * LANE_H, rgb = TH.rgb, i;
+    for (i = 0; i < LANES; i++) {
+      var ly = TOP + i * LANE_H;
+      if (i !== lane) {
+        ctx.fillStyle = i % 2 ? 'rgba(8, 20, 38, 0.12)' : 'rgba(8, 20, 38, 0.03)';
+        ctx.fillRect(0, ly, W, LANE_H);
+      }
+    }
+    var ag = ctx.createLinearGradient(0, y0, 0, y0 + LANE_H);
+    ag.addColorStop(0, 'rgba(' + rgb + ',0.02)');
+    ag.addColorStop(0.5, 'rgba(' + rgb + ',0.12)');
+    ag.addColorStop(1, 'rgba(' + rgb + ',0.02)');
+    ctx.fillStyle = ag; ctx.fillRect(0, y0, W, LANE_H);
+
+    ctx.save();
+    for (i = 1; i < LANES; i++) {
+      var yy = TOP + i * LANE_H;
+      ctx.strokeStyle = i === lane || i - 1 === lane ? 'rgba(' + rgb + ',0.26)' : 'rgba(145, 204, 255, 0.09)';
+      ctx.lineWidth = i === lane || i - 1 === lane ? 1.2 : 1;
+      ctx.setLineDash(i === lane || i - 1 === lane ? [] : [3, 9]);
+      ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(' + rgb + ',0.42)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, y0 + LANE_H); ctx.lineTo(W, y0 + LANE_H); ctx.stroke();
+    ctx.fillStyle = '#58e7ff'; ctx.fillRect(0, y0 + 8, 3, LANE_H - 16);
+    ctx.restore();
+
+    // Defense forcefield line: readable protection boundary ahead of player nose.
+    var fx = BREACH_X, fg = ctx.createLinearGradient(fx - 14, 0, fx + 16, 0);
+    fg.addColorStop(0, 'rgba(72,223,255,0)'); fg.addColorStop(0.5, 'rgba(72,223,255,0.1)'); fg.addColorStop(1, 'rgba(72,223,255,0)');
+    ctx.fillStyle = fg; ctx.fillRect(fx - 14, TOP, 30, BOT - TOP);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(92,228,255,0.38)'; ctx.lineWidth = 1.3; ctx.setLineDash([5, 8]); ctx.lineDashOffset = G.time * 18;
+    ctx.beginPath(); ctx.moveTo(fx, TOP); ctx.lineTo(fx, BOT); ctx.stroke();
+    ctx.restore();
+    for (i = 0; i < LANES; i++) {
+      var cy = laneY(i), silent = (i === G.silentLane && G.silentT > 0);
+      ctx.save();
+      rr(ctx, 10, cy - 12, 28, 24, 7);
+      ctx.fillStyle = i === lane ? 'rgba(72,223,255,0.22)' : 'rgba(9,24,43,0.78)';
+      ctx.fill();
+      ctx.strokeStyle = silent ? 'rgba(182,140,255,0.65)' : (i === lane ? 'rgba(100,236,255,0.75)' : 'rgba(125,196,255,0.18)');
+      ctx.lineWidth = 1; ctx.stroke();
+      ctx.font = '700 13px ' + FONT_NUM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = silent ? '#c9a9ff' : (i === lane ? '#a7f4ff' : '#7694b5');
+      ctx.fillText(silent ? '静' : '0' + (i + 1), 24, cy + 0.5);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(92,228,255,0.46)';
+      ctx.beginPath(); ctx.moveTo(fx - 3, cy); ctx.lineTo(fx, cy - 4); ctx.lineTo(fx + 3, cy); ctx.lineTo(fx, cy + 4); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(90,205,255,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, BOT + 0.5); ctx.lineTo(W, BOT + 0.5); ctx.stroke();
+  }
+
+  function drawTargetingLink() {
+    var t = G.target;
+    if (!t || G.state !== 'playing' || G.enemies.indexOf(t) < 0) return;
+    var x1 = PLAYER_X + 56, y1 = G.player.y;
+    var x2 = t.x + t.w * 0.18, y2 = laneY(t.lane) - (t.boss ? 14 : 15);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(94, 231, 255, 0.22)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 9]); ctx.lineDashOffset = -G.time * 65;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 - 12, x2, y2); ctx.stroke();
+    ctx.setLineDash([]);
+    var p = (G.time * 2.8) % 1, ix = x1 + (x2 - x1) * p, iy = y1 + (y2 - y1) * p;
+    ctx.fillStyle = 'rgba(156, 246, 255, 0.7)'; ctx.beginPath(); ctx.arc(ix, iy, 2, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
   function drawEdgeDanger() {
     if (G.state !== 'playing') return;
     var minX = 1e9, i;
@@ -3380,7 +4057,7 @@
     ctx.closePath();
   }
 
-  function drawEnemy(e) {
+  function drawEnemyLegacy(e) {
     var half = e.h / 2;
     var t = G.time;
     var bob = Math.sin(t * 1.6 + e.wob) * (e.boss ? 1.4 : 2.2);
@@ -3631,12 +4308,168 @@
     }
   }
 
+  function cutPanel(g, x, y, w, h, cut) {
+    cut = cut || 7;
+    g.beginPath();
+    g.moveTo(x + cut, y); g.lineTo(x + w - cut, y); g.lineTo(x + w, y + cut);
+    g.lineTo(x + w, y + h - cut); g.lineTo(x + w - cut, y + h); g.lineTo(x + cut, y + h);
+    g.lineTo(x, y + h - cut); g.lineTo(x, y + cut); g.closePath();
+  }
+
+  function drawEnemy(e) {
+    if (!window.WS_SPRITES) return;
+    var t = G.time, lane = e.lane;
+    var bob = Math.sin(t * 1.7 + e.wob) * (e.boss ? 1.1 : 1.8);
+    var y = laneY(lane) + bob, x = e.x, w = e.w;
+    var shakeX = e.errT > 0 ? Math.sin(t * 92) * 2.4 * (e.errT / 0.35) : 0;
+    x += shakeX;
+    var cx = x + w / 2, danger = clamp(1 - (e.x - BREACH_X) / 430, 0, 1);
+    var isTarget = e === G.target && G.state !== 'menu';
+    var slowed = e.slow > 0 || G.tacticalSlow > 0 || (G.fieldSlow > 0 && !isTarget && G.state === 'playing');
+    var room = LANE_H >= 125;
+    var compact = compactField;
+    var shipW = compact ? (e.boss ? clamp(LANE_H * 1.65, 96, 150) : clamp(LANE_H * 1.05, 56, 90)) : (e.boss ? (room ? clamp(LANE_H * 1.65, 210, 280) : clamp(LANE_H * 2.35, 196, 236))
+                        : (room ? clamp(LANE_H * 1.05, 106, 136) : clamp(LANE_H * 1.12, 88, 118)));
+    var shipH = shipW * (e.boss ? 0.397 : 0.612);
+    var shipAllow = compact ? (e.boss ? 108 : 70) : 0;
+    var shipCx = compact ? (x + shipW * 0.42) : cx;
+    var shipY = compact ? (y - 1) : (e.boss ? y - (room ? 28 : 25) : y - (room ? 23 : LANE_H * 0.165));
+    var cardH = compact ? (e.boss ? 32 : 28) : (e.boss ? 40 : (room ? 42 : 35));
+    var cardTop = compact ? (y - cardH / 2) : (e.boss ? y + (room ? 18 : 16) : y + (room ? 17 : LANE_H * 0.075));
+    var cardW = compact ? Math.max(84, w - shipAllow) : (e.boss ? Math.min(264, Math.max(196, w)) : Math.max(116, w + 4));
+    var cardLeft0 = compact ? (x + shipAllow - 8) : (cx - cardW / 2);
+    cx = cardLeft0 + cardW / 2;
+    var topBound = Math.min(shipY - shipH * 0.44, cardTop), botBound = cardTop + cardH;
+    var col = e.boss ? [255, 198, 88] : (e.jammer ? [188, 132, 255] : [92, 220, 255]);
+    col = mixA(col, RGB_RED, danger * 0.72);
+    if (e.errT > 0) col = RGB_RED;
+    else if (isTarget && danger < 0.45) col = [92, 231, 255];
+    var colStr = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',';
+
+    if (danger > 0.5 && G.state === 'playing') {
+      var da = (danger - 0.5) * 0.8 * (0.65 + 0.35 * Math.sin(t * 10));
+      ctx.save();
+      var dg = ctx.createRadialGradient(cx, y, 0, cx, y, cardW * 0.65);
+      dg.addColorStop(0, 'rgba(255,70,96,' + (da * 0.18).toFixed(3) + ')'); dg.addColorStop(1, 'rgba(255,70,96,0)');
+      ctx.fillStyle = dg; ctx.fillRect(cx - cardW, y - LANE_H, cardW * 2, LANE_H * 2);
+      ctx.restore();
+    }
+
+    // Engine lock-on halo under each hostile craft.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var ug = ctx.createRadialGradient(cx, shipY + shipH * 0.2, 0, cx, shipY + shipH * 0.2, shipW * 0.6);
+    ug.addColorStop(0, colStr + (isTarget ? '0.17)' : '0.08)')); ug.addColorStop(1, colStr + '0)');
+    ctx.fillStyle = ug; ctx.fillRect(cx - shipW * 0.7, shipY - shipW * 0.5, shipW * 1.4, shipW);
+    ctx.restore();
+
+    WS_SPRITES.drawShip(ctx, e.boss ? 'boss' : 'enemy', shipCx, shipY, shipW, {
+      time: t, angle: Math.sin(t * 1.9 + e.wob) * 0.018,
+      variant: e.jammer ? 'jammer' : (e.boss && G.mechs.enhanced ? 'eliteBoss' : 'base'),
+      jammer: !!e.jammer, flash: e.hitFlash || 0, slow: slowed, shield: e.shield || 0,
+      shieldFlash: e.shieldFlash || 0
+    });
+
+    // Holographic word plate overlapping lower fuselage.
+    var cardLeft = cardLeft0;
+    ctx.save();
+    if (isTarget) {
+      cutPanel(ctx, cardLeft - 2, cardTop - 2, cardW + 4, cardH + 4, 8);
+      ctx.strokeStyle = colStr + (0.1 + 0.08 * Math.sin(t * 7)).toFixed(3) + ')'; ctx.lineWidth = 5; ctx.stroke();
+    }
+    cutPanel(ctx, cardLeft, cardTop, cardW, cardH, 7);
+    var cg = ctx.createLinearGradient(0, cardTop, 0, cardTop + cardH);
+    cg.addColorStop(0, isTarget ? 'rgba(12, 33, 57, 0.96)' : 'rgba(9, 22, 41, 0.94)');
+    cg.addColorStop(1, 'rgba(5, 14, 28, 0.97)');
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = colStr + (isTarget ? '0.82' : (danger > 0.5 ? '0.6' : '0.28')) + ')';
+    ctx.lineWidth = isTarget ? 1.5 : 1; ctx.stroke();
+
+    ctx.fillStyle = colStr + (isTarget ? '0.95' : '0.55') + ')';
+    ctx.fillRect(cardLeft + 10, cardTop, Math.min(34, cardW * 0.2), 2);
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cardLeft + 5, cardTop, cardW - 10, cardH - 3); ctx.clip();
+    ctx.font = e.boss ? FONT_BOSS : FONT_WORD;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    var ww = e.word, cw = [], total = 0, j;
+    for (j = 0; j < ww.length; j++) { cw[j] = ctx.measureText(ww.charAt(j)).width + (e.boss ? 1.2 : 0.8); total += cw[j]; }
+    var x0 = cx - total / 2;
+    var showMean = !compact && e.meaning && P.settings.mode !== 'listen';
+    var baseY = cardTop + (showMean ? (e.boss ? 22.5 : (room ? 21 : 18.5)) : cardH * 0.69);
+    for (j = 0; j < ww.length; j++) {
+      var ch = ww.charAt(j), lx = x0 + cw[j] / 2;
+      if (G.listenMode && j >= e.typed) {
+        ctx.fillStyle = 'rgba(145, 196, 236, 0.48)';
+        ctx.fillText('·', lx, baseY);
+      } else {
+        if (j < e.typed) ctx.fillStyle = '#58f0c2';
+        else if (j === e.typed && isTarget) ctx.fillStyle = e.errT > 0 ? '#ff778c' : '#ffffff';
+        else ctx.fillStyle = isTarget ? 'rgba(226, 243, 255, 0.94)' : 'rgba(209, 226, 245, 0.84)';
+        if (j === e.popIdx && e.popT > 0) {
+          var k2 = 1 + 0.45 * (e.popT / 0.16);
+          ctx.save(); ctx.translate(lx, baseY); ctx.scale(k2, k2); ctx.fillText(ch, 0, 0); ctx.restore();
+        } else ctx.fillText(ch, lx, baseY);
+      }
+      if (j === e.typed && isTarget) {
+        ctx.fillStyle = e.errT > 0 ? '#ff627c' : '#5ee7ff';
+        ctx.fillRect(lx - cw[j] * 0.32, baseY + 3, cw[j] * 0.64, 2);
+      }
+      x0 += cw[j];
+    }
+    if (showMean) {
+      drawMeaningLine(e.meaning, cx, cardTop + (e.boss ? 34.5 : (room ? 34 : 29.5)), 'rgba(176, 204, 231, 0.88)', e.boss ? 10.5 : (room ? 10.5 : 9.5));
+    }
+    ctx.restore();
+
+    var prog = e.typed / Math.max(1, ww.length);
+    if (prog > 0) {
+      ctx.fillStyle = e.boss && e.shield > 0 ? '#ffd064' : '#58f0c2';
+      ctx.fillRect(cardLeft + 7, cardTop + cardH - 2, (cardW - 14) * prog, 2);
+    }
+    if (e.boss && e.shield > 0) {
+      for (var d = 0; d < e.shield; d++) {
+        var px = cardLeft + cardW - 9 - d * 10, py = cardTop + 5;
+        ctx.fillStyle = '#ffd064'; ctx.beginPath(); ctx.arc(px, py, 2.4, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    if (!compact && G.state !== 'menu' && ((G.reviewSet && G.reviewSet[e.word]) || e.jammer)) {
+      var tag = e.jammer ? '干扰机' : (e.boss ? (e.shield > 0 ? '护盾 ×' + e.shield : '旗舰') : '复习');
+      ctx.font = '700 10px ' + FONT_UI;
+      var tw = ctx.measureText(tag).width + 12, tx = cx - tw / 2, ty = topBound - 17;
+      rr(ctx, tx, ty, tw, 15, 5);
+      ctx.fillStyle = e.jammer ? 'rgba(57, 32, 96, 0.9)' : (e.boss ? 'rgba(61, 43, 13, 0.92)' : 'rgba(14, 63, 56, 0.9)'); ctx.fill();
+      ctx.fillStyle = e.jammer ? '#d6b8ff' : (e.boss ? '#ffd576' : '#8cf7d7');
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, cx, ty + 7.5);
+    }
+
+    if (isTarget) {
+      var brLeft = compact ? Math.min(shipCx - shipW * 0.5, cardLeft) : cardLeft;
+      var brRight = compact ? cardLeft + cardW : cardLeft + cardW;
+      var bw = compact ? (brRight - brLeft + 12) : Math.max(cardW, shipW * 0.86) + 16, bh = botBound - topBound + 10;
+      drawBrackets((brLeft + brRight) / 2, (topBound + botBound) / 2, bw, bh, e.errT > 0 ? '#ff627c' : '#5ee7ff', 0.65 + 0.3 * Math.sin(t * 8));
+    }
+    if (danger > 0.62 && G.state === 'playing') {
+      var wx = (cardLeft + cardW) + 10, wy = cardTop + cardH * 0.5;
+      if (wx < W - 5) {
+        ctx.save();
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 11);
+        ctx.fillStyle = '#ff5f7a';
+        ctx.beginPath(); ctx.moveTo(wx, wy - 6); ctx.lineTo(wx + 5.5, wy + 5); ctx.lineTo(wx - 5.5, wy + 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   function drawEnemies() {
-    for (var i = 0; i < G.enemies.length; i++) drawEnemy(G.enemies[i]);
+    for (var i = 0; i < G.enemies.length; i++) if (!G.enemies[i].boss) drawEnemy(G.enemies[i]);
+    for (i = 0; i < G.enemies.length; i++) if (G.enemies[i].boss) drawEnemy(G.enemies[i]);
     ctx.textAlign = 'left';
   }
 
-  function drawTracers() {
+  function drawTracersLegacy() {
     for (var i = 0; i < G.tracers.length; i++) {
       var tr = G.tracers[i], k = tr.t / TRACER_LIFE;
       var a = Math.max(0, 1 - k);
@@ -3694,6 +4527,53 @@
     }
   }
 
+  function drawTracers() {
+    var od = G.overdrive > 0;
+    for (var i = 0; i < G.tracers.length; i++) {
+      var tr = G.tracers[i], k = tr.t / TRACER_LIFE, a = Math.max(0, 1 - k);
+      var dx = tr.x2 - tr.x1, dy = tr.y2 - tr.y1, len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ux = dx / len, uy = dy / len;
+      var fly = Math.min(1, tr.t / TRACER_FLY), hold = Math.max(0, (tr.t - TRACER_FLY) / (TRACER_LIFE - TRACER_FLY));
+      var p = 1 - Math.pow(1 - fly, 2), bx = tr.x1 + dx * p, by = tr.y1 + dy * p - hold * 7;
+      var trail = Math.min(len * p, 64 + fly * 74) * (1 - hold), tx = bx - ux * trail, ty = by - uy * trail;
+      ctx.save(); ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = od ? 'rgba(255,192,72,' + (0.22 * a).toFixed(3) + ')' : 'rgba(62,224,255,' + (0.24 * a).toFixed(3) + ')';
+      ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
+      var lg = ctx.createLinearGradient(tx, ty, bx, by);
+      lg.addColorStop(0, 'rgba(0,0,0,0)');
+      lg.addColorStop(0.55, od ? 'rgba(255,203,98,' + (0.85 * a).toFixed(3) + ')' : 'rgba(86,229,255,' + (0.85 * a).toFixed(3) + ')');
+      lg.addColorStop(1, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+      ctx.strokeStyle = lg; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
+      var orb = ctx.createRadialGradient(bx, by, 0, bx, by, 18);
+      orb.addColorStop(0, 'rgba(255,255,255,' + (0.5 * a).toFixed(3) + ')');
+      orb.addColorStop(1, 'rgba(72,223,255,0)');
+      ctx.fillStyle = orb; ctx.beginPath(); ctx.arc(bx, by, 18, 0, 6.283); ctx.fill();
+      if (tr.t < 0.065) {
+        var ma = 1 - tr.t / 0.065;
+        ctx.strokeStyle = 'rgba(165,248,255,' + (0.85 * ma).toFixed(3) + ')'; ctx.lineWidth = 2.2;
+        for (var s = 0; s < 5; s++) {
+          var ang = (s - 2) * 0.34, ml = 12 + ma * 18;
+          ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x1 + Math.cos(ang) * ml, tr.y1 + Math.sin(ang) * ml); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      if (tr.ch) {
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = od ? 'rgba(255,205,95,' + (0.8 * (1 - hold)).toFixed(3) + ')' : 'rgba(98,235,255,' + (0.85 * (1 - hold)).toFixed(3) + ')';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(bx, by, 11 - hold * 3, 0, 6.283); ctx.stroke();
+        ctx.font = '800 ' + (23 + hold * 3).toFixed(1) + 'px "Barlow Condensed","Bahnschrift",sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3, 20, 36,' + (0.88 * a).toFixed(3) + ')';
+        ctx.strokeText(tr.ch, bx, by - 1);
+        ctx.fillStyle = od ? '#fff0be' : '#e9fcff'; ctx.fillText(tr.ch, bx, by - 1);
+        ctx.restore();
+      }
+    }
+    ctx.textAlign = 'left';
+  }
+
   function drawImpacts() {
     for (var i = 0; i < G.impacts.length; i++) {
       var im = G.impacts[i], p = im.t / im.max, a = Math.max(0, 1 - p);
@@ -3711,26 +4591,80 @@
   }
 
   var SKINS = [
-    { id: 'sky', name: '苍穹蓝', lv: 1, w1: '#9fc3d6', w2: '#5f8aa3', w3: '#2c4a5c',
+    { id: 'sky', name: '苍穹蓝', lv: 1, cost: 0, ch: 0.53, ah: 0.09,
+      c1: '#58e4ff', c2: '#ffb84d', desc: '原版经典涂装：珍珠白陶瓷装甲、苍蓝座舱与琥珀双发尾焰。',
+      w1: '#9fc3d6', w2: '#5f8aa3', w3: '#2c4a5c',
       wh1: '#b9d6e4', wh2: '#7fa8bd', wh3: '#3a5d70', line1: 'rgba(236,231,214,0.45)', line2: 'rgba(236,231,214,0.5)',
       body: ['#f2eddc', '#d6cfb8', '#a59f8a', '#5f6158'], nose: ['#f3e3b8', '#d9a441', '#8a5a12'], cock: ['#e3f2e9', '#8fbfa8', '#22453a'] },
-    { id: 'ember', name: '熔岩金', lv: 5, w1: '#ffcf6b', w2: '#e08a1e', w3: '#7c3f0c',
+    { id: 'ember', name: '熔岩金', lv: 5, cost: 120, ch: 0.1, ah: 0.03, stripe: '#ff7f32', stripe2: '#3a2220',
+      flame: 'rgba(255,118,45,0.84)', glow: '255,135,55', wake: '255,150,70',
+      c1: '#ffb938', c2: '#ff5c3d', desc: '干净白瓷机身配赤金机翼拉花、琥珀座舱与熔岩尾焰。',
+      w1: '#ffcf6b', w2: '#e08a1e', w3: '#7c3f0c',
       wh1: '#ffe1a1', wh2: '#f0a43a', wh3: '#8f4d12', line1: 'rgba(255,236,190,0.55)', line2: 'rgba(255,236,190,0.6)',
       body: ['#fff8e6', '#efe1bf', '#c9a970', '#6e5628'], nose: ['#ffe0b0', '#ff8a3c', '#a13a12'], cock: ['#f6f0cf', '#e3b84a', '#7a5a12'] },
-    { id: 'nebula', name: '星云紫', lv: 10, w1: '#cbb4e6', w2: '#8f73ad', w3: '#493862',
+    { id: 'nebula', name: '星云紫', lv: 10, cost: 280, ch: 0.75, ah: 0.9, stripe: '#9d72ff', stripe2: '#3b265e',
+      flame: 'rgba(178,118,255,0.82)', glow: '170,120,255', wake: '170,120,255',
+      c1: '#b58cff', c2: '#ff78c8', desc: '白瓷机身配紫罗兰双拉花与洋红识别色，轻盈不厚重。',
+      w1: '#cbb4e6', w2: '#8f73ad', w3: '#493862',
       wh1: '#e4d6f5', wh2: '#b195cf', wh3: '#5b4678', line1: 'rgba(236,224,250,0.5)', line2: 'rgba(236,224,250,0.55)',
       body: ['#f6f0fa', '#e0d5ec', '#b3a4c6', '#5f5372'], nose: ['#f6d9e6', '#d27fa8', '#7a2f55'], cock: ['#f0e4fb', '#b98fe0', '#4b2e7a'] },
-    { id: 'ace', name: '王牌白', lv: 15, w1: '#f2efe2', w2: '#b9b5a4', w3: '#6b695c',
+    { id: 'ace', name: '王牌白', lv: 15, cost: 520, ch: 0.12, pearlCanopy: true, ah: 0.11,
+      stripe: '#e3b23c', stripe2: '#253247',
+      flame: 'rgba(255,218,138,0.86)', glow: '255,232,180', wake: '255,224,160',
+      c1: '#ffffff', c2: '#e3b23c', desc: '纯白陶瓷机身、珍珠银白座舱与金色机翼拉花，干净利落的王牌纪念涂装。',
+      w1: '#f2efe2', w2: '#b9b5a4', w3: '#6b695c',
       wh1: '#ffffff', wh2: '#d9d5c6', wh3: '#7e7c6e', line1: 'rgba(255,255,255,0.6)', line2: 'rgba(255,255,255,0.65)',
       body: ['#ffffff', '#f0ece0', '#cfc9b6', '#7d7a6c'], nose: ['#c9f0e2', '#4fb59a', '#1e5a4a'], cock: ['#eafaf3', '#7fc9b2', '#1f5546'] }
   ];
+  var EXTRA_SKINS = [
+    { id: 'cryo', name: '极光青', lv: 2, cost: 80, ch: 0.43, ah: 0.51, stripe: '#39dfae', stripe2: '#164f4c', flame: 'rgba(72,245,196,0.84)', glow: '80,245,200', wake: '80,245,200', c1: '#5fffd2', c2: '#3cc8ff', desc: '原版白瓷机身配薄荷青拉花与极光座舱，清爽干净。' },
+    { id: 'crimson', name: '绯红夜莺', lv: 6, cost: 210, ch: 0.96, ah: 0.02, stripe: '#ff3f68', stripe2: '#3b1526', flame: 'rgba(255,70,105,0.84)', glow: '255,72,112', wake: '255,80,115', c1: '#ff658a', c2: '#ff6b42', desc: '白瓷机身配绯红竞速拉花与玫红座舱，锐利醒目。' },
+    { id: 'solar', name: '日冕耀金', lv: 9, cost: 360, ch: 0.13, ah: 0.07, stripe: '#f5b82e', stripe2: '#4c3510', flame: 'rgba(255,190,52,0.86)', glow: '255,196,70', wake: '255,196,70', c1: '#ffd166', c2: '#ff9845', desc: '白瓷机身配日冕金拉花与金色流焰，为连击飞行员加冕。' },
+    { id: 'void', name: '虚空幽灵', lv: 12, cost: 680, ch: 0.7, ah: 0.52, stripe: '#7c66ff', stripe2: '#241d52', flame: 'rgba(125,105,255,0.85)', glow: '130,115,255', wake: '130,115,255', c1: '#8b7bff', c2: '#4de8ff', desc: '白瓷机身配靛紫拉花与幽紫座舱，隐秘而利落。' }
+  ];
+  function allSkins() { return SKINS.concat(EXTRA_SKINS); }
+  function isSkinUnlocked(sk) { return !!sk && (P.level >= sk.lv || !!(P.skins && P.skins[sk.id])); }
   function skinOf() {
-    for (var i = SKINS.length - 1; i >= 0; i--) {
-      if (SKINS[i].id === P.skin && P.level >= SKINS[i].lv) return SKINS[i];
+    var all = allSkins();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id === P.skin && isSkinUnlocked(all[i])) return all[i];
     }
     return SKINS[0];
   }
-  function drawPlayer() {
+  function skinById(id) {
+    var all = allSkins();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return SKINS[0];
+  }
+  var hangarState = { skin: 'sky' };
+  function renderHangar() {
+    var sel = skinById(hangarState.skin || P.skin), all = allSkins(), unlocked = isSkinUnlocked(sel), equipped = P.skin === sel.id;
+    hangarState.skin = sel.id;
+    $('hangarCores').textContent = fmtNum(P.cores || 0);
+    $('hangarSelName').textContent = sel.name;
+    var stateText = unlocked ? '' : ' · 可用 ' + sel.cost + ' 星核提前解锁，或升到 Lv.' + sel.lv + ' 免费解锁';
+    $('hangarSelDesc').textContent = sel.desc + stateText;
+    var act = $('hangarAction');
+    if (equipped) { act.textContent = '当前已装备'; act.disabled = true; }
+    else if (unlocked) { act.textContent = '装备这款涂装'; act.disabled = false; }
+    else if ((P.cores || 0) >= sel.cost) { act.textContent = '解锁涂装 · ' + sel.cost + ' 星核'; act.disabled = false; }
+    else { act.textContent = '星核不足（还差 ' + (sel.cost - (P.cores || 0)) + '）'; act.disabled = true; }
+    var gh = '';
+    for (var i = 0; i < all.length; i++) {
+      var sk = all[i], u = isSkinUnlocked(sk), eq = P.skin === sk.id;
+      var badge = eq ? '使用中' : (u ? '已解锁' : sk.cost + ' 星核');
+      gh += '<button class="paint-card' + (hangarState.skin === sk.id ? ' sel' : '') + '" data-paint-id="' + sk.id + '">' +
+        '<span class="paint-state' + (eq ? ' equipped' : (u ? ' owned' : '')) + '">' + badge + '</span>' +
+        '<span class="paint-swatches"><i style="background:' + sk.c1 + '"></i><i style="background:' + sk.c2 + '"></i></span>' +
+        '<b>' + sk.name + '</b><small>' + (u ? '已可用 · 点击预览' : 'Lv.' + sk.lv + ' 免费 / ' + sk.cost + ' 星核提前解锁') + '</small></button>';
+    }
+    $('hangarGrid').innerHTML = gh;
+  }
+  function openHangar() {
+    hangarState.skin = P.skin || 'sky';
+    renderHangar(); show(overlays.hangar, true); AudioSys.sfx('ui');
+  }
+  function drawPlayerLegacy() {
     var p = G.player, y = p.y, t = performance.now() / 1000, SK = skinOf();
     var rot = clamp((p.targetY - p.y) * 0.0022, -0.3, 0.3);
     var firing = G.tracers.length > 0 && (G.tracers[G.tracers.length - 1].t < 0.07);
@@ -3855,6 +4789,62 @@
     ctx.restore();
   }
 
+  function drawPlayer() {
+    if (!window.WS_SPRITES) return;
+    var p = G.player, y = p.y, t = performance.now() / 1000, sk = skinOf();
+    var rot = clamp((p.targetY - p.y) * 0.003, -0.27, 0.27);
+    var pw = clamp(LANE_H * 1.38, 106, 140);
+    ctx.save();
+    ctx.translate(PLAYER_X, y);
+    ctx.rotate(rot);
+
+    // Ion wake ribbon; widens and turns gold in Overdrive.
+    var wakeLen = G.overdrive > 0 ? pw * 2.2 : (G.combo >= 20 ? pw * 1.15 : pw * 0.72);
+    var wg = ctx.createLinearGradient(-pw * 0.38, 0, -pw * 0.38 - wakeLen, 0);
+    var wrgb = sk.wake || '72,223,255';
+    wg.addColorStop(0, G.overdrive > 0 ? 'rgba(255,205,95,0.48)' : 'rgba(' + wrgb + ',0.38)');
+    wg.addColorStop(1, 'rgba(' + wrgb + ',0)');
+    ctx.strokeStyle = wg; ctx.lineCap = 'round';
+    for (var wi = -1; wi <= 1; wi++) {
+      ctx.lineWidth = wi === 0 ? 2.2 : 1.2;
+      ctx.beginPath(); ctx.moveTo(-pw * 0.38, wi * 9);
+      ctx.lineTo(-pw * 0.38 - wakeLen * (wi === 0 ? 1 : 0.72), wi * 9 + Math.sin(t * 18 + wi) * 2);
+      ctx.stroke();
+    }
+
+    if (G.overdrive > 0) {
+      ctx.strokeStyle = 'rgba(255,204,88,0.65)'; ctx.lineWidth = 1.5; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 70;
+      ctx.beginPath(); ctx.arc(4, 0, pw * 0.56, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    var blinkAlpha = (G.invuln > 0 && G.aegisHits <= 0) ? (0.58 + 0.4 * Math.abs(Math.sin(t * 22))) : 1;
+    WS_SPRITES.drawShip(ctx, 'player', PLAYER_X, y, pw, {
+      skin: sk, time: t, angle: rot, alpha: blinkAlpha,
+      overdrive: G.overdrive > 0, aegis: G.aegisHits > 0 ? 1 : 0, thrust: G.overdrive > 0 ? 1.45 : 1
+    });
+
+    // Lock-on telemetry arcs and muzzle flash.
+    ctx.save();
+    ctx.translate(PLAYER_X, y); ctx.rotate(rot);
+    if (G.target && G.voiceOn && !G.meaningMode) {
+      for (var k = 0; k < 2; k++) {
+        var ph = (t * 1.4 + k * 0.5) % 1;
+        ctx.strokeStyle = 'rgba(94,231,255,' + ((1 - ph) * 0.38).toFixed(3) + ')';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(pw * 0.36, 0, 9 + ph * 32, -0.46, 0.46); ctx.stroke();
+      }
+    }
+    var firing = G.tracers.length > 0 && G.tracers[G.tracers.length - 1].t < 0.065;
+    if (firing) {
+      ctx.globalCompositeOperation = 'lighter';
+      var mg = ctx.createRadialGradient(pw * 0.46, 0, 0, pw * 0.46, 0, 28);
+      mg.addColorStop(0, 'rgba(255,255,255,0.95)'); mg.addColorStop(0.35, 'rgba(94,231,255,0.55)'); mg.addColorStop(1, 'rgba(94,231,255,0)');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(pw * 0.46, 0, 28, 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (var i = 0; i < G.particles.length; i++) {
       var q = G.particles[i];
@@ -3946,7 +4936,7 @@
     ctx.restore();
   }
 
-  function drawBanner() {
+  function drawBannerLegacy() {
     var b = G.banner;
     if (!b || G.state === 'menu') return;
     var tt = b.t;
@@ -3984,7 +4974,33 @@
     ctx.textAlign = 'left';
   }
 
-  function drawHint() {
+  function drawBanner() {
+    var b = G.banner;
+    if (!b || G.state === 'menu') return;
+    var tt = b.t;
+    var a = tt < 0.16 ? tt / 0.16 : (tt > 1.12 ? Math.max(0, (1.62 - tt) / 0.5) : 1);
+    if (a <= 0) return;
+    var isBoss = b.kind === 'boss', accent = isBoss ? [255, 194, 82] : [80, 224, 255];
+    var cy = isBoss ? BOT - 28 : TOP + 27;
+    var bw = Math.min(540, W * 0.78), bh = 48, bx = W / 2 - bw / 2, by = cy - bh / 2;
+    var slide = (1 - Math.min(1, tt / 0.2)) * 24;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(-slide * 0.5, 0);
+    cutPanel(ctx, bx, by, bw, bh, 10);
+    var bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    bg.addColorStop(0, 'rgba(7,22,40,0.35)'); bg.addColorStop(0.16, 'rgba(10,28,50,0.94)'); bg.addColorStop(0.84, 'rgba(10,28,50,0.94)'); bg.addColorStop(1, 'rgba(7,22,40,0.35)');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.strokeStyle = rgba(accent, 0.48); ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = rgba(accent, 0.95);
+    ctx.fillRect(bx + 18, by, 56, 2); ctx.fillRect(bx + bw - 74, by + bh - 2, 56, 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 23px ' + FONT_UI; ctx.fillStyle = isBoss ? '#ffd77e' : '#effaff';
+    ctx.fillText(b.text, W / 2, cy + 2);
+    ctx.font = '500 11px ' + FONT_UI; ctx.fillStyle = isBoss ? 'rgba(255,226,170,0.88)' : 'rgba(173,214,242,0.9)';
+    ctx.fillText(b.sub, W / 2, cy + 20);
+    ctx.restore(); ctx.textAlign = 'left';
+  }
+
+  function drawHintLegacy() {
     var p = G.player;
     if (G.noTargetT > 0) {
       ctx.globalAlpha = clamp(G.noTargetT / 0.6, 0, 1) * 0.9;
@@ -4018,6 +5034,49 @@
     ctx.textAlign = 'left';
   }
 
+  function drawHint() {
+    var p = G.player;
+    if (G.noTargetT > 0) {
+      ctx.save();
+      ctx.globalAlpha = clamp(G.noTargetT / 0.6, 0, 1);
+      rr(ctx, PLAYER_X + 50, p.y + 32, 104, 22, 7);
+      ctx.fillStyle = 'rgba(12,28,48,0.9)'; ctx.fill();
+      ctx.font = '600 11px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffd37d'; ctx.fillText('本航道暂无目标', PLAYER_X + 102, p.y + 43);
+      ctx.restore();
+    }
+    if (G.stage === 1 && G.time < 18 && !G.endless && !G.loop) {
+      var msg = G.destroyed === 0 ? '键入单词字母开火 · ↑↓ 或点航道换目标' : (G.skillCharge >= 99.9 ? '护盾已就绪！按 Shift 拦截漏线并减速敌机' : '拼对字母积蓄护盾 · 保持连击触发超频');
+      ctx.save();
+      ctx.font = '600 11.5px ' + FONT_UI;
+      var mw = ctx.measureText(msg).width + 26, mx = 48, my = Math.min(BOT - 32, TOP + 62);
+      rr(ctx, mx, my, mw, 26, 8);
+      ctx.fillStyle = 'rgba(8, 24, 44, 0.88)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(94,231,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#5ee7ff'; ctx.beginPath(); ctx.arc(mx + 11, my + 13, 3, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#d8f3ff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(msg, mx + 20, my + 13.5);
+      ctx.restore();
+    }
+    ctx.font = '500 11px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(157, 190, 222, 0.62)';
+    ctx.fillText(isTouch ? '点航道切换目标 · 使用下方战术键盘拼写 · 护盾满能量后点击护盾' : '↑↓ / 1–5 换航道 · 字母开火 · Space 重听 · Shift / Tab 护盾 · Esc 暂停', W / 2, H - 13);
+    ctx.textAlign = 'left';
+  }
+
+  function drawAmbientMenu() {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < 12; i++) {
+      var x = W - ((G.time * (36 + i * 5) + i * 193) % (W + 240)), y = ((i * 83.7) % H);
+      var lg = ctx.createLinearGradient(x, y, x + 70, y);
+      lg.addColorStop(0, 'rgba(72,223,255,0)'); lg.addColorStop(1, 'rgba(72,223,255,0.12)');
+      ctx.strokeStyle = lg; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 受击 / 失误：红色边缘暗角（替代全屏平铺红闪）
   function edgeVignette(col, a) {
     if (a <= 0.002) return;
@@ -4031,9 +5090,11 @@
     ctx.setTransform(PIX, 0, 0, PIX, 0, 0);
     drawBg();
     drawStars();
+    if (G.state === 'menu') { drawAmbientMenu(); return; }
     ctx.save();
     if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
     drawLanes();
+    drawTargetingLink();
     drawEdgeDanger();
     drawEnemies();
     drawTracers();
@@ -4064,6 +5125,7 @@
   var kbd = $('kbd');
   var isTouch = false;
   try { isTouch = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+  var touchPadOn = isTouch && window.innerHeight >= 540;
 
   var dispScore = 0, lastCombo = -1, lastMult = -1, lastLives = -1, lastKills = -1, lastStage = -1, lastBoss = null, lastGoal = -1, lastDestroyed = -1, lastWave = -1;
   var elSlots = $('wordSlots'), elMeaning = $('hudMeaning'), elMeaningText = $('hudMeaningText'), slotErr = false;
@@ -4092,7 +5154,7 @@
     elSlots.classList.toggle('long', w.length >= 10);
     elSlots.classList.toggle('xlong', w.length >= 12);
     if (elMeaning && elMeaningText) {
-      if (e.meaning) { elMeaningText.textContent = e.meaning; elMeaning.classList.remove('hidden'); }
+      if (e.meaning && P.settings.mode !== 'listen') { elMeaningText.textContent = e.meaning; elMeaning.classList.remove('hidden'); }
       else elMeaning.classList.add('hidden');
     }
     slotErr = e.errT > 0;
@@ -4144,16 +5206,122 @@
     updateSlots();
   }
 
+  var lastBossPipSig = '';
+  function syncCombatWidgets() {
+    var skillBtn = $('skillBtn'), dial = $('skillDial');
+    if (!skillBtn || !dial) return;
+    var ch = clamp(G.skillCharge || 0, 0, 100), pct = Math.floor(ch);
+    dial.style.setProperty('--p', (ch * 3.6).toFixed(1) + 'deg');
+    if ($('skillPct').textContent !== pct + '%') $('skillPct').textContent = pct + '%';
+    var ready = ch >= 99.9, shieldOn = (G.aegisHits || 0) > 0 && (G.aegisTime || 0) > 0;
+    skillBtn.classList.toggle('ready', ready);
+    skillBtn.classList.toggle('active-shield', shieldOn);
+    var lbl = shieldOn ? '护盾守护中' : (ready ? '护盾就绪' : '护盾充能');
+    if ($('skillLabel').textContent !== lbl) $('skillLabel').textContent = lbl;
+
+    var boss = null, bh = $('bossHud');
+    for (var i = 0; i < G.enemies.length; i++) if (G.enemies[i].boss) { boss = G.enemies[i]; break; }
+    if (G.state === 'playing' && boss && bh) {
+      bh.classList.remove('hidden');
+      $('bossWordLabel').textContent = boss.word;
+      $('bossHudFill').style.width = clamp(boss.typed / Math.max(1, boss.word.length) * 100, 0, 100) + '%';
+      var maxS = Math.max(boss.shield || 0, G.mechs.enhanced ? 3 : CFG.bossShield), sig = (boss.shield || 0) + '/' + maxS;
+      if (sig !== lastBossPipSig) {
+        var ph = '';
+        for (var s = 0; s < maxS; s++) ph += '<i class="' + (s < (boss.shield || 0) ? 'on' : '') + '"></i>';
+        $('bossShieldPips').innerHTML = ph; lastBossPipSig = sig;
+      }
+    } else if (bh && !bh.classList.contains('hidden')) bh.classList.add('hidden');
+  }
+
   function focusKbd() {
-    if (!isTouch) {
+    if (!isTouch || touchPadOn) {
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
       return;
     }
     try { kbd.focus({ preventScroll: true }); } catch (e) { try { kbd.focus(); } catch (e2) {} }
   }
 
+  function setTouchPad(on, userInitiated) {
+    touchPadOn = !!on;
+    if (touchPadOn && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    syncTouchPadVisibility();
+    if (userInitiated) {
+      AudioSys.sfx('ui');
+      if (!touchPadOn && isTouch) setTimeout(function () { if (G.state === 'playing' && !touchPadOn) { try { kbd.focus(); } catch (e) {} } }, 40);
+      else if (G.state === 'playing') focusKbd();
+    }
+  }
+
+  function syncTouchPadVisibility() {
+    var tp = $('touchPad');
+    if (!tp || !elSlots || !elMeaning) return;
+    var on = !!(touchPadOn && G.state === 'playing');
+    var wasOn = tp.getAttribute('data-active') === '1';
+    tp.classList.toggle('hidden', !on);
+    tp.setAttribute('data-active', on ? '1' : '0');
+    document.body.classList.toggle('pad-open', on);
+    positionCombatDock();
+    if (wasOn !== on && G.state !== 'menu') layout();
+  }
+
+  function positionCombatDock() {
+    var tp = $('touchPad');
+    if (!tp || !elSlots || !elMeaning) return;
+    var on = !tp.classList.contains('hidden'), compact = compactField;
+    var cw = $('stage').clientWidth || window.innerWidth;
+    if (on) {
+      var ph = tp.offsetHeight || 140, base = ph + 7;
+      elSlots.style.setProperty('bottom', base + 'px', 'important');
+      var sh = Math.max(elSlots.offsetHeight || 0, compact ? 32 : (cw <= 640 ? 42 : 51));
+      elMeaning.style.setProperty('bottom', (ph + 7 + sh + 6) + 'px', 'important');
+    } else if (compact) {
+      elSlots.style.setProperty('bottom', '28px', 'important');
+      var sh2 = Math.max(elSlots.offsetHeight || 0, 32);
+      elMeaning.style.setProperty('bottom', (28 + sh2 + 5) + 'px', 'important');
+    } else {
+      elSlots.style.removeProperty('bottom');
+      elMeaning.style.removeProperty('bottom');
+    }
+  }
+
+  function initTouchPad() {
+    var tp = $('touchPad');
+    if (!tp) return;
+    var rows = tp.querySelectorAll('.tp-row');
+    for (var r = 0; r < rows.length; r++) {
+      var ks = rows[r].getAttribute('data-keys') || '', html = '';
+      for (var i = 0; i < ks.length; i++) html += '<button type="button" class="tp-key" data-tp-key="' + ks.charAt(i) + '">' + ks.charAt(i).toUpperCase() + '</button>';
+      if (r === rows.length - 1) {
+        html += '<button type="button" class="tp-key tp-special" data-tp-action="backspace">⌫</button>';
+        html += '<button type="button" class="tp-key tp-special" data-tp-action="clear">重置</button>';
+      }
+      rows[r].innerHTML = html;
+    }
+    tp.addEventListener('pointerdown', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      b.classList.add('hit');
+      setTimeout(function () { b.classList.remove('hit'); }, 110);
+      var key = b.getAttribute('data-tp-key'), act = b.getAttribute('data-tp-action');
+      if (key) { typeChar(key); return; }
+      if (act === 'backspace' || act === 'clear') {
+        if (G.state === 'playing' && G.target) { G.target.typed = 0; G.target.popIdx = -1; updateSlots(); }
+        AudioSys.sfx('ui');
+      } else if (act === 'skill') activateSkill();
+      else if (act === 'speak') { if (G.target && G.voiceOn) restartSpeech(); }
+      else if (act === 'system') setTouchPad(false, true);
+    });
+    $('touchPadToggle').addEventListener('click', function (ev) { ev.stopPropagation(); setTouchPad(!touchPadOn, true); });
+    window.addEventListener('resize', function () { if (G.state === 'playing') syncTouchPadVisibility(); });
+    syncTouchPadVisibility();
+  }
+
   function startStage(stage) {
     var pool = buildPool(), mode = P.settings.playMode;
+    G.meaningMode = P.settings.mode === 'meaning';
+    G.listenMode = G.meaningMode || (P.settings.mode === 'listen' && SPEECH_OK);
     if ((!campaignStageWords(campaignBook(), stage).length && !pool.length) ||
         ((mode === 'god' || mode === 'endless') && !pool.length)) {
       toast('请先在「词库与导入」中启用至少一个词库'); return;
@@ -4170,11 +5338,13 @@
     if (mode === 'god') setupGod();
     if (mode === 'endless') setupEndless();
     if (mode === 'weekly') setupWeekly();
+    seedOpeningWave();
     show(overlays.home, false); show(overlays.lib, false); show(overlays.ach, false); show(overlays.how, false);
     show(overlays.pause, false); show(overlays.clear, false); show(overlays.over, false);
     show(overlays.round, false); show(overlays.word, false); show(overlays.words, false); show(overlays.set, false);
     show(overlays.map, false); show(overlays.cal, false); show(overlays.lv, false); stopPreviewRead(); show(overlays.preview, false);
     show(overlays.config, false); show(overlays.daily, false); show(overlays.about, false);
+    show(overlays.hangar, false);
     show($('godPanel'), G.god);
     show(elHud, true);
     G.state = 'playing';
@@ -4184,6 +5354,7 @@
     AudioSys.musicTempo(104 + Math.round(Math.min(40, 26 * Math.log(1 + (G.stage - 1) / 4))));
     if (G.musicOn) AudioSys.musicStart();
     focusKbd();
+    syncTouchPadVisibility();
     updateHUD(true);
   }
 
@@ -4191,6 +5362,7 @@
     if (G.state === 'playing') {
       if (G.pendingClear > 0) return;
       G.state = 'paused';
+      syncTouchPadVisibility();
       stopSpeech(); AudioSys.musicStop();
       var pi = $('pauseInfo');
       if (pi) {
@@ -4203,6 +5375,7 @@
     } else if (G.state === 'paused') {
       show(overlays.pause, false);
       G.state = 'playing';
+      syncTouchPadVisibility();
       AudioSys.init();
       if (G.musicOn) AudioSys.musicStart();
       focusKbd();
@@ -4253,9 +5426,16 @@
     var total = G.lettersCorrect + G.lettersWrong;
     var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
     var o2 = acc >= 85, o3 = G.lives === CFG.lives;
-    var stars = 1 + (o2 ? 1 : 0) + (o3 ? 1 : 0);
     var isLoop = !!G.loop, masteredN = isLoop ? loopMasteredCount() : 0, allMastered = isLoop && masteredN >= G.goal;
-    var xpGain = Math.round(G.score * 0.1) + 20 + G.stage * 10 + stars * 15 + (G.mechs.enhanced ? 30 : 0);
+    var stars = isLoop && !allMastered ? 0 : (1 + (o2 ? 1 : 0) + (o3 ? 1 : 0));
+    var loopRatio = isLoop && G.goal ? masteredN / G.goal : 0;
+    var lvBefore = P.level, xpBefore = P.xp, bestBefore = P.bestScore, oldStars = P.stageStars[G.stage] || 0;
+    var today = dateStr(), todayCheck = P.checkins[today] || (P.checkins[today] = { kills: 0, clears: 0, full: false });
+    var firstWinBonus = !todayCheck.win && !G.god && (!isLoop || allMastered);
+    if (firstWinBonus) todayCheck.win = true;
+    var xpGain = isLoop && !allMastered
+      ? Math.round(G.score * 0.1) + Math.round(masteredN * 8)
+      : Math.round(G.score * 0.1) + 20 + G.stage * 10 + stars * 15 + (G.mechs.enhanced ? 30 : 0) + (firstWinBonus ? 80 : 0);
     if (allMastered) { xpGain += 40; P.loopClears++; }
     if (G.weekly) {
       xpGain += 60;
@@ -4269,29 +5449,37 @@
       toast('周挑战完成 · 本周最佳 ' + rec.bestScore + ' 分');
     }
     if (G.listenMode) xpGain = Math.round(xpGain * 1.2);
-    var lvBefore = P.level;
     addXP(xpGain);
 
-    if (!isLoop && !G.weekly) {
+    var newStarGain = 0;
+    if (!G.weekly && (!isLoop || allMastered)) {
       var cp = campaignState();
       if (G.stage > cp.stage) cp.stage = G.stage;
       if (stars > (cp.stars[G.stage] || 0)) cp.stars[G.stage] = stars;
+      newStarGain = Math.max(0, stars - oldStars);
       P.cleared = cp.stage;
       P.stageStars = cp.stars;
       P.selStage = Math.min(campaignTotalStages(), G.stage + 1);
     }
+    var settlementCores = isLoop && !allMastered ? masteredN * 2 : (15 + stars * 5 + newStarGain * 10 + (firstWinBonus ? 40 : 0));
+    addCores(settlementCores);
     P.totalScore += G.score;
     P.plays++;
     if (G.score > P.bestScore) P.bestScore = G.score;
     if (G.maxCombo > P.bestCombo) P.bestCombo = G.maxCombo;
     if (G.destroyed >= 8 && acc > P.bestAcc) P.bestAcc = acc;
     if (G.listenMode) P.listenClears++;
-    if (!isLoop && !G.weekly) { if (stars === 3) P.threeStars++; }
+    if (!G.weekly && (!isLoop || allMastered)) { if (stars === 3) P.threeStars++; }
     ensureDaily();
     if (!isLoop || allMastered) { P.daily.clears++; recordCheckin('clears', P.daily.clears); }
     dailyCheck();
-    persist();
     checkAch();
+    var newSkins = [], allSk = allSkins();
+    for (var si = 0; si < allSk.length; si++) {
+      var sk = allSk[si];
+      if (sk.lv > lvBefore && sk.lv <= P.level) { P.skins[sk.id] = true; newSkins.push(sk.name); }
+    }
+    persist();
     G.shareText = G.weekly
       ? '【拼词战机】' + weekKey() + ' 周挑战 · 得分 ' + G.score + ' · 用时 ' + Math.round(G.time) + 's · 正确率 ' + acc + '% · Lv.' + P.level + ' ' + rankName(P.level)
       : isLoop
@@ -4299,23 +5487,37 @@
       : '【拼词战机】第 ' + G.stage + ' 关通关 ' + '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars) +
         ' · 得分 ' + G.score + ' · 正确率 ' + acc + '% · 最高连击 ' + G.maxCombo + ' · Lv.' + P.level + ' ' + rankName(P.level);
     var leveled = P.level > lvBefore;
+    G.nextClearStage = G.stage < campaignTotalStages() ? G.stage + 1 : 0;
+    if (G.weekly) G.nextClearStage = G.stage;
+    if (isLoop) G.nextClearStage = allMastered && G.stage < campaignTotalStages() ? G.stage + 1 : (allMastered ? 0 : G.stage);
 
     G.state = 'clear';
     $('clrStage').textContent = G.stage;
-    $('clrSuffix').textContent = G.weekly ? '周挑战完成' : (isLoop ? (allMastered ? '精学完成' : '精学结算') : '完成');
+    $('clrSuffix').textContent = G.weekly ? '周挑战完成' : (isLoop ? (allMastered ? '全词掌握' : '阶段结算') : (stars === 3 ? '完美通关' : '完成'));
     $('clrScore').textContent = fmtNum(G.score);
+    $('clrBestNote').textContent = G.score > bestBefore && bestBefore > 0 ? '★ 刷新个人最高分' : (G.score > bestBefore ? '★ 首次纪录已建立' : '距个人最佳还差 ' + fmtNum(Math.max(0, bestBefore - G.score)) + ' 分');
     $('clrKills').textContent = G.destroyed;
     $('clrCombo').textContent = G.maxCombo;
     $('clrAcc').textContent = acc + '%';
     $('clrLives').textContent = G.lives;
     $('clrTime').textContent = Math.round(G.time) + 's';
+    $('clrCores').textContent = '+' + G.coresEarned;
+    var grade = isLoop && !allMastered ? (loopRatio >= 0.5 ? 'B' : 'C') : (stars === 3 && acc >= 95 ? 'S' : (stars === 3 || (stars === 2 && acc >= 90) ? 'A' : (stars >= 2 ? 'B' : 'C')));
+    $('clrGrade').querySelector('b').textContent = grade;
     $('clrObjs').innerHTML = isLoop
       ? objRow(allMastered, '掌握全部 ' + G.goal + ' 个单词', masteredN + ' / ' + G.goal) +
         objRow(o2, '拼写正确率达到 85%', acc + '%') +
-        objRow(o3, '全程不掉生命', G.lives + ' / ' + CFG.lives)
+        objRow(o3, '全程不掉装甲', G.lives + ' / ' + CFG.lives)
       : objRow(true, '击毁 ' + G.goal + ' 个单词并击落旗舰', '完成') +
         objRow(o2, '拼写正确率达到 85%', acc + '%') +
-        objRow(o3, '全程不掉生命', G.lives + ' / ' + CFG.lives);
+        objRow(o3, '全程不掉装甲', G.lives + ' / ' + CFG.lives);
+    var lootHtml = '<span class="loot-chip gold">◆ 本局星核 +' + G.coresEarned + '</span>';
+    if (G.roundMastered.length) lootHtml += '<span class="loot-chip green">新掌握 ' + G.roundMastered.length + ' 词</span>';
+    if (firstWinBonus) lootHtml += '<span class="loot-chip gold">今日首胜已领取</span>';
+    if (newStarGain) lootHtml += '<span class="loot-chip gold">新星 +' + newStarGain + '</span>';
+    for (i = 0; i < newSkins.length; i++) lootHtml += '<span class="loot-chip green">解锁涂装 · ' + esc(newSkins[i]) + '</span>';
+    for (i = 0; i < G.achUnlockedRun.length; i++) lootHtml += '<span class="loot-chip">成就 · ' + esc(G.achUnlockedRun[i].name) + '</span>';
+    $('clrLoot').innerHTML = lootHtml;
     if (isLoop) {
       var pend = [], lw, ls;
       for (var li = 0; li < G.stageList.length; li++) {
@@ -4339,18 +5541,54 @@
     $('clrXp').textContent = '+' + xpGain + ' EXP';
     $('clrLv').textContent = 'Lv.' + P.level + ' · ' + rankName(P.level);
     $('clrXpText').textContent = P.xp + ' / ' + xpNeed(P.level);
-    $('clrXpFill').style.width = '0%';
-    setTimeout(function () { $('clrXpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%'; }, 140);
+    animateXpBar('clrXpFill', xpBefore, lvBefore, P.xp, P.level);
     var up = $('clrUp');
     if (leveled) {
       up.classList.add('show');
       up.textContent = '等级提升！Lv.' + lvBefore + ' → Lv.' + P.level + ' · ' + rankName(P.level);
       setTimeout(function () { if (G.state === 'clear') AudioSys.sfx('levelup'); }, 520);
     } else up.classList.remove('show');
-    $('nextStageBtn').textContent = '进入第 ' + (G.stage + 1) + ' 关';
-
+    $('nextStageBtn').textContent = G.weekly ? '再冲一次本周最佳' : (G.nextClearStage === 0 ? '返回基地 · 本关已完成' : (isLoop && !allMastered ? '继续下一轮精学' : (isLoop ? '进入下一关精学' : '乘胜追击 · 第 ' + G.nextClearStage + ' 关')));
+    $('clrNextHook').innerHTML = nextHookHtml(G.weekly ? 'weekly' : (isLoop ? 'loop' : 'stage'), G.stage, G.nextClearStage);
+    clearToasts();
     show(elHud, false);
+    show($('bossHud'), false);
+    syncTouchPadVisibility();
     show(overlays.clear, true);
+  }
+
+  function animateXpBar(id, fromXp, fromLv, toXp, toLv) {
+    var el = $(id);
+    if (!el) return;
+    var finalPct = clamp(toXp / xpNeed(toLv) * 100, 0, 100);
+    el.style.width = '0%';
+    if (toLv > fromLv) {
+      setTimeout(function () { el.style.width = '100%'; }, 120);
+      setTimeout(function () { el.style.width = finalPct + '%'; }, 820);
+    } else {
+      el.style.width = clamp(fromXp / xpNeed(fromLv) * 100, 0, 100) + '%';
+      setTimeout(function () { el.style.width = finalPct + '%'; }, 120);
+    }
+  }
+
+  function nextHookHtml(kind, stage, nextStage) {
+    if (kind === 'weekly') return '本周词表固定不变，记住生词位置再冲一次更高分。';
+    if (kind === 'loop' && nextStage === stage) return '还有生词未达成 <b>3 次连续拼对</b>，下一轮只练薄弱词。';
+    if (nextStage > stage) {
+      if (chapterOf(nextStage) !== chapterOf(stage)) return '下一站跃迁新空域 <b>' + chapterInfo(chapterOf(nextStage)).title + '</b>，视觉与音乐主题同步切换。';
+      if (nextStage === 3) return '下一关新机制预告：<b>双机编队</b>，同航道可能连续出现两架敌机。';
+      if (nextStage === 7) return '下一关新机制预告：<b>旗舰护航</b>，旗舰战期间普通敌机更密集。';
+      if (nextStage === 9) return '下一关新机制预告：<b>干扰机</b>，在场时会周期性清空已拼字母。';
+      if (nextStage === 11) return '下一关新机制预告：<b>静默航道</b>，部分航道会短暂停止发音。';
+      if (nextStage % 5 === 0) return '下一关为星域终点战：<b>3 层护盾精英旗舰</b>，额外 +30 EXP 与更多星核。';
+    }
+    var all = allSkins(), ns = null;
+    for (var i = 0; i < all.length; i++) if (!isSkinUnlocked(all[i]) && (!ns || all[i].cost < ns.cost)) ns = all[i];
+    if (ns) {
+      if ((P.cores || 0) >= ns.cost) return '星核已足够解锁新涂装 <b>' + ns.name + '</b>！返回基地进入「机库」即可换装（或 Lv.' + ns.lv + ' 免费解锁）。';
+      return '距离下一款涂装 <b>' + ns.name + '</b> 还差 <b>' + (ns.cost - (P.cores || 0)) + ' 星核</b>（或 Lv.' + ns.lv + ' 免费解锁）。';
+    }
+    return '全部涂装已解锁 · 试试挑战更高正确率与三星航线。';
   }
 
   function gameOver() {
@@ -4360,6 +5598,7 @@
     var acc = total ? Math.round(G.lettersCorrect / total * 100) : 0;
     var xpGain = G.god ? 0 : (Math.round(G.score * 0.08) + G.stage * 3);
     var lvBefore = P.level;
+    var xpBeforeOver = P.xp;
     if (!G.god) addXP(xpGain);
     var nr = false;
     if (G.endless) {
@@ -4386,7 +5625,7 @@
     $('stCombo').textContent = G.maxCombo;
     $('stAcc').textContent = acc + '%';
     $('stLetters').textContent = G.lettersCorrect;
-    $('overTitle').textContent = G.endless ? '无尽挑战结束' : (G.weekly ? '周挑战结束' : (G.god ? '沙盒结束' : '战机坠毁'));
+    $('overTitle').textContent = G.endless ? '无尽挑战结束' : (G.weekly ? '周挑战结束' : (G.god ? '沙盒结束' : '战机受损 · 紧急返航'));
     $('stGoal').textContent = G.endless ? Math.round(G.time) + ' 秒' : (G.god ? '沙盒' : Math.min(G.kills, G.goal) + ' / ' + G.goal);
     $('rankTitle').textContent = rankName(P.level);
     show($('newRecord'), nr);
@@ -4401,6 +5640,17 @@
       else if (acc >= 85 && G.lives < CFG.lives) sub += ' 全程不掉命即可拿满 3 星。';
     }
     $('overSub').textContent = sub;
+    var progKills = G.loop ? loopMasteredCount() : G.kills;
+    var progPct = G.endless ? Math.min(100, Math.round(G.time / 120 * 100)) : (G.goal ? Math.min(100, Math.round(Math.min(progKills, G.goal) / G.goal * 100)) : 0);
+    $('overProgressPct').textContent = progPct + '%';
+    $('overProgressFill').style.width = progPct + '%';
+    $('overCores').textContent = '+' + G.coresEarned;
+    var olb = $('overLoopBtn');
+    if (G.endless || G.weekly || G.god) { olb.textContent = '调整出击配置'; olb.setAttribute('data-act', 'config'); }
+    else { olb.textContent = '生词专项精学'; olb.setAttribute('data-act', 'loop'); }
+    $('overNextHook').innerHTML = G.bossPhase === 'active' || G.bossPhase === 'pending'
+      ? '旗舰已经进入射程！注意保留 <b>护盾脉冲</b> 拦截漏线，必要时用空格重听。'
+      : nextHookHtml(G.settings && G.settings.playMode || 'stage', G.stage, G.stage);
     renderReview('overReview', pendingWords(), Object.keys(G.stageTouched).length);
     G.shareText = G.endless
       ? '【拼词战机】无尽模式 · 得分 ' + G.score + ' · 击毁 ' + G.destroyed + ' 词 · 存活 ' + Math.round(G.time) +
@@ -4411,7 +5661,7 @@
     $('overLv').textContent = 'Lv.' + P.level + ' · ' + rankName(P.level);
     $('overXpText').textContent = P.xp + ' / ' + xpNeed(P.level);
     $('overXpFill').style.width = '0%';
-    setTimeout(function () { $('overXpFill').style.width = clamp(P.xp / xpNeed(P.level) * 100, 0, 100) + '%'; }, 140);
+    animateXpBar('overXpFill', xpBeforeOver, lvBefore, P.xp, P.level);
     var up = $('overUp');
     if (leveled) {
       up.classList.add('show');
@@ -4419,7 +5669,10 @@
       setTimeout(function () { if (G.state === 'over') AudioSys.sfx('levelup'); }, 520);
     } else up.classList.remove('show');
 
+    clearToasts();
     show(elHud, false);
+    show($('bossHud'), false);
+    syncTouchPadVisibility();
     AudioSys.sfx('gameover');
     show(overlays.over, true);
   }
@@ -4433,6 +5686,8 @@
     show(elHud, false);
     show(elOd, false);
     show($('godPanel'), false);
+    show($('bossHud'), false);
+    syncTouchPadVisibility();
     show(overlays.home, true);
     renderHome();
     updateHUD(true);
@@ -4487,7 +5742,8 @@
       return;
     }
     if (G.state === 'menu') {
-      if (k === 'Enter' && overlays.home.classList.contains('hidden') === false && !$('startBtn').disabled) { ev.preventDefault(); startStage(P.selStage); }
+      var otherOpen = [overlays.config, overlays.daily, overlays.map, overlays.lib, overlays.ach, overlays.how, overlays.set, overlays.words, overlays.cal, overlays.lv, overlays.preview, overlays.hangar, overlays.about].some(function (el) { return el && !el.classList.contains('hidden'); });
+      if (k === 'Enter' && !otherOpen && overlays.home.classList.contains('hidden') === false && !$('startBtn').disabled) { ev.preventDefault(); startStage(P.selStage); }
       return;
     }
     if (G.state === 'over') {
@@ -4495,13 +5751,14 @@
       return;
     }
     if (G.state === 'clear') {
-      if (k === 'Enter') { ev.preventDefault(); startStage(G.stage + 1); }
+      if (k === 'Enter') { ev.preventDefault(); $('nextStageBtn').click(); }
       return;
     }
     if (G.state !== 'playing') return;
 
     if (k === 'ArrowUp') { ev.preventDefault(); moveLane(-1); return; }
     if (k === 'ArrowDown') { ev.preventDefault(); moveLane(1); return; }
+    if (k === 'Shift' || k === 'Tab') { ev.preventDefault(); if (!ev.repeat) activateSkill(); return; }
     if (/^[1-5]$/.test(k)) { ev.preventDefault(); setLane(parseInt(k, 10) - 1, false); return; }
     if (k === ' ') {
       ev.preventDefault();
@@ -4557,6 +5814,25 @@
     if (!overlays.map.classList.contains('hidden')) renderMap();
     toast('已切换战役词书：' + BANKS[bk].name + ' · 共 ' + campaignTotalStages(bk) + ' 关');
   });
+  $('homeModeGrid').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-home-play]') : null;
+    if (b) setPlayMode(b.getAttribute('data-home-play'));
+  });
+  $('sectorNodes').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-home-stage]') : null;
+    if (!b) return;
+    var s = +b.getAttribute('data-home-stage');
+    if (s > maxUnlockedStage()) { toast('通关第 <b>' + (s - 1) + ' 关</b> 后即可解锁此航段'); AudioSys.sfx('ui'); return; }
+    P.selStage = s;
+    if (P.settings.playMode !== 'loop') P.settings.playMode = 'stage';
+    persist(); AudioSys.sfx('ui'); renderHome();
+  });
+  $('claimStarChest').addEventListener('click', claimNextSectorChest);
+  $('openConfigMode').addEventListener('click', function (ev) { ev.stopPropagation(); AudioSys.sfx('ui'); show(overlays.config, true); });
+  $('calNavBtn').addEventListener('click', openCalendar);
+  $('openDaily').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.click(); } });
+  $('streakBox').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openCalendar(); } });
+  $('pilotBox').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openLevel(); } });
   $('openMap').addEventListener('click', openMap);
   $('streakBox').addEventListener('click', openCalendar);
   $('pilotBox').addEventListener('click', openLevel);
@@ -4595,6 +5871,14 @@
   });
   $('mapClose').addEventListener('click', function () { show(overlays.map, false); AudioSys.sfx('ui'); });
   $('mapChapters').addEventListener('click', function (ev) {
+    var nav = ev.target.closest ? ev.target.closest('[data-ch-nav]') : null;
+    if (nav && !nav.disabled) {
+      var nc = mapState.chapter + (+nav.getAttribute('data-ch-nav')) * 6;
+      var maxChIdx = Math.max(0, chapterOf(campaignTotalStages()));
+      mapState.chapter = clamp(nc, 0, maxChIdx);
+      mapState.stage = Math.min(campaignTotalStages(), mapState.chapter * CHAPTER_SIZE + 1);
+      AudioSys.sfx('ui'); renderMap(); return;
+    }
     var b = ev.target.closest ? ev.target.closest('.ch-tab') : null;
     if (!b) return;
     mapState.chapter = +b.getAttribute('data-ch');
@@ -4602,16 +5886,22 @@
     AudioSys.sfx('ui'); renderMap();
   });
   $('mapCanvas').addEventListener('click', function (ev) {
+    var cb = ev.target.closest ? ev.target.closest('[data-chest-th]') : null;
+    if (cb) { claimSectorChest(mapState.chapter, +cb.getAttribute('data-chest-th')); return; }
     var b = ev.target.closest ? ev.target.closest('.map-node') : null;
-    if (!b || b.disabled) return;
+    if (!b) return;
     var s = +b.getAttribute('data-stage');
-    if (s === mapState.stage) mapLaunch(s);
-    else { mapState.stage = s; AudioSys.sfx('ui'); renderMap(); }
+    mapState.stage = s; AudioSys.sfx('ui'); renderMap();
+  });
+  $('mapCanvas').addEventListener('dblclick', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.map-node') : null;
+    if (b) mapLaunch(+b.getAttribute('data-stage'));
   });
   $('mapDetail').addEventListener('click', function (ev) {
     if (!ev.target) return;
     var t = ev.target.closest ? ev.target.closest('button') : ev.target;
     if (!t) return;
+    if (t.hasAttribute('data-md-word')) { openWordDetail(t.getAttribute('data-md-word'), t.getAttribute('data-md-meaning') || ''); AudioSys.sfx('ui'); return; }
     if (t.id === 'mapGo') mapLaunch(mapState.stage);
     if (t.id === 'pvFromMap') openPreview(mapState.stage);
   });
@@ -4790,6 +6080,31 @@
     persist(); syncSetUI(); AudioSys.sfx('ui');
     toast('已装备涂装 <b>' + skinOf().name + '</b>');
   });
+  $('openHangar').addEventListener('click', openHangar);
+  $('coreWallet').addEventListener('click', openHangar);
+  $('hangarClose').addEventListener('click', function () { show(overlays.hangar, false); AudioSys.sfx('ui'); renderHome(); });
+  $('hangarGrid').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-paint-id]') : null;
+    if (!b) return;
+    hangarState.skin = b.getAttribute('data-paint-id');
+    AudioSys.sfx('ui'); renderHangar();
+  });
+  $('hangarAction').addEventListener('click', function () {
+    var sk = skinById(hangarState.skin), u = isSkinUnlocked(sk);
+    if (!u) {
+      if ((P.cores || 0) < sk.cost) return;
+      P.cores -= sk.cost;
+      P.skins[sk.id] = true;
+      u = true;
+      AudioSys.sfx('levelup');
+      toast('新涂装解锁 · <b>' + sk.name + '</b> 已入库');
+    } else AudioSys.sfx('star');
+    if (u) {
+      P.skin = sk.id;
+      persist(); renderHangar(); renderHome(); syncSetUI();
+      toast('已装备涂装 <b>' + sk.name + '</b>');
+    }
+  });
   $('thList').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('.th-btn') : null;
     if (!b) return;
@@ -4831,9 +6146,7 @@
   $('playSeg').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('button') : null;
     if (!b) return;
-    var mode = b.getAttribute('data-play');
-    P.settings.playMode = ['stage', 'loop', 'god', 'endless', 'weekly'].indexOf(mode) >= 0 ? mode : 'stage';
-    persist(); AudioSys.sfx('ui'); renderHome();
+    setPlayMode(b.getAttribute('data-play'));
   });
   $('godHide').addEventListener('click', function () {
     var body = $('godBody'), hidden = body.classList.toggle('hidden');
@@ -4884,6 +6197,7 @@
     G.roundMastered = [];
     G.queue = loopQueue();
     G.state = 'playing';
+    syncTouchPadVisibility();
     G.spawnTimer = 0.8;
     AudioSys.init();
     AudioSys.musicTempo(104 + Math.min(40, (G.stage - 1) * 4) + (G.round - 1) * 3);
@@ -4903,7 +6217,26 @@
   $('restartBtn').addEventListener('click', function () { startStage(G.stage); });
   $('pauseHomeBtn').addEventListener('click', backHome);
   $('pauseBtn').addEventListener('click', function () { if (G.state === 'playing' || G.state === 'paused') togglePause(); });
-  $('nextStageBtn').addEventListener('click', function () { startStage(G.stage + 1); });
+  $('skillBtn').addEventListener('click', function () { activateSkill(); focusKbd(); });
+  $('replayWordBtn').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    if (G.state === 'playing') {
+      if (G.target) { if (G.voiceOn) restartSpeech(); else speakWord(G.target.word); }
+      focusKbd();
+    }
+  });
+  $('nextStageBtn').addEventListener('click', function () {
+    if (!G.nextClearStage) { backHome(); return; }
+    startStage(G.nextClearStage);
+  });
+  $('clrRetryBtn').addEventListener('click', function () { startStage(G.stage); });
+  $('overLoopBtn').addEventListener('click', function () {
+    var act = this.getAttribute('data-act');
+    if (act === 'config') { backHome(); AudioSys.sfx('ui'); show(overlays.config, true); return; }
+    P.settings.playMode = 'loop';
+    persist();
+    startStage(G.stage);
+  });
   $('clrHomeBtn').addEventListener('click', backHome);
   $('againBtn').addEventListener('click', function () { startStage(G.stage); });
   $('homeBtn').addEventListener('click', backHome);
@@ -5046,7 +6379,7 @@
   });
 
   // 点击遮罩空白处关闭弹窗
-  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen', 'calScreen', 'levelScreen'].forEach(function (id) {
+  ['libScreen', 'achScreen', 'howScreen', 'wordsScreen', 'setScreen', 'wordScreen', 'roundScreen', 'mapScreen', 'previewScreen', 'calScreen', 'levelScreen', 'hangarScreen'].forEach(function (id) {
     $(id).addEventListener('mousedown', function (ev) {
       if (ev.target === this) { show(this, false); if (id === 'libScreen') renderHome(); if (id === 'previewScreen') stopPreviewRead(); }
     });
@@ -5066,7 +6399,7 @@
     pause: $('pauseScreen'), clear: $('clearScreen'), over: $('overScreen'),
     round: $('roundScreen'), word: $('wordScreen'), words: $('wordsScreen'), set: $('setScreen'),
     map: $('mapScreen'), preview: $('previewScreen'), cal: $('calScreen'), lv: $('levelScreen'),
-    config: $('configScreen'), daily: $('dailyScreen'), about: $('aboutScreen') };
+    config: $('configScreen'), daily: $('dailyScreen'), about: $('aboutScreen'), hangar: $('hangarScreen') };
 
   /* =====================================================================
      v4.1：本地安装（PWA）与版本号维护
@@ -5271,6 +6604,7 @@
     } catch (e) {}
   }
   layout();
+  initTouchPad();
   resetDemo();
   renderHome();
   renderLibrary();
@@ -5317,6 +6651,7 @@
     }
     if (G.state === 'playing') {
       update(dt);
+      syncCombatWidgets();
       dispScore += (G.score - dispScore) * Math.min(1, dt * 12);
       if (Math.abs(G.score - dispScore) < 1) dispScore = G.score;
       var shown = Math.round(dispScore);
@@ -5350,6 +6685,11 @@
       }
     }
     draw();
+    if (window.WS_SPRITES) {
+      var homeOn = overlays.home && !overlays.home.classList.contains('hidden');
+      if (G.state === 'menu' && homeOn) WS_SPRITES.drawHangar($('hangarCanvas'), now / 1000, skinOf());
+      if (overlays.hangar && !overlays.hangar.classList.contains('hidden')) WS_SPRITES.drawHangar($('hangarBigCanvas'), now / 1000, skinById(hangarState.skin));
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
