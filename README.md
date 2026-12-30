@@ -1,6 +1,8 @@
 # 拼词战机 · Word Strike
 
-<img src="assets/logo.svg" width="40" align="absmiddle" alt="logo" /> **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz)
+|                                         |                                                                        |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| ![logo](assets/logo.svg)<br /> **简体中文** | [English](README_EN.md)　·　[**在线试玩 →**](https://wordstrike.2025521.xyz) |
 
 <img src="assets/badges/local.svg" height="20" alt="100% 本地运行" /> <img src="assets/badges/words.svg" height="20" alt="33,266 词 · 7 词书" /> <img src="assets/badges/zero.svg" height="20" alt="零依赖 · 离线可玩" /> <img src="assets/badges/ver-41.svg" height="20" alt="v5.0.0 · 可安装" /> <img src="https://img.shields.io/github/stars/dmw-net/WordStrike?style=social" height="20" alt="GitHub stars" />
 
@@ -8,18 +10,17 @@
 
 把「听音拼写」变成一场空战：单词敌机沿 5 条航道逼近，战机所在航道循环朗读该词，每拼对一个字母就射出字母弹，拼完整词直接击落。
 
-<p align="center">
-  <img src="assets/screenshots/home-desktop.png" width="620" alt="桌面启动页" />
-  <img src="assets/screenshots/home-mobile.png" width="210" alt="手机竖屏首页" />
-</p>
-<p align="center">Nova 深空指挥舱 · 手机首屏出击与战术键盘 · <a href="assets/screenshots/gameplay.png">实战画面</a> · <a href="assets/screenshots/star-chart.png">航线星图</a> · <a href="assets/screenshots/hangar.png">战机机库</a></p>
+<p align="center">  
+  <img src="assets/screenshots/home-desktop.png" width="620" alt="桌面启动页" />  
+  <img src="assets/screenshots/home-mobile.png" width="210" alt="手机竖屏首页" />  
+</p>  
+<p align="center">Nova 深空指挥舱 · 手机首屏出击与战术键盘 · [实战画面](assets/screenshots/gameplay.png) · [航线星图](assets/screenshots/star-chart.png) · [战机机库](assets/screenshots/hangar.png)</p>
 
 ### 把单词，打下来
 
-https://github.com/user-attachments/assets/fa2cf701-df6f-4d9d-9bb8-80e297bdb88d
+<https://github.com/user-attachments/assets/0ead834c-b369-4623-9f14-a27974c6df73>
 
-<p align="center">45 秒 · 1080p60 · <a href="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4">下载视频</a></p>
-<p align="center">注：上方视频为 v4.2 历史画面，当前界面以顶部 v5.0 Nova 实机截图为准。</p>
+<p align="center">1080p60</p>
 
 ---
 
@@ -73,13 +74,13 @@ node tools/serve.js 9000         # 端口被占用时自定义
 
 ## 键位速查 <img src="assets/rails/p-keys.svg" width="28" height="28" alt="" />
 
-| 按键 | 功能 |
-| --- | --- |
-| `↑` `↓` / `1`–`5` / 点击航道 | 换道（`↑` `↓` 首尾循环） |
-| 键入字母 | 拼写并射出字母弹 |
+| 按键                       | 功能                        |
+| ------------------------ | ------------------------- |
+| `↑` `↓` / `1`–`5` / 点击航道 | 换道（`↑` `↓` 首尾循环）          |
+| 键入字母                     | 拼写并射出字母弹                  |
 | `Shift` / `Tab` / 点击右上护盾 | 能量满时释放护盾脉冲（击退减速 + 抵挡一次漏线） |
-| `Space` / `Backspace` | 重听 / 清空当前单词 |
-| `Enter` / `Esc` | 出击 / 暂停或关闭弹层 |
+| `Space` / `Backspace`    | 重听 / 清空当前单词               |
+| `Enter` / `Esc`          | 出击 / 暂停或关闭弹层              |
 
 触屏设备竖屏默认显示底部战术键盘；点顶部 `ABC` 可在「战术键盘」与「系统键盘」间切换，点航道区域直接换道。
 
@@ -102,12 +103,12 @@ node tools/perf.js --budget      # 4× CPU 降速无头基准 + 确定性性能�
 
 ## 数据来源与许可 <img src="assets/rails/p-license.svg" width="28" height="28" alt="" />
 
-| 数据                           | 来源                                                                            | 许可           |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------ |
-| 7 本词书（33,266 词）              | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
-| 音标 / 考试标签 / 词形 / BNC·COCA 词频 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)                   | MIT          |
-| 英中例句（11,133 句对）              | [Tatoeba](https://tatoeba.org/)                                               | CC-BY 2.0 FR |
-| 显示字体 Barlow Condensed / Chakra Petch | Google Fonts（本地 Latin 子集，OFL 全文见 `assets/fonts/`）                  | SIL OFL 1.1 |
+| 数据                                   | 来源                                                                            | 许可           |
+| ------------------------------------ | ----------------------------------------------------------------------------- | ------------ |
+| 7 本词书（33,266 词）                      | [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) | BSD-3-Clause |
+| 音标 / 考试标签 / 词形 / BNC·COCA 词频         | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)                   | MIT          |
+| 英中例句（11,133 句对）                      | [Tatoeba](https://tatoeba.org/)                                               | CC-BY 2.0 FR |
+| 显示字体 Barlow Condensed / Chakra Petch | Google Fonts（本地 Latin 子集，OFL 全文见 `assets/fonts/`）                             | SIL OFL 1.1  |
 
 原始大文件（`_ecdict.csv` 约 66MB、Tatoeba 句对约 135MB）不纳入版本库，可按 [`data/README.md`](data/README.md) 自行下载重建。
 

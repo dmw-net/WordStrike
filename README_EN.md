@@ -16,10 +16,9 @@ Turn "listen and spell" into an air battle: word enemies fly in along 5 lanes, y
 
 ### Shoot the Words Down
 
-https://github.com/user-attachments/assets/fa2cf701-df6f-4d9d-9bb8-80e297bdb88d
+https://github.com/user-attachments/assets/0ead834c-b369-4623-9f14-a27974c6df73
 
-<p align="center">45s · 1080p60 · <a href="https://github.com/dmw-net/WordStrike/releases/download/v4.2.0/wordstrike-launch-film-45s-1080p60.mp4">Download MP4</a></p>
-<p align="center">Note: the linked film shows v4.2; see the v5.0 Nova screenshots above for the current UI.</p>
+<p align="center">Nova v6 · 45s · 1080p60</p>
 
 ---
 
